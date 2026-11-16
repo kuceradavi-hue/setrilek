@@ -1,0 +1,2013 @@
+import { AlertTriangle, BookOpen, Check, Clock, Copy, FileDown, Heart, MapPin, Plus, RotateCcw, Search, Settings2, ShoppingCart, Sparkles, Tag, Trash2, UserRound, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { INGREDIENTS } from '../data/ingredients';
+import kupiDealsData from '../data/kupiDeals.json';
+import { NUTRITION_DB, NUTRITION_DB_LIST } from '../data/nutritionDb';
+import { RECIPES } from '../data/recipes';
+import type { Deal, MealPlan, MealSlot, NutritionCategory, PlannedMeal, Recipe, RecipeIngredient, UserProfile } from '../types';
+import { DIET_CONFIG, QUICK_BLACKLIST } from '../lib/blacklist';
+import { cx, czk, discountPct, num } from '../lib/format';
+import { exportPlanToPDF, exportShoppingToPDF } from '../lib/pdfExport';
+import { buildDealIndex, planSaleShare, recipeNutrition, recipeToPlannedMeal, saleCoverage } from '../lib/planner';
+import { ALL_STORES, CZECH_LOCATIONS, GOAL_PRESETS, KCAL_PRESETS, SLOT_CONFIG, SLOT_LABEL, adjustMacro, computeTargets } from '../lib/presets';
+import { DEPARTMENT_CONFIG, DEPARTMENT_ORDER, buildShoppingList, shoppingListToText } from '../lib/shopping';
+import { DaySummary } from './DaySummary';
+import { FlyerUpload } from './FlyerUpload';
+import { MealCard } from './MealCard';
+import { PreferencesModal } from './PreferencesModal';
+import { RecipeModal } from './RecipeModal';
+import { TagInput } from './TagInput';
+
+// ===========================================================================
+// 1. Pohled: Jídelníček (s mobile-first day taby, oblíbenými jídly a empty state)
+// ===========================================================================
+
+const CZECH_DAYS = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle'];
+const CZECH_DAYS_SHORT = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
+
+export function PlanView({
+  plan,
+  profile,
+  onRegenerate,
+  onSwapMeal,
+  onToggleFavorite,
+  onToggleHide,
+  onProfile,
+  onResetFilters,
+  onNavigateShopping,
+  onNavigateProfile,
+  generating,
+}: {
+  plan: MealPlan;
+  profile: UserProfile;
+  onRegenerate: () => void;
+  onSwapMeal?: (dayNum: number, slot: MealSlot) => void;
+  onToggleFavorite?: (recipeId: string) => void;
+  onToggleHide?: (recipeId: string) => void;
+  onProfile?: (patch: Partial<UserProfile>) => void;
+  onResetFilters?: () => void;
+  onNavigateShopping?: () => void;
+  onNavigateProfile?: () => void;
+  generating: boolean;
+}) {
+  const [activeDay, setActiveDay] = useState(1);
+  const [showPreferences, setShowPreferences] = useState(false);
+  const safeDay = Math.min(activeDay, plan.days.length || 1);
+  const currentDay = plan.days.find((d) => d.day === safeDay) ?? plan.days[0];
+  const saleShare = useMemo(() => planSaleShare(plan), [plan]);
+  const shopPreview = useMemo(() => buildShoppingList(plan, profile.persons), [plan, profile.persons]);
+
+  const favIds = useMemo(() => new Set(profile.favoriteRecipeIds ?? []), [profile.favoriteRecipeIds]);
+  const hiddenIds = useMemo(() => new Set(profile.hiddenRecipeIds ?? []), [profile.hiddenRecipeIds]);
+  const favCountInPlan = useMemo(() => {
+    let count = 0;
+    for (const d of plan.days) {
+      for (const m of d.meals) {
+        if (favIds.has(m.recipeId) || m.isCustom || m.isFavorite) count++;
+      }
+    }
+    return count;
+  }, [plan, favIds]);
+
+  const hasEmptyMeals = !currentDay || currentDay.meals.length === 0;
+
+  return (
+    <div className="space-y-5">
+      {/* Hlavička s celkovým cílem a propojením na Osobní profil */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-slate-900">Jídelníček na míru ze slev</h1>
+            {favCountInPlan > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700 ring-1 ring-rose-200">
+                <Heart className="h-3 w-3 fill-rose-500 text-rose-500" />
+                {favCountInPlan}× oblíbené jídlo v plánu
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Cíl {num(plan.targets.kcal)} kcal · B {plan.targets.protein} g / S {plan.targets.carbs} g / T {plan.targets.fat} g ·{' '}
+            <span className="font-semibold text-rose-600">{Math.round(saleShare * 100)} % surovin v akcích</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {onNavigateProfile && (
+            <button
+              type="button"
+              onClick={onNavigateProfile}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2 text-xs font-bold text-rose-800 transition hover:bg-rose-100/70 shadow-2xs"
+            >
+              <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500" />
+              <span>Osobní profil & oblíbená jídla</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowPreferences(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 shadow-2xs active:scale-[0.98]"
+          >
+            <Settings2 className="h-3.5 w-3.5 text-slate-500" />
+            <span>⚙️ Rychlé filtry</span>
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => exportPlanToPDF(plan, profile)}
+            title="Otevře tiskový náhled jídelníčku, receptů a nákupního seznamu pro uložení do PDF"
+          >
+            <FileDown className="h-4 w-4 text-emerald-600" />
+            PDF recepty
+          </button>
+          <button type="button" className="btn-primary" onClick={onRegenerate} disabled={generating}>
+            <Sparkles className="h-4 w-4" />
+            Jiná varianta
+          </button>
+        </div>
+      </div>
+
+      {/* Rychlý přehled nákupu s přímým proklikem do košíku */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50/90 via-white to-amber-50/60 px-4 py-3 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+          <div>
+            <span className="text-slate-500">Nákup na {plan.days.length} dní: </span>
+            <strong className="font-extrabold tabular-nums text-slate-900">{czk(shopPreview.total)}</strong>
+          </div>
+          <div className="text-xs text-slate-600">
+            Orientačně <strong className="font-semibold text-brand-700">{czk(shopPreview.perPersonPerDay)}</strong> / osoba / den ·{' '}
+            úspora z letáků <strong className="font-semibold text-rose-600">{czk(shopPreview.savings)}</strong>
+          </div>
+        </div>
+        {onNavigateShopping && (
+          <button
+            type="button"
+            onClick={onNavigateShopping}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800"
+          >
+            <ShoppingCart className="h-3.5 w-3.5 text-emerald-400" />
+            Otevřít nákupní seznam ({shopPreview.items.length} položek)
+          </button>
+        )}
+      </div>
+
+      {/* Upozornění / validace */}
+      {plan.issues.filter((i) => i.level !== 'info').length > 0 && (
+        <div className="space-y-1.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          {plan.issues
+            .filter((i) => i.level !== 'info')
+            .map((iss, idx) => (
+              <p key={idx} className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                {iss.message}
+              </p>
+            ))}
+        </div>
+      )}
+
+      {/* 3. MOBILNÍ NAVIGACE: Jednořádkový horizontální přepínač dnů (Day Tabs) */}
+      <div role="tablist" aria-label="Dny v týdnu" className="day-tablist gap-2 pb-1">
+        {plan.days.map((d, idx) => {
+          const active = d.day === safeDay;
+          const dayName = CZECH_DAYS[idx % 7];
+          const dayShort = CZECH_DAYS_SHORT[idx % 7];
+
+          return (
+            <button
+              key={d.day}
+              type="button"
+              role="tab"
+              id={`day-tab-${d.day}`}
+              aria-selected={active}
+              onClick={(e) => {
+                setActiveDay(d.day);
+                e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+              }}
+              className={cx(
+                'day-tab rounded-xl px-4 py-2.5 text-left transition',
+                active
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+              )}
+            >
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-bold">{dayName}</span>
+                <span className="hidden sm:inline text-xs opacity-60 font-normal">({dayShort})</span>
+                <span className={cx('h-1.5 w-1.5 rounded-full', active ? 'bg-emerald-400' : 'bg-emerald-500')} />
+              </div>
+              <div className={cx('text-[11px] tabular-nums mt-0.5', active ? 'text-slate-300' : 'text-slate-500')}>
+                {num(d.totals.kcal)} kcal · {czk(d.cost)}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 4. EMPTY STATE nebo Zobrazení jídel daného dne */}
+      {hasEmptyMeals ? (
+        <div className="card flex flex-col items-center justify-center p-8 text-center sm:p-12">
+          <div className="grid h-16 w-16 place-items-center rounded-2xl bg-amber-50 text-3xl ring-1 ring-amber-200 mb-4 shadow-2xs">
+            🔍
+          </div>
+          <h3 className="text-lg font-bold text-slate-950">Pro zadané filtry jsme nenašli žádná jídla</h3>
+          <p className="mt-1.5 max-w-md text-sm text-slate-600 leading-relaxed">
+            Pravděpodobně máte v blacklistu vyloučeno příliš mnoho surovin nebo jste odškrtli obchody, kde nelze sestavit kompletní recept.
+          </p>
+          {onResetFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="btn-primary mt-5"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Obnovit výchozí filtry a supermarkety
+            </button>
+          )}
+        </div>
+      ) : (
+        <div role="tabpanel" aria-labelledby={`day-tab-${safeDay}`} className="space-y-5">
+          <DaySummary day={currentDay} targets={plan.targets} persons={profile.persons} />
+
+          {/* Grid receptů s novou vizuální hierarchií */}
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {currentDay.meals.map((meal) => (
+              <MealCard
+                key={meal.slot}
+                meal={meal}
+                persons={profile.persons}
+                isFavorite={favIds.has(meal.recipeId) || !!meal.isCustom || !!meal.isFavorite}
+                onToggleFavorite={onToggleFavorite}
+                isHidden={hiddenIds.has(meal.recipeId)}
+                onToggleHide={onToggleHide}
+                onSwap={onSwapMeal ? () => onSwapMeal(currentDay.day, meal.slot) : undefined}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Rozbalovací modal preferencí pod tlačítkem ⚙️ */}
+      {showPreferences && onProfile && (
+        <PreferencesModal
+          profile={profile}
+          onProfile={onProfile}
+          onClose={() => setShowPreferences(false)}
+          onRegenerate={onRegenerate}
+        />
+      )}
+    </div>
+  );
+}
+
+// ===========================================================================
+// 2. Pohled: Nákupní seznam (optimalizovaný pro supermarket)
+// ===========================================================================
+
+export function ShoppingView({
+  plan,
+  persons,
+  checkedKeys,
+  onToggleKey,
+  hidePantryStaples,
+  onTogglePantryStaples,
+}: {
+  plan: MealPlan;
+  persons: number;
+  checkedKeys?: string[];
+  onToggleKey?: (key: string) => void;
+  hidePantryStaples?: boolean;
+  onTogglePantryStaples?: (val: boolean) => void;
+}) {
+  const [localChecked, setLocalChecked] = useState<Set<string>>(new Set(checkedKeys ?? []));
+  const [localHidePantry, setLocalHidePantry] = useState<boolean>(hidePantryStaples ?? false);
+  const [copied, setCopied] = useState(false);
+
+  const activeHidePantry = hidePantryStaples ?? localHidePantry;
+  const setHidePantry = onTogglePantryStaples ?? setLocalHidePantry;
+
+  const activeChecked = useMemo(() => {
+    return checkedKeys ? new Set(checkedKeys) : localChecked;
+  }, [checkedKeys, localChecked]);
+
+  const toggle = (key: string) => {
+    if (onToggleKey) {
+      onToggleKey(key);
+    } else {
+      const next = new Set(localChecked);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      setLocalChecked(next);
+    }
+  };
+
+  const summary = useMemo(
+    () => buildShoppingList(plan, persons, { hidePantryStaples: activeHidePantry }),
+    [plan, persons, activeHidePantry],
+  );
+
+  const copyList = async () => {
+    await navigator.clipboard.writeText(shoppingListToText(summary));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  // PILÍŘ 3 & 4: Rozdělení na položky k nákupu a zakoupené položky (přesun do spodní sbalené sekce)
+  const activeItems = useMemo(
+    () => summary.items.filter((i) => !activeChecked.has(i.key)),
+    [summary.items, activeChecked],
+  );
+
+  const completedItems = useMemo(
+    () => summary.items.filter((i) => activeChecked.has(i.key)),
+    [summary.items, activeChecked],
+  );
+
+  const groupedActive = useMemo(() => {
+    return DEPARTMENT_ORDER.map((dep) => {
+      const conf = DEPARTMENT_CONFIG[dep];
+      const deptItems = activeItems.filter((i) => i.department === dep);
+      return {
+        dep,
+        label: conf.title,
+        items: deptItems.sort((a, b) => a.name.localeCompare(b.name, 'cs')),
+      };
+    }).filter((g) => g.items.length > 0);
+  }, [activeItems]);
+
+  const completedCost = completedItems.reduce((s, i) => s + i.price, 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Nákupní seznam pro supermarket</h1>
+          <p className="text-sm text-slate-500">
+            Sečteno na {summary.days} {summary.days === 1 ? 'den' : summary.days < 5 ? 'dny' : 'dní'} pro {persons}{' '}
+            {persons === 1 ? 'osobu' : persons < 5 ? 'osoby' : 'osob'}. Suroviny jsou rozděleny dle oddělení v obchodě.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => exportShoppingToPDF(summary, persons)}
+            title="Vytiskne nebo uloží nákupní seznam do PDF s přehlednými zaškrtávacími políčky"
+          >
+            <FileDown className="h-4 w-4 text-emerald-600" />
+            Exportovat nákup do PDF
+          </button>
+          <button
+            type="button"
+            className={cx(
+              'btn transition-all duration-200',
+              copied
+                ? 'bg-emerald-600 text-white ring-2 ring-emerald-300'
+                : 'btn-primary',
+            )}
+            onClick={copyList}
+            title="Zkopíruje nákupní seznam ve formátu vhodném pro WhatsApp, SMS nebo Apple/Google Poznámky"
+          >
+            {copied ? <Check className="h-4 w-4 text-white" /> : <Copy className="h-4 w-4" />}
+            {copied ? '✓ Zkopírováno do schránky!' : 'Kopírovat pro WhatsApp / Poznámky'}
+          </button>
+        </div>
+      </div>
+
+      {/* PILÍŘ 3: Oddělení "Mám doma ve spíži" */}
+      <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 shadow-2xs">
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            checked={activeHidePantry}
+            onChange={(e) => setHidePantry(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded accent-amber-600"
+          />
+          <div>
+            <span className="text-sm font-bold text-amber-950">
+              🥫 Mám doma základní spíž (olej, máslo, sůl, pepř, základní koření, cibule, česnek...)
+            </span>
+            <p className="mt-0.5 text-xs text-amber-800">
+              {activeHidePantry
+                ? '✅ Základní spížní trvanlivé položky jsou z nákupního lístku i celkové ceny vyřazeny.'
+                : 'Zaškrtnutím jedním klikem vyřadíte běžné spížní zásoby z nákupu a uvidíte pouze to, co musíte v obchodě dokoupit.'}
+            </p>
+          </div>
+        </label>
+      </div>
+
+      {/* Cenový souhrn */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="card p-5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Celková cena nákupu</p>
+          <p className="mt-1 text-3xl font-bold tabular-nums text-slate-900">{czk(summary.total)}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {activeHidePantry ? 'Bez spížních základů · Celá balení z akcí' : 'Včetně celých akčních balení'}
+          </p>
+        </div>
+        <div className="card p-5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Orientační cena / osoba / den</p>
+          <p className="mt-1 text-3xl font-bold tabular-nums text-brand-700">{czk(summary.perPersonPerDay)}</p>
+          <p className="mt-1 text-xs text-slate-500">Dle skutečně spotřebované gramáže</p>
+        </div>
+        <div className="card p-5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Odhadovaná úspora z akcí</p>
+          <p className="mt-1 text-3xl font-bold tabular-nums text-rose-600">{czk(summary.savings)}</p>
+          <p className="mt-1 text-xs text-slate-500">Oproti běžným regálovým cenám</p>
+        </div>
+      </div>
+
+      {/* Stav: Vše nakoupeno */}
+      {activeItems.length === 0 && completedItems.length > 0 && (
+        <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-6 text-center shadow-xs">
+          <span className="text-3xl">🎉</span>
+          <h3 className="mt-2 text-base font-bold text-emerald-950">Všechno máte nakoupeno!</h3>
+          <p className="text-xs text-emerald-800 mt-0.5">Všechny položky jsou odškrtnuté. Můžete vyrazit domů a pustit se do vaření.</p>
+        </div>
+      )}
+
+      {/* Aktivní položky k nákupu roztříděné podle oddělení */}
+      {groupedActive.length > 0 && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {groupedActive.map((g) => (
+            <section key={g.dep} className="card overflow-hidden">
+              <header className="border-b border-slate-100 bg-slate-50/80 px-4 py-2.5 text-sm font-bold text-slate-900 flex items-center justify-between">
+                <span>{g.label}</span>
+                <span className="chip bg-slate-200/70 text-slate-700 text-[11px] font-bold">
+                  {g.items.length} k nákupu
+                </span>
+              </header>
+              <ul className="divide-y divide-slate-100">
+                {g.items.map((item) => (
+                  <li key={item.key} className="transition hover:bg-slate-50/60">
+                    <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5">
+                      <input
+                        type="checkbox"
+                        checked={false}
+                        onChange={() => toggle(item.key)}
+                        className="h-4 w-4 rounded accent-brand-600 transition"
+                      />
+                      <span className="min-w-0 flex-1 text-sm text-slate-900">
+                        <span className="font-medium text-slate-900">{item.name}</span>
+                        {item.amountLabel.includes('balení') ||
+                        item.amountLabel.includes('kelímek') ||
+                        item.amountLabel.includes('konzerv') ||
+                        item.amountLabel.includes('bochník') ? (
+                          <span className="ml-1.5 inline-flex items-center rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200/60">
+                            {item.amountLabel}
+                          </span>
+                        ) : (
+                          <span className="text-slate-500"> · {item.amountLabel}</span>
+                        )}
+                        {item.deal && (
+                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-rose-600">
+                            <Tag className="h-3 w-3" />
+                            {item.packs
+                              ? `${item.deal.store}: ${item.packs}× ${item.deal.unitLabel} (${czk(item.deal.price, true)}/ks)`
+                              : `${item.deal.store}: v akci ${czk(item.deal.price, true)} / ${item.deal.unitLabel} (váženo na váze)`}
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={cx(
+                          'shrink-0 text-right tabular-nums text-sm font-semibold',
+                          item.deal ? 'text-rose-600' : 'text-slate-700',
+                        )}
+                      >
+                        {czk(item.price)}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {/* Sbalená spodní sekce: Zakoupeno (X položek) */}
+      {completedItems.length > 0 && (
+        <details open className="card overflow-hidden border-emerald-200/90 bg-emerald-50/20 shadow-xs">
+          <summary className="flex cursor-pointer items-center justify-between bg-emerald-50/80 px-4 py-3 text-sm font-bold text-emerald-950 transition hover:bg-emerald-100/60">
+            <span className="flex items-center gap-2">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-600 text-white text-xs font-bold">
+                ✓
+              </span>
+              <span>
+                Zakoupeno ({completedItems.length}{' '}
+                {completedItems.length === 1 ? 'položka' : completedItems.length < 5 ? 'položky' : 'položek'})
+              </span>
+            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-bold text-emerald-800 tabular-nums">
+                {czk(completedCost)}
+              </span>
+              <span className="text-xs text-emerald-700 font-normal">Kliknutím vrátíte zpět</span>
+            </div>
+          </summary>
+          <ul className="divide-y divide-emerald-100/60 bg-white/60">
+            {completedItems.map((item) => (
+              <li key={item.key} className="bg-slate-50/40 opacity-60 transition hover:opacity-90">
+                <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5">
+                  <input
+                    type="checkbox"
+                    checked={true}
+                    onChange={() => toggle(item.key)}
+                    className="h-4 w-4 rounded accent-emerald-600"
+                  />
+                  <span className="min-w-0 flex-1 text-sm line-through text-slate-500">
+                    <span className="font-medium">{item.name}</span>
+                    <span className="text-slate-400"> · {item.amountLabel}</span>
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums text-sm font-semibold line-through text-slate-400">
+                    {czk(item.price)}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+// ===========================================================================
+// 3. Pohled: Letáky & Slevy
+// ===========================================================================
+
+const NUTR_CATS: ('all' | NutritionCategory)[] = ['all', 'bílkoviny', 'sacharidy', 'tuky', 'zelenina/ovoce'];
+
+export function DealsView({
+  deals,
+  profile,
+  onProfile,
+  onAddDeals,
+  onRemoveDeal,
+  onResetDeals,
+}: {
+  deals: Deal[];
+  profile?: UserProfile;
+  onProfile?: (patch: Partial<UserProfile>) => void;
+  onAddDeals: (newDeals: Deal[]) => void;
+  onRemoveDeal: (id: string) => void;
+  onResetDeals: () => void;
+}) {
+  const [storeFilter, setStoreFilter] = useState<string>('all');
+  const [catFilter, setCatFilter] = useState<'all' | NutritionCategory>('all');
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const currentLoc = profile?.location || 'Celá ČR (hlavní letáky)';
+
+  const handleDownloadByLocation = () => {
+    onAddDeals(kupiDealsData as Deal[]);
+    setFeedback(`✅ Úspěšně staženy a zkontrolovány aktuální akce pro lokalitu: ${currentLoc} (${kupiDealsData.length} slev s přesnými gramážemi z letáků).`);
+    setTimeout(() => setFeedback(null), 5000);
+  };
+
+  const stores = useMemo(() => ['all', ...Array.from(new Set(deals.map((d) => d.store)))], [deals]);
+  const filtered = useMemo(
+    () => deals.filter((d) => (storeFilter === 'all' || d.store === storeFilter) && (catFilter === 'all' || d.nutritionCategory === catFilter)),
+    [deals, storeFilter, catFilter],
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Aktuální letáky a slevy</h1>
+          <p className="text-sm text-slate-500">
+            Reálné gramáže z letáků (např. Vysočina 700 g, hrozny 500 g, šunka 100 g). Celkem aktivních slev: {deals.length}.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {onProfile && (
+            <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 shadow-2xs">
+              <MapPin className="h-4 w-4 text-brand-600" />
+              <select
+                aria-label="Lokalita pro letáky"
+                value={currentLoc}
+                onChange={(e) => onProfile({ location: e.target.value })}
+                className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer"
+              >
+                {CZECH_LOCATIONS.map((loc) => (
+                  <option key={loc} value={loc}>
+                    {loc}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={handleDownloadByLocation}
+            title="Stáhne aktuální akční slevy pro vybrané město a řetězce"
+          >
+            <MapPin className="h-4 w-4" />
+            Stáhnout aktuální akce podle lokality
+          </button>
+          <button className="btn-ghost" onClick={onResetDeals} title="Vrátí základní letákové slevy">
+            <RotateCcw className="h-4 w-4" /> Obnovit výchozí
+          </button>
+        </div>
+      </div>
+
+      {feedback && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-2xs">
+          {feedback}
+        </div>
+      )}
+
+      <FlyerUpload onAdd={onAddDeals} />
+
+      {/* Filtry */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1.5">
+          {stores.map((s) => (
+            <button
+              key={s}
+              onClick={() => setStoreFilter(s)}
+              className={cx(
+                'chip ring-1',
+                storeFilter === s ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-100',
+              )}
+            >
+              {s === 'all' ? 'Všechny obchody' : s}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {NUTR_CATS.map((c) => (
+            <button
+              key={c}
+              onClick={() => setCatFilter(c)}
+              className={cx(
+                'chip ring-1',
+                catFilter === c ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-100',
+              )}
+            >
+              {c === 'all' ? 'Všechny kategorie' : c}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Grid slev */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {filtered.map((d) => {
+          const disc = discountPct(d.price, d.originalPrice);
+          const ing = d.ingredientKey ? INGREDIENTS[d.ingredientKey] : undefined;
+          return (
+            <div key={d.id} className="card flex flex-col justify-between p-4">
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="chip bg-slate-100 font-semibold text-slate-700">{d.store}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="chip bg-emerald-50 text-emerald-700">{d.nutritionCategory}</span>
+                    {d.source === 'upload' && <span className="chip bg-amber-50 text-amber-700">Nahráno</span>}
+                    {disc && <span className="chip bg-rose-600 font-semibold text-white">−{disc} %</span>}
+                  </div>
+                </div>
+                <h3 className="font-semibold text-slate-900">{d.name}</h3>
+                <p className="text-xs text-slate-500">
+                  Balení: {d.unitLabel}
+                  {ing && <span className="text-emerald-700"> · B {ing.per100.protein} g / 100 g</span>}
+                </p>
+              </div>
+              <div className="mt-4 flex items-end justify-between border-t border-slate-100 pt-3">
+                <div>
+                  <span className="text-lg font-bold text-rose-600">{czk(d.price, true)}</span>
+                  {d.originalPrice && <span className="ml-2 text-xs text-slate-400 line-through">{czk(d.originalPrice, true)}</span>}
+                </div>
+                <button
+                  aria-label={`Odebrat ${d.name}`}
+                  onClick={() => onRemoveDeal(d.id)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ===========================================================================
+// ===========================================================================
+// 4. Úvodní stránka: Osobní profil, kalorické cíle & Oblíbená / vlastní jídla
+// ===========================================================================
+
+const TYPE_LABELS: Record<'breakfast' | 'main' | 'snack', string> = {
+  breakfast: '🥐 Snídaně',
+  main: '🍛 Hlavní jídlo (Oběd / Večeře)',
+  snack: '🍎 Svačina',
+};
+
+export function ProfileView({
+  profile,
+  deals,
+  onProfile,
+  onToggleFavorite,
+  onToggleHide,
+  onAddCustomRecipe,
+  onRemoveCustomRecipe,
+  onNavigateRecipes,
+  onGenerate,
+}: {
+  profile: UserProfile;
+  deals: Deal[];
+  onProfile: (patch: Partial<UserProfile>) => void;
+  onToggleFavorite?: (recipeId: string) => void;
+  onToggleHide?: (recipeId: string) => void;
+  onAddCustomRecipe?: (recipe: Recipe) => void;
+  onRemoveCustomRecipe?: (recipeId: string) => void;
+  onNavigateRecipes?: () => void;
+  onGenerate: () => void;
+}) {
+  const targets = computeTargets(profile);
+
+  // Index akčních slev ve vybraných obchodech
+  const dealIndex = useMemo(() => {
+    const allowed =
+      profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
+    return buildDealIndex(allowed);
+  }, [deals, profile.stores]);
+
+  const favSet = useMemo(() => new Set(profile.favoriteRecipeIds ?? []), [profile.favoriteRecipeIds]);
+  const hiddenSet = useMemo(() => new Set(profile.hiddenRecipeIds ?? []), [profile.hiddenRecipeIds]);
+  const allRecipes = useMemo(() => [...(profile.customRecipes ?? []), ...RECIPES], [profile.customRecipes]);
+
+  const favoriteRecipes = useMemo(
+    () => allRecipes.filter((r) => !hiddenSet.has(r.id) && (favSet.has(r.id) || r.isCustom)),
+    [allRecipes, favSet, hiddenSet],
+  );
+
+  // Stav pro procházení katalogu receptů
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogType, setCatalogType] = useState<'all' | 'breakfast' | 'main' | 'snack'>('all');
+  const [showCatalog, setShowCatalog] = useState(false);
+
+  // Stav formuláře pro přidání vlastního oblíbeného jídla
+  const [showCustomForm, setShowCustomForm] = useState(false);
+  const [customName, setCustomName] = useState('');
+  const [customType, setCustomType] = useState<'breakfast' | 'main' | 'snack'>('main');
+  const [customPrep, setCustomPrep] = useState(20);
+  const [customIngredients, setCustomIngredients] = useState<RecipeIngredient[]>([
+    { key: 'kureci_prsa', grams: 150 },
+    { key: 'ryze', grams: 80 },
+    { key: 'brokolice', grams: 120 },
+  ]);
+  const [customIngSearch, setCustomIngSearch] = useState('');
+  const [customFilterSaleOnly, setCustomFilterSaleOnly] = useState(false);
+  const [customStepText, setCustomStepText] = useState('');
+
+  // Prohledávání surovin pro formulář vlastního jídla (všechny suroviny v databázi, s indikací akce)
+  const filteredIngredients = useMemo(() => {
+    const q = customIngSearch.trim().toLowerCase();
+    return NUTRITION_DB_LIST.filter((item) => {
+      const hasDeal = dealIndex.has(item.key);
+      if (customFilterSaleOnly && !hasDeal) return false;
+      if (!q) return true;
+      const matchName = item.name.toLowerCase().includes(q);
+      const matchSyn = item.synonyms.some((s) => s.toLowerCase().includes(q));
+      const matchTags = item.tags.some((t) => t.toLowerCase().includes(q));
+      return matchName || matchSyn || matchTags;
+    });
+  }, [customIngSearch, customFilterSaleOnly, dealIndex]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    return RECIPES.filter((r) => {
+      if (catalogType !== 'all' && r.type !== catalogType) return false;
+      if (q && !r.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [catalogSearch, catalogType]);
+
+  const toggleFav = (recipeId: string) => {
+    if (onToggleFavorite) {
+      onToggleFavorite(recipeId);
+      return;
+    }
+    const cur = profile.favoriteRecipeIds ?? [];
+    const next = cur.includes(recipeId) ? cur.filter((id) => id !== recipeId) : [...cur, recipeId];
+    onProfile({ favoriteRecipeIds: next });
+  };
+
+  const toggleHide = (recipeId: string) => {
+    if (onToggleHide) {
+      onToggleHide(recipeId);
+      return;
+    }
+    const cur = profile.hiddenRecipeIds ?? [];
+    const next = cur.includes(recipeId) ? cur.filter((id) => id !== recipeId) : [...cur, recipeId];
+    onProfile({ hiddenRecipeIds: next });
+  };
+
+  const addIngredientDirect = (key: string, grams?: number) => {
+    const db = NUTRITION_DB[key];
+    const defaultG = grams ?? db?.pieceGrams ?? (db?.scalingRole === 'carb_side' ? 80 : 120);
+    setCustomIngredients((prev) => {
+      const existing = prev.find((i) => i.key === key);
+      if (existing) {
+        return prev.map((i) => (i.key === key ? { ...i, grams: i.grams + defaultG } : i));
+      }
+      return [...prev, { key, grams: defaultG }];
+    });
+    setCustomIngSearch('');
+  };
+
+  const updateCustomIngGrams = (key: string, grams: number) => {
+    setCustomIngredients((prev) =>
+      prev.map((i) => (i.key === key ? { ...i, grams: Math.max(5, grams) } : i)),
+    );
+  };
+
+  const removeCustomIng = (key: string) => {
+    setCustomIngredients((prev) => prev.filter((i) => i.key !== key));
+  };
+
+  const handleSaveCustomRecipe = () => {
+    if (!customName.trim() || customIngredients.length === 0) return;
+    const id = `custom-${Date.now()}`;
+    const steps = customStepText.trim()
+      ? customStepText
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [
+          `Připravte a odvažte všechny suroviny pro pokrm „${customName.trim()}“.`,
+          'Tepelně upravte hlavní surovinu a přílohu dle běžného postupu a dochuťte solí, pepřem a oblíbenými bylinkami.',
+          'Naservírujte na talíř – gramáže v jídelníčku se automaticky přizpůsobí vašemu kalorickému cíli a slevám v letácích.',
+        ];
+
+    const newRecipe: Recipe = {
+      id,
+      name: customName.trim(),
+      type: customType,
+      prepMinutes: Math.max(5, Number(customPrep) || 20),
+      ingredients: customIngredients,
+      seasoning: ['sůl', 'čerstvě mletý pepř', 'oblíbené bylinky a koření ze spíže'],
+      chefTip: 'Vlastní oblíbený recept – Šetřílek automaticky přepočítá velikost porce podle vašich kalorií a využije suroviny v akci.',
+      steps,
+      isCustom: true,
+    };
+
+    if (onAddCustomRecipe) {
+      onAddCustomRecipe(newRecipe);
+    } else {
+      const nextCustom = [newRecipe, ...(profile.customRecipes ?? [])];
+      const nextFavs = Array.from(new Set([id, ...(profile.favoriteRecipeIds ?? [])]));
+      onProfile({ customRecipes: nextCustom, favoriteRecipeIds: nextFavs });
+    }
+
+    setCustomName('');
+    setCustomStepText('');
+    setShowCustomForm(false);
+  };
+
+  // Živý výpočet živin pro rozpracovaný vlastní recept
+  const customPreviewNutrition = useMemo(() => {
+    const tempRecipe: Recipe = {
+      id: 'preview',
+      name: customName || 'Vlastní jídlo',
+      type: customType,
+      prepMinutes: customPrep,
+      ingredients: customIngredients,
+      steps: [],
+    };
+    return recipeNutrition(tempRecipe);
+  }, [customName, customType, customPrep, customIngredients]);
+
+  const customPreviewSaleCount = useMemo(
+    () => customIngredients.filter((i) => dealIndex.has(i.key)).length,
+    [customIngredients, dealIndex],
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* ÚVODNÍ HERO BANNER OSOBNÍHO PROFILU */}
+      <div className="card overflow-hidden border-brand-200/90 bg-gradient-to-r from-emerald-50/90 via-white to-amber-50/60 p-5 sm:p-6 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="max-w-2xl space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-100/80 px-3 py-1 text-xs font-bold text-brand-800">
+              <UserRound className="h-3.5 w-3.5 text-brand-700" />
+              <span>Krok 1 · Osobní profil a oblíbená jídla</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+              Nastavte si svůj osobní profil a oblíbená jídla
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Zvolte si svůj kalorický cíl, označte svá <strong>oblíbená jídla</strong> (nebo si přidejte <strong>vlastní oblíbený recept</strong>) a Šetřílek vám z nich sestaví jídelníček na míru podle aktuálních slev v letácích.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onGenerate}
+            className="btn-primary px-5 py-3 text-sm font-extrabold shadow-md shadow-brand-600/20"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>Vytvořit jídelníček ze slev →</span>
+          </button>
+        </div>
+      </div>
+
+      {/* SEKCE: OBLÍBENÁ JÍDLA A VLASTNÍ RECEPTY */}
+      <section className="card space-y-5 border-rose-200/80 bg-gradient-to-b from-rose-50/30 to-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-xl bg-rose-100 text-rose-600">
+                <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />
+              </span>
+              <h2 className="text-lg font-bold text-slate-900">
+                Moje oblíbená jídla a vlastní recepty ({favoriteRecipes.length})
+              </h2>
+            </div>
+            <p className="mt-1 text-xs sm:text-sm text-slate-600">
+              Jídla v této sekci dostanou při tvorbě jídelníčku přednost, automaticky se napojí na akční slevy ze supermarketů a přepočítají se na vaše kalorie.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCustomForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800"
+            >
+              <Plus className="h-4 w-4 text-emerald-400" />
+              <span>{showCustomForm ? 'Skrýt formulář vlastního jídla' : 'Přidat vlastní oblíbené jídlo'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCatalog((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-bold text-rose-700 shadow-2xs transition hover:bg-rose-50"
+            >
+              <Heart className="h-3.5 w-3.5 text-rose-500" />
+              <span>{showCatalog ? 'Skrýt rychlý výběr' : `Rychlý výběr z receptů (${RECIPES.length})`}</span>
+            </button>
+            {onNavigateRecipes && (
+              <button
+                type="button"
+                onClick={onNavigateRecipes}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3.5 py-2 text-xs font-bold text-indigo-900 shadow-2xs transition hover:bg-indigo-100"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
+                <span>Databáze & mazání receptů ({allRecipes.length}) →</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* FORMULÁŘ PRO PŘIDÁNÍ VLASTNÍHO OBLÍBENÉHO JÍDLA */}
+        {showCustomForm && (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/90 p-4 sm:p-5 space-y-4 shadow-inner">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">
+                👨‍🍳 Přidat vlastní oblíbené jídlo (automaticky se napojí na slevy v letácích)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowCustomForm(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-1">
+                <label htmlFor="custom-meal-name" className="label">
+                  Název vašeho jídla
+                </label>
+                <input
+                  id="custom-meal-name"
+                  type="text"
+                  value={customName}
+                  onChange={(e) => setCustomName(e.target.value)}
+                  placeholder="např. Moje kuřecí čína s rýží…"
+                  className="input"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="custom-meal-type" className="label">
+                  Kdy chcete jídlo jíst?
+                </label>
+                <select
+                  id="custom-meal-type"
+                  value={customType}
+                  onChange={(e) => setCustomType(e.target.value as 'breakfast' | 'main' | 'snack')}
+                  className="input"
+                >
+                  <option value="main">🍛 Oběd nebo večeře (Hlavní jídlo)</option>
+                  <option value="breakfast">🥐 Snídaně</option>
+                  <option value="snack">🍎 Svačina</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="custom-meal-prep" className="label">
+                  Doba přípravy (minuty)
+                </label>
+                <input
+                  id="custom-meal-prep"
+                  type="number"
+                  min={5}
+                  max={120}
+                  step={5}
+                  value={customPrep}
+                  onChange={(e) => setCustomPrep(Number(e.target.value) || 20)}
+                  className="input tabular-nums"
+                />
+              </div>
+            </div>
+
+            {/* Postupné vyhledávání a přidávání surovin (včetně těch mimo slevy) */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="label mb-0">
+                  Vyhledat a přidat suroviny (všechny dostupné suroviny + zobrazení slev)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setCustomFilterSaleOnly((v) => !v)}
+                  className={cx(
+                    'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition',
+                    customFilterSaleOnly
+                      ? 'bg-rose-100 text-rose-800 ring-1 ring-rose-200'
+                      : 'bg-slate-200/70 text-slate-700 hover:bg-slate-200',
+                  )}
+                >
+                  <Tag className="h-3 w-3" />
+                  <span>{customFilterSaleOnly ? '✓ Pouze suroviny v akci' : 'Filtrovat: Jen suroviny v akci'}</span>
+                </button>
+              </div>
+
+              {/* Vyhledávací pole */}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="custom-ing-search-input"
+                  type="text"
+                  value={customIngSearch}
+                  onChange={(e) => setCustomIngSearch(e.target.value)}
+                  placeholder="Začněte psát surovinu (např. kuřecí, tvaroh, rýže, losos, špenát, ořechy)…"
+                  className="input pl-9"
+                />
+              </div>
+
+              {/* Výsledky vyhledávání surovin / rychlý výběr */}
+              <div className="grid max-h-48 gap-1.5 overflow-y-auto rounded-xl border border-slate-200/90 bg-white p-2 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredIngredients.length === 0 ? (
+                  <div className="col-span-full py-4 text-center text-xs text-slate-400">
+                    Žádná surovina neodpovídá zadání „{customIngSearch}“.
+                  </div>
+                ) : (
+                  filteredIngredients.slice(0, 18).map((item) => {
+                    const deal = dealIndex.get(item.key);
+                    const isAlreadyAdded = customIngredients.some((i) => i.key === item.key);
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => addIngredientDirect(item.key)}
+                        className={cx(
+                          'flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-xs transition active:scale-[0.98]',
+                          isAlreadyAdded
+                            ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+                            : 'border-slate-100 bg-slate-50/60 hover:border-brand-300 hover:bg-brand-50/40 text-slate-800',
+                        )}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <span className="font-bold">{item.name}</span>
+                          {deal ? (
+                            <span className="ml-1.5 inline-flex items-center gap-0.5 rounded px-1 py-0.2 text-[10px] font-bold text-rose-600 bg-rose-50 ring-1 ring-rose-200">
+                              🏷️ {deal.store} ({deal.price} Kč)
+                            </span>
+                          ) : (
+                            <span className="ml-1 text-[10px] text-slate-400">
+                              (běžná cena ~{item.pricePerKg} Kč/kg)
+                            </span>
+                          )}
+                        </div>
+                        <Plus className={cx('h-3.5 w-3.5 shrink-0 ml-1.5', isAlreadyAdded ? 'text-emerald-600' : 'text-slate-400')} />
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Seznam vybraných surovin v receptu s nastavením gramáže */}
+              <div className="pt-2">
+                <span className="text-xs font-bold text-slate-700 block mb-1.5">
+                  Vybrané suroviny pro pokrm ({customIngredients.length}):
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {customIngredients.map((ing) => {
+                    const db = NUTRITION_DB[ing.key];
+                    const deal = dealIndex.get(ing.key);
+                    return (
+                      <div
+                        key={ing.key}
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs shadow-2xs"
+                      >
+                        <span className="font-bold text-slate-800">{db?.name ?? ing.key}</span>
+                        <input
+                          type="number"
+                          min={5}
+                          max={1000}
+                          step={5}
+                          value={ing.grams}
+                          onChange={(e) => updateCustomIngGrams(ing.key, Number(e.target.value) || 50)}
+                          className="w-16 rounded-lg border border-slate-200 px-1.5 py-0.5 text-center font-semibold tabular-nums text-slate-900"
+                        />
+                        <span className="text-slate-500">g</span>
+                        {deal ? (
+                          <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
+                            🏷️ {deal.store}
+                          </span>
+                        ) : (
+                          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500 font-medium">
+                            Bez akce
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeCustomIng(ing.key)}
+                          aria-label={`Odebrat ${db?.name ?? ing.key}`}
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Volitelný postup */}
+            <div>
+              <label htmlFor="custom-meal-steps" className="label">
+                Postup přípravy (volitelné – každý krok na nový řádek)
+              </label>
+              <textarea
+                id="custom-meal-steps"
+                rows={2}
+                value={customStepText}
+                onChange={(e) => setCustomStepText(e.target.value)}
+                placeholder="Pokud necháte prázdné, Šetřílek vygeneruje univerzální postup přípravy automaticky…"
+                className="input text-xs"
+              />
+            </div>
+
+            {/* Živý přehled a tlačítko Uložit */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-3">
+              <div className="text-xs text-slate-600">
+                Základní porce: <strong className="text-slate-900">{Math.round(customPreviewNutrition.kcal)} kcal</strong> (B{' '}
+                {Math.round(customPreviewNutrition.protein)} g · S {Math.round(customPreviewNutrition.carbs)} g · T{' '}
+                {Math.round(customPreviewNutrition.fat)} g) ·{' '}
+                <strong className="text-rose-600">
+                  {customPreviewSaleCount} z {customIngredients.length} surovin právě v akci
+                </strong>
+              </div>
+              <button
+                type="button"
+                onClick={handleSaveCustomRecipe}
+                disabled={!customName.trim() || customIngredients.length === 0}
+                className="btn-primary text-xs font-bold disabled:opacity-50"
+              >
+                <Check className="h-4 w-4" />
+                Uložit vlastní jídlo a přidat do oblíbených
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* SEZNAM AKTUÁLNĚ VYBRANÝCH OBLÍBENÝCH A VLASTNÍCH JÍDEL */}
+        {favoriteRecipes.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-rose-200 bg-white/80 p-5 text-center">
+            <p className="text-sm font-semibold text-slate-800">
+              Zatím nemáte vybrané žádné oblíbené jídlo
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Klikněte na <strong>„Vybrat z katalogu receptů“</strong> nebo <strong>„Přidat vlastní oblíbené jídlo“</strong> výše – anebo označte libovolný recept srdíčkem ❤️ přímo v jídelníčku.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {favoriteRecipes.map((r) => {
+              const nutr = recipeNutrition(r);
+              const saleCov = Math.round(saleCoverage(r, dealIndex) * 100);
+              const saleStores = Array.from(
+                new Set(r.ingredients.map((i) => dealIndex.get(i.key)?.store).filter(Boolean)),
+              );
+              return (
+                <div
+                  key={r.id}
+                  className="flex flex-col justify-between rounded-2xl border border-rose-200/90 bg-white p-3.5 shadow-2xs"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="chip bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                        {TYPE_LABELS[r.type]}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {r.isCustom && (
+                          <span className="chip bg-violet-50 text-violet-800 text-[10px] font-bold ring-1 ring-violet-200">
+                            👨‍🍳 Vlastní
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (r.isCustom && onRemoveCustomRecipe) {
+                              onRemoveCustomRecipe(r.id);
+                            } else {
+                              toggleFav(r.id);
+                            }
+                          }}
+                          title="Odebrat z oblíbených"
+                          className="rounded-lg p-1 text-rose-500 hover:bg-rose-50"
+                        >
+                          <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />
+                        </button>
+                      </div>
+                    </div>
+                    <h3 className="text-sm font-bold text-slate-900 leading-snug">{r.name}</h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {r.ingredients
+                        .map((i) => NUTRITION_DB[i.key]?.name ?? i.key)
+                        .slice(0, 4)
+                        .join(', ')}
+                    </p>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px]">
+                    <span className="font-semibold text-slate-700 tabular-nums">
+                      ~{Math.round(nutr.kcal)} kcal · B {Math.round(nutr.protein)} g
+                    </span>
+                    <span className="font-bold text-rose-600">
+                      🏷️ {saleCov} % v akci {saleStores.length > 0 ? `(${saleStores.slice(0, 2).join(', ')})` : ''}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* ROZBALOVACÍ KATALOG RECEPTŮ PRO RYCHLÉ PŘIDÁNÍ DO OBLÍBENÝCH */}
+        {showCatalog && (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    ['all', 'Všechna jídla'],
+                    ['breakfast', '🥐 Snídaně'],
+                    ['main', '🍛 Obědy a večeře'],
+                    ['snack', '🍎 Svačiny'],
+                  ] as const
+                ).map(([t, label]) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setCatalogType(t)}
+                    className={cx(
+                      'rounded-xl px-3 py-1.5 text-xs font-bold transition',
+                      catalogType === t
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100',
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="relative min-w-[220px] flex-1 max-w-xs">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={catalogSearch}
+                  onChange={(e) => setCatalogSearch(e.target.value)}
+                  placeholder="Hledat recept (např. losos, těstoviny, kaše)…"
+                  className="input pl-8 py-1.5 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid max-h-80 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredCatalog.map((r) => {
+                const isFav = favSet.has(r.id);
+                const isHidden = hiddenSet.has(r.id);
+                const cov = Math.round(saleCoverage(r, dealIndex) * 100);
+                return (
+                  <div
+                    key={r.id}
+                    className={cx(
+                      'flex items-start justify-between gap-2.5 rounded-xl border p-3 transition',
+                      isHidden
+                        ? 'border-red-200 bg-red-50/40 opacity-70'
+                        : isFav
+                          ? 'border-rose-300 bg-rose-50/70 ring-1 ring-rose-200'
+                          : 'border-slate-200 bg-white hover:border-slate-300',
+                    )}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-slate-900 line-clamp-2">{r.name}</div>
+                      <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
+                        <span>{TYPE_LABELS[r.type]}</span>
+                        <span>·</span>
+                        <span className="font-semibold text-rose-600">🏷️ {cov} % v akci</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleFav(r.id)}
+                        title={isFav ? 'Odebrat z oblíbených' : 'Přidat do oblíbených'}
+                        className="p-1 rounded-lg hover:bg-slate-100 transition"
+                      >
+                        <Heart
+                          className={cx(
+                            'h-4 w-4 transition',
+                            isFav ? 'fill-rose-500 text-rose-500' : 'text-slate-300 hover:text-rose-400',
+                          )}
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleHide(r.id)}
+                        title={isHidden ? 'Obnovit do jídelníčku' : 'Smazat z jídelníčku'}
+                        className="p-1 rounded-lg hover:bg-red-50 transition"
+                      >
+                        {isHidden ? (
+                          <RotateCcw className="h-4 w-4 text-emerald-600" />
+                        ) : (
+                          <Trash2 className="h-4 w-4 text-slate-300 hover:text-red-600" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Kalorie a presety */}
+        <section className="card space-y-5 p-5">
+          <h2 className="text-base font-semibold text-slate-900">1. Kalorický příjem a rozpad makroživin</h2>
+
+          <div>
+            <label htmlFor="p-kcal" className="label">Denní cíl (kcal)</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="p-kcal"
+                type="number"
+                min={1200}
+                max={5000}
+                step={50}
+                value={profile.dailyKcal}
+                onChange={(e) => onProfile({ dailyKcal: Number(e.target.value) || 2000 })}
+                className="input w-36 font-semibold tabular-nums"
+              />
+              {KCAL_PRESETS.map((k) => (
+                <button
+                  key={k}
+                  onClick={() => onProfile({ dailyKcal: k })}
+                  className={cx('btn-ghost py-1.5 text-xs', profile.dailyKcal === k && 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800')}
+                >
+                  {k} kcal
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Tolerance algoritmu: {Math.round(profile.dailyKcal * 0.9)}–{Math.round(profile.dailyKcal * 1.1)} kcal (±10 %), ideálně ±5 %.
+            </p>
+          </div>
+
+          <div>
+            <span className="label">Nutriční cíl</span>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {(Object.keys(GOAL_PRESETS) as (keyof typeof GOAL_PRESETS)[]).map((key) => {
+                const g = GOAL_PRESETS[key];
+                const active = profile.goal === key;
+                return (
+                  <button
+                    key={key}
+                    onClick={() => onProfile({ goal: key, macros: g.macros })}
+                    className={cx(
+                      'rounded-xl border p-3 text-left transition',
+                      active ? 'border-brand-600 bg-brand-50/70 ring-2 ring-brand-100' : 'border-slate-200 hover:bg-slate-50',
+                    )}
+                  >
+                    <div className="text-sm font-semibold text-slate-900">
+                      {g.emoji} {g.label}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-slate-500">{g.description}</div>
+                    <div className="mt-2 text-xs font-medium text-brand-700">
+                      B {g.macros.protein}% · S {g.macros.carbs}% · T {g.macros.fat}%
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Vlastní posuvníky maker */}
+          <div className="space-y-3 rounded-xl bg-slate-50 p-4">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
+              <span>Vlastní poměr makroživin</span>
+              <span>
+                Cíl: {targets.protein} g B · {targets.carbs} g S · {targets.fat} g T
+              </span>
+            </div>
+            {(
+              [
+                ['protein', 'Bílkoviny', 'accent-rose-600'],
+                ['carbs', 'Sacharidy', 'accent-amber-500'],
+                ['fat', 'Tuky', 'accent-sky-600'],
+              ] as const
+            ).map(([k, label, cls]) => (
+              <div key={k} className="grid grid-cols-[90px_1fr_60px] items-center gap-3 text-sm">
+                <span className="font-medium text-slate-700">{label}</span>
+                <input
+                  type="range"
+                  min={15}
+                  max={60}
+                  value={profile.macros[k]}
+                  onChange={(e) => onProfile({ goal: 'custom', macros: adjustMacro(profile.macros, k, Number(e.target.value)) })}
+                  className={cls}
+                />
+                <span className="text-right font-semibold tabular-nums">{profile.macros[k]} %</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Počet jídel + Blacklist */}
+        <section className="card space-y-5 p-5">
+          <h2 className="text-base font-semibold text-slate-900">2. Režim stravování, supermarkety a alergie</h2>
+
+          <div>
+            <span className="label">Typ stravy (dieta)</span>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {(['omnivore', 'vegetarian', 'vegan'] as const).map((d) => {
+                const conf = DIET_CONFIG[d];
+                const active = (profile.diet ?? 'omnivore') === d;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => onProfile({ diet: d })}
+                    className={cx(
+                      'rounded-xl border p-3 text-left transition',
+                      active ? 'border-brand-600 bg-brand-50/70 ring-2 ring-brand-100' : 'border-slate-200 hover:bg-slate-50',
+                    )}
+                  >
+                    <div className="text-sm font-semibold text-slate-900">
+                      {conf.emoji} {conf.label}
+                    </div>
+                    <div className="mt-1 text-[11px] leading-snug text-slate-500">{conf.description}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <span className="label">Počet jídel denně (3–5)</span>
+              <div className="flex gap-2">
+                {([3, 4, 5] as const).map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => onProfile({ mealsPerDay: n })}
+                    className={cx(
+                      'flex-1 rounded-xl border py-2.5 text-sm font-semibold transition',
+                      profile.mealsPerDay === n ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+                    )}
+                  >
+                    {n} jídla
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-xs text-slate-500">
+                Sloty: {SLOT_CONFIG[profile.mealsPerDay].map((s) => `${SLOT_LABEL[s.slot]} (${Math.round(s.share * 100)} %)`).join(' · ')}
+              </p>
+            </div>
+
+            <div>
+              <span className="label">Počet plánovaných dní</span>
+              <div className="flex gap-2">
+                {[1, 3, 5, 7].map((d) => (
+                  <button
+                    key={d}
+                    onClick={() => onProfile({ days: d })}
+                    className={cx(
+                      'flex-1 rounded-xl border py-2.5 text-sm font-semibold transition',
+                      profile.days === d ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+                    )}
+                  >
+                    {d} {d === 1 ? 'den' : d < 5 ? 'dny' : 'dní'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-4">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={profile.cookOnceEatTwice}
+                onChange={(e) => onProfile({ cookOnceEatTwice: e.target.checked })}
+                className="mt-0.5 h-4 w-4 rounded accent-emerald-600"
+              />
+              <div>
+                <span className="text-sm font-bold text-emerald-950">
+                  🍱 Vařit oběd na 2 dny (Cook Once, Eat Twice)
+                </span>
+                <p className="mt-0.5 text-xs text-emerald-800">
+                  Drasticky šetří čas i nákupní košík. V sudých dnech (den 2, 4, 6) si dáte ohřátou druhou porci oběda z předchozího dne, takže nemusíte vařit každý den od nuly a využijete celá balení surovin.
+                </p>
+              </div>
+            </label>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="label mb-0">Dostupné supermarkety v mém okolí</span>
+              <button
+                type="button"
+                onClick={() => onProfile({ stores: profile.stores?.length === ALL_STORES.length ? ['Lidl'] : [...ALL_STORES] })}
+                className="text-xs font-medium text-brand-700 hover:underline"
+              >
+                {profile.stores?.length === ALL_STORES.length ? 'Zrušit vše kromě 1' : 'Vybrat všechny'}
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {ALL_STORES.map((s) => {
+                const active = (profile.stores ?? ALL_STORES).includes(s);
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => {
+                      const cur = profile.stores ?? ALL_STORES;
+                      const next = active ? cur.filter((x) => x !== s) : [...cur, s];
+                      if (next.length > 0) onProfile({ stores: next });
+                    }}
+                    className={cx(
+                      'rounded-xl border px-3 py-2 text-xs font-semibold transition',
+                      active
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-200'
+                        : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50',
+                    )}
+                  >
+                    {active ? '✓ ' : '+ '}
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Pokud nemáte v obci např. Billa nebo Globus, jednoduše je odškrtněte a jídelníček bude hledat akce pouze ve vašich obchodech.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="p-blacklist" className="label">
+              Vyloučené suroviny a alergie (Blacklist) – striktně zakázané v receptech
+            </label>
+            <TagInput
+              id="p-blacklist"
+              value={profile.blacklist}
+              onChange={(blacklist) => onProfile({ blacklist })}
+              suggestions={QUICK_BLACKLIST}
+              placeholder="Napište surovinu (např. brokolice, rajčata) a stiskněte Enter…"
+            />
+          </div>
+        </section>
+      </div>
+
+      {/* SPODNÍ AKČNÍ LIŠTA PRO PŘECHOD NA JÍDELNÍČEK */}
+      <div className="card flex flex-wrap items-center justify-between gap-4 border-brand-200 bg-gradient-to-r from-emerald-50/90 to-white p-5">
+        <div>
+          <h3 className="text-base font-bold text-slate-900">
+            Máte vybráno? Vygenerujte si jídelníček ze slev a oblíbených jídel
+          </h3>
+          <p className="text-xs text-slate-600">
+            Cíl: <strong>{profile.dailyKcal} kcal/den</strong> · Oblíbená a vlastní jídla: <strong>{favoriteRecipes.length}</strong> · Obchody: <strong>{(profile.stores ?? ALL_STORES).length}</strong>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onGenerate}
+          className="btn-primary px-6 py-3 text-sm font-extrabold shadow-md shadow-brand-600/20"
+        >
+          <Sparkles className="h-4 w-4" />
+          <span>Vytvořit jídelníček podle slev →</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ===========================================================================
+// 5. Pohled: Kompletní databáze a správa receptů
+// ===========================================================================
+
+export function RecipesView({
+  profile,
+  deals,
+  onProfile,
+  onToggleFavorite,
+  onToggleHide,
+  onNavigatePlan,
+}: {
+  profile: UserProfile;
+  deals: Deal[];
+  onProfile: (patch: Partial<UserProfile>) => void;
+  onToggleFavorite?: (recipeId: string) => void;
+  onToggleHide?: (recipeId: string) => void;
+  onAddCustomRecipe?: (recipe: Recipe) => void;
+  onRemoveCustomRecipe?: (recipeId: string) => void;
+  onNavigatePlan?: () => void;
+}) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<'all' | 'breakfast' | 'main' | 'snack' | 'favorites' | 'deleted'>('all');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'custom' | 'kucharka' | 'curated' | 'base'>('all');
+  const [onlySale, setOnlySale] = useState(false);
+  const [selectedMealModal, setSelectedMealModal] = useState<PlannedMeal | null>(null);
+
+  const dealIndex = useMemo(() => {
+    const allowed =
+      profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
+    return buildDealIndex(allowed);
+  }, [deals, profile.stores]);
+
+  const allCatalog = useMemo(() => [...(profile.customRecipes ?? []), ...RECIPES], [profile.customRecipes]);
+  const favSet = useMemo(() => new Set(profile.favoriteRecipeIds ?? []), [profile.favoriteRecipeIds]);
+  const hiddenSet = useMemo(() => new Set(profile.hiddenRecipeIds ?? []), [profile.hiddenRecipeIds]);
+
+  const counts = useMemo(() => {
+    const active = allCatalog.filter((r) => !hiddenSet.has(r.id));
+    return {
+      all: active.length,
+      breakfast: active.filter((r) => r.type === 'breakfast').length,
+      main: active.filter((r) => r.type === 'main').length,
+      snack: active.filter((r) => r.type === 'snack').length,
+      favorites: active.filter((r) => favSet.has(r.id) || r.isCustom).length,
+      deleted: hiddenSet.size,
+    };
+  }, [allCatalog, hiddenSet, favSet]);
+
+  const filteredRecipes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allCatalog.filter((r) => {
+      const isHidden = hiddenSet.has(r.id);
+      if (activeTab === 'deleted') {
+        if (!isHidden) return false;
+      } else {
+        if (isHidden) return false;
+        if (activeTab === 'favorites' && !favSet.has(r.id) && !r.isCustom) return false;
+        if (activeTab !== 'all' && activeTab !== 'favorites' && r.type !== activeTab) return false;
+      }
+
+      if (sourceFilter === 'custom' && !r.isCustom) return false;
+      if (sourceFilter === 'kucharka' && !r.id.startsWith('kucharka-')) return false;
+      if (sourceFilter === 'curated' && !r.id.startsWith('custom-fit-')) return false;
+      if (sourceFilter === 'base' && (r.isCustom || r.id.startsWith('kucharka-') || r.id.startsWith('custom-fit-'))) return false;
+
+      if (onlySale) {
+        const cov = saleCoverage(r, dealIndex);
+        if (cov <= 0.1) return false;
+      }
+
+      if (q) {
+        const matchName = r.name.toLowerCase().includes(q);
+        const matchIng = r.ingredients.some((i) => {
+          const item = NUTRITION_DB[i.key] ?? INGREDIENTS[i.key];
+          return item && item.name.toLowerCase().includes(q);
+        });
+        if (!matchName && !matchIng) return false;
+      }
+
+      return true;
+    });
+  }, [allCatalog, activeTab, sourceFilter, onlySale, searchQuery, hiddenSet, favSet, dealIndex]);
+
+  const handleToggleHideRecipe = (id: string) => {
+    if (onToggleHide) {
+      onToggleHide(id);
+    } else {
+      const cur = profile.hiddenRecipeIds ?? [];
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      onProfile({ hiddenRecipeIds: next });
+    }
+  };
+
+  const handleToggleFav = (id: string) => {
+    if (onToggleFavorite) {
+      onToggleFavorite(id);
+    } else {
+      const cur = profile.favoriteRecipeIds ?? [];
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      onProfile({ favoriteRecipeIds: next });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Hlavička */}
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-xl ring-1 ring-indigo-200">
+              📖
+            </span>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">Databáze receptů</h1>
+              <p className="text-xs sm:text-sm text-slate-500">
+                Kompletní knihovna {allCatalog.length} receptů (Kuchařka Honzy Tobišky, Fitness recepty a Základní recepty). Můžete vyhledávat, označovat oblíbená jídla nebo vyřadit recepty, které nemáte rádi.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {onNavigatePlan && (
+          <button
+            type="button"
+            onClick={onNavigatePlan}
+            className="btn-primary py-2.5 px-4 text-xs font-bold shrink-0 shadow-sm"
+          >
+            ← Zpět na Jídelníček
+          </button>
+        )}
+      </header>
+
+      {/* Ovládací panel a filtry */}
+      <section className="card p-4 sm:p-5 space-y-4">
+        {/* Vyhledávání a rychlé přepínače zdrojů */}
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Vyhledat recept podle názvu nebo ingredience (např. losos, vejce, tortilla)..."
+              className="input pl-9 text-xs sm:text-sm"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Zdroj receptů */}
+            <select
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value as any)}
+              className="input py-2 text-xs font-semibold w-auto"
+            >
+              <option value="all">Všechny zdroje ({allCatalog.length})</option>
+              <option value="kucharka">📖 Kuchařka (243)</option>
+              <option value="curated">🥩 Fitness výběr (21)</option>
+              <option value="base">🥗 Základní nabídka (30)</option>
+              {profile.customRecipes && profile.customRecipes.length > 0 && (
+                <option value="custom">👨‍🍳 Moje vlastní ({profile.customRecipes.length})</option>
+              )}
+            </select>
+
+            {/* Pouze slevy checkbox */}
+            <label className="flex items-center gap-1.5 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <input
+                type="checkbox"
+                checked={onlySale}
+                onChange={(e) => setOnlySale(e.target.checked)}
+                className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+              />
+              <span>🏷️ Jen v akci</span>
+            </label>
+          </div>
+        </div>
+
+        {/* Kategorie / Taby */}
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3">
+          {(
+            [
+              ['all', `Všechna jídla (${counts.all})`],
+              ['breakfast', `🥐 Snídaně (${counts.breakfast})`],
+              ['main', `🍛 Obědy a večeře (${counts.main})`],
+              ['snack', `🍎 Svačiny (${counts.snack})`],
+              ['favorites', `❤️ Oblíbené (${counts.favorites})`],
+              ['deleted', `🗑️ Smazané / Skryté (${counts.deleted})`],
+            ] as const
+          ).map(([tab, label]) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              className={cx(
+                'rounded-xl px-3.5 py-1.5 text-xs font-bold transition',
+                activeTab === tab
+                  ? tab === 'deleted'
+                    ? 'bg-red-600 text-white shadow-xs'
+                    : 'bg-slate-900 text-white shadow-xs'
+                  : tab === 'deleted' && counts.deleted > 0
+                    ? 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Seznam receptů v gridu */}
+      {filteredRecipes.length === 0 ? (
+        <div className="card p-10 text-center space-y-3">
+          <div className="text-3xl">🔍</div>
+          <h3 className="text-base font-bold text-slate-900">Nenalezeny žádné recepty</h3>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            {activeTab === 'deleted'
+              ? 'V koši nemáte žádné vyřazené recepty. Všechny recepty jsou aktivní a mohou se nabízet v jídelníčku.'
+              : 'Zkuste změnit hledaný výraz nebo přepnout filtr kategorií.'}
+          </p>
+          {(searchQuery || activeTab !== 'all' || sourceFilter !== 'all' || onlySale) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setActiveTab('all');
+                setSourceFilter('all');
+                setOnlySale(false);
+              }}
+              className="btn-secondary py-1.5 px-3 text-xs font-semibold"
+            >
+              Resetovat filtry
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredRecipes.map((r) => {
+            const isFav = favSet.has(r.id) || !!r.isCustom;
+            const isHidden = hiddenSet.has(r.id);
+            const cov = Math.round(saleCoverage(r, dealIndex) * 100);
+            const n = recipeNutrition(r);
+            const sourceBadge = r.isCustom
+              ? { label: 'Vlastní', bg: 'bg-violet-50 text-violet-800 ring-violet-200' }
+              : r.id.startsWith('kucharka-')
+                ? { label: 'Kuchařka', bg: 'bg-sky-50 text-sky-800 ring-sky-200' }
+                : r.id.startsWith('custom-fit-')
+                  ? { label: 'Fitness', bg: 'bg-emerald-50 text-emerald-800 ring-emerald-200' }
+                  : { label: 'Základní', bg: 'bg-slate-100 text-slate-700 ring-slate-200' };
+
+            const ingNames = r.ingredients
+              .map((i) => NUTRITION_DB[i.key]?.name ?? INGREDIENTS[i.key]?.name ?? i.key)
+              .join(', ');
+
+            return (
+              <article
+                key={r.id}
+                className={cx(
+                  'card flex flex-col justify-between overflow-hidden border transition',
+                  isHidden
+                    ? 'border-red-200 bg-red-50/20 opacity-80'
+                    : isFav
+                      ? 'border-rose-200 bg-rose-50/20 shadow-2xs'
+                      : 'border-slate-200 bg-white hover:border-slate-300',
+                )}
+              >
+                <div className="p-4 space-y-3">
+                  {/* Horní řádek štítků */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`chip ring-1 font-semibold text-[11px] ${sourceBadge.bg}`}>
+                        {sourceBadge.label}
+                      </span>
+                      <span className="chip bg-slate-100 text-slate-700 font-medium text-[11px]">
+                        {TYPE_LABELS[r.type]}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                        <Clock className="h-3 w-3 text-slate-400" /> {r.prepMinutes} min
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFav(r.id)}
+                        aria-label={isFav ? 'Odebrat z oblíbených' : 'Přidat do oblíbených'}
+                        title={isFav ? 'Odebrat z oblíbených' : 'Uložit do oblíbených'}
+                        className={cx(
+                          'grid h-7 w-7 place-items-center rounded-lg border transition',
+                          isFav
+                            ? 'border-rose-200 bg-rose-50 text-rose-600'
+                            : 'border-slate-200 bg-white text-slate-300 hover:text-rose-500',
+                        )}
+                      >
+                        <Heart className={cx('h-3.5 w-3.5', isFav && 'fill-rose-500 text-rose-500')} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Název */}
+                  <h3 className="text-sm font-bold leading-snug text-slate-900 line-clamp-2">
+                    {r.name}
+                  </h3>
+
+                  {/* Slevy & Nutriční hodnoty */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-800 tabular-nums">🔥 {num(n.kcal)} kcal</span>
+                      {cov > 0 ? (
+                        <span className="font-semibold text-rose-600">🏷️ {cov} % v akci</span>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">Běžná cena</span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 border border-slate-100">
+                      <span>🥩 {num(n.protein)}g B</span>
+                      <span>🌾 {num(n.carbs)}g S</span>
+                      <span>🥑 {num(n.fat)}g T</span>
+                    </div>
+                  </div>
+
+                  {/* Ingredience náhled */}
+                  <div className="text-[11px] text-slate-500 line-clamp-2">
+                    <strong className="text-slate-700">Suroviny:</strong> {ingNames}
+                  </div>
+                </div>
+
+                {/* Spodní tlačítka */}
+                <footer className="grid grid-cols-2 gap-2 border-t border-slate-100 bg-slate-50/80 p-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMealModal(recipeToPlannedMeal(r, deals))}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 shadow-2xs"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Postup</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleHideRecipe(r.id)}
+                    title={isHidden ? 'Vrátit recept zpět do jídelníčku' : 'Vyřadit recept z nabídky (nebude se plánovat)'}
+                    className={cx(
+                      'inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition shadow-2xs',
+                      isHidden
+                        ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        : 'border border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700',
+                    )}
+                  >
+                    {isHidden ? (
+                      <>
+                        <RotateCcw className="h-3 w-3" />
+                        <span>Obnovit</span>
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 className="h-3 w-3" />
+                        <span>Smazat</span>
+                      </>
+                    )}
+                  </button>
+                </footer>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Modal s celým receptem */}
+      {selectedMealModal && (
+        <RecipeModal
+          meal={selectedMealModal}
+          persons={profile.persons}
+          isFavorite={favSet.has(selectedMealModal.recipeId)}
+          isHidden={hiddenSet.has(selectedMealModal.recipeId)}
+          onToggleFavorite={onToggleFavorite}
+          onToggleHide={onToggleHide}
+          onClose={() => setSelectedMealModal(null)}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,1061 @@
+import { NUTRITION_DB, type ScalingRole } from '../data/nutritionDb';
+import { INGREDIENTS, getIngredient } from '../data/ingredients';
+import { RECIPES } from '../data/recipes';
+import type {
+  DayPlan,
+  Deal,
+  MealPlan,
+  MealSlot,
+  Nutrition,
+  PlannedIngredient,
+  PlannedMeal,
+  Recipe,
+  RecipeType,
+  UserProfile,
+  ValidationIssue,
+} from '../types';
+import { blockingTerm, getEffectiveBlacklist, isBlacklisted, normalize } from './blacklist';
+import { SLOT_CONFIG, SLOT_LABEL, computeTargets } from './presets';
+
+// ---------------------------------------------------------------------------
+// Pomocné funkce
+// ---------------------------------------------------------------------------
+
+/** Deterministický PRNG (mulberry32) – stejný seed = stejný jídelníček. */
+export function createRng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const ZERO: Nutrition = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+
+export function sumNutrition(items: Nutrition[]): Nutrition {
+  return items.reduce(
+    (a, b) => ({
+      kcal: a.kcal + b.kcal,
+      protein: a.protein + b.protein,
+      carbs: a.carbs + b.carbs,
+      fat: a.fat + b.fat,
+    }),
+    { ...ZERO },
+  );
+}
+
+export function roundNutrition(n: Nutrition): Nutrition {
+  return {
+    kcal: Math.round(n.kcal),
+    protein: Math.round(n.protein * 10) / 10,
+    carbs: Math.round(n.carbs * 10) / 10,
+    fat: Math.round(n.fat * 10) / 10,
+  };
+}
+
+/**
+ * Deterministický výpočet nutričních hodnot z referenčního slovníku NUTRITION_DB.
+ */
+export function nutritionFor(key: string, grams: number): Nutrition {
+  const item = NUTRITION_DB[key] ?? INGREDIENTS[key];
+  if (!item) return { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  const f = grams / 100;
+  return {
+    kcal: item.per100.kcal * f,
+    protein: item.per100.protein * f,
+    carbs: item.per100.carbs * f,
+    fat: item.per100.fat * f,
+  };
+}
+
+export function recipeNutrition(recipe: Recipe, factor = 1): Nutrition {
+  return sumNutrition(recipe.ingredients.map((i) => nutritionFor(i.key, i.grams * factor)));
+}
+
+const proteinShare = (n: Nutrition): number => (n.kcal > 0 ? (n.protein * 4) / n.kcal : 0);
+
+export const slotType = (slot: MealSlot): RecipeType =>
+  slot === 'breakfast' ? 'breakfast' : slot.startsWith('snack') ? 'snack' : 'main';
+
+/** Nejlevnější aktivní akce pro každou surovinu (Kč/g), s normalizací obřích pytlů na běžné domácí balení. */
+export function buildDealIndex(deals: Deal[]): Map<string, Deal> {
+  const idx = new Map<string, Deal>();
+  for (const rawDeal of deals) {
+    if (!rawDeal.ingredientKey || (!NUTRITION_DB[rawDeal.ingredientKey] && !INGREDIENTS[rawDeal.ingredientKey])) continue;
+    // Pokud leták obsahuje obří 5kg/10kg pytel (např. brambory 10 kg), přepočteme na běžné 2kg balení
+    const d: Deal =
+      rawDeal.packGrams > 2500
+        ? {
+            ...rawDeal,
+            price: Math.round((rawDeal.price / rawDeal.packGrams) * 2000 * 10) / 10,
+            originalPrice: rawDeal.originalPrice
+              ? Math.round((rawDeal.originalPrice / rawDeal.packGrams) * 2000 * 10) / 10
+              : undefined,
+            packGrams: 2000,
+            unitLabel: '2 kg',
+          }
+        : rawDeal;
+    const cur = idx.get(d.ingredientKey!);
+    if (!cur || d.price / d.packGrams < cur.price / cur.packGrams) idx.set(d.ingredientKey!, d);
+  }
+  return idx;
+}
+
+/** Recept je povolen, pokud žádná surovina ani název neodpovídá blacklistu. */
+export function isRecipeAllowed(recipe: Recipe, blacklist: string[]): boolean {
+  if (blacklist.length === 0) return true;
+  const name = normalize(recipe.name);
+  if (blacklist.some((t) => normalize(t) && name.includes(normalize(t)))) return false;
+  return recipe.ingredients.every((ri) => !isBlacklisted(getIngredient(ri.key), blacklist));
+}
+
+/** Podíl (vážený běžnou cenou) surovin receptu, které jsou právě v akci. 0–1 */
+export function saleCoverage(recipe: Recipe, dealIndex: Map<string, Deal>): number {
+  let total = 0;
+  let onSale = 0;
+  for (const ri of recipe.ingredients) {
+    const ing = NUTRITION_DB[ri.key] ?? getIngredient(ri.key);
+    const cost = (ri.grams / 1000) * ing.pricePerKg;
+    total += cost;
+    if (dealIndex.has(ri.key)) onSale += cost;
+  }
+  return total > 0 ? onSale / total : 0;
+}
+
+export interface SnapResult {
+  grams: number;
+  displayAmount: string;
+}
+
+/**
+ * Zajišťuje, že balené suroviny (tvaroh, cottage, tuňák)
+ * se VŽDY vaří v přirozených porcích celých nebo půlek balení (např. 1 celé balení 250 g,
+ * 1/2 balení 125 g), aby v lednici nezůstávaly zkažené zbytky typu 30 g tvarohu.
+ */
+export function getPackagedSnap(key: string, grams: number): SnapResult | null {
+  // Tvaroh (standardní české balení 250 g ve vaničce či alobalu nebo půlka 125 g)
+  if (key === 'tvaroh' || key === 'tvaroh_light') {
+    if (grams < 45) return null;
+    if (grams < 190) return { grams: 125, displayAmount: '1/2 balení (125 g)' };
+    if (grams < 380) return { grams: 250, displayAmount: '1 celé balení (250 g)' };
+    return { grams: 500, displayAmount: '2 celá balení (500 g)' };
+  }
+
+  // Cottage sýr (standardní kelímek 180 g nebo půlka 90 g)
+  if (key === 'cottage') {
+    if (grams < 40) return null;
+    if (grams < 135) return { grams: 90, displayAmount: '1/2 kelímku (90 g)' };
+    if (grams < 270) return { grams: 180, displayAmount: '1 celý kelímek (180 g)' };
+    return { grams: 360, displayAmount: '2 celé kelímky (360 g)' };
+  }
+
+  // Tofu (standardní české balení 180 g nebo půlka 90 g)
+  if (key === 'tofu') {
+    if (grams < 40) return null;
+    if (grams < 135) return { grams: 90, displayAmount: '1/2 balení (90 g)' };
+    if (grams < 270) return { grams: 180, displayAmount: '1 celé balení (180 g)' };
+    return { grams: 360, displayAmount: '2 celá balení (360 g)' };
+  }
+
+  // Tuňák (standardní konzerva 130 g pevný podíl)
+  if (key === 'tunak') {
+    if (grams < 50) return null;
+    if (grams < 195) return { grams: 130, displayAmount: '1 konzerva (130 g)' };
+    return { grams: 260, displayAmount: '2 konzervy (260 g)' };
+  }
+
+  return null;
+}
+
+export function roundGrams(key: string, grams: number): number {
+  const snap = getPackagedSnap(key, grams);
+  if (snap) return snap.grams;
+
+  const ing = NUTRITION_DB[key] ?? getIngredient(key);
+  if (ing.pieceGrams) {
+    if (key === 'vejce') {
+      return Math.max(1, Math.round(grams / ing.pieceGrams)) * ing.pieceGrams;
+    }
+    const half = ing.pieceGrams / 2;
+    const halfSteps = Math.max(1, Math.round(grams / half));
+    return Math.round((halfSteps * half));
+  }
+  if (grams < 20) return Math.max(1, Math.round(grams));
+  return Math.round(grams / 5) * 5;
+}
+
+export function displayAmount(key: string, grams: number): string {
+  const snap = getPackagedSnap(key, grams);
+  if (snap) return snap.displayAmount;
+
+  const ing = NUTRITION_DB[key] ?? getIngredient(key);
+  if (ing.pieceGrams) {
+    const pcs = Math.round((grams / ing.pieceGrams) * 10) / 10;
+    if (pcs === 0.5) return `1/2 ks (${grams} g)`;
+    return `${Math.round(pcs)} ks (${grams} g)`;
+  }
+  return `${grams} g`;
+}
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+/**
+ * Striktní kulinářské stropy pro 1 osobu na 1 porci.
+ * Zabraňuje absurdním porcím jako 800 g brambor nebo 450 g kuřecích prsou.
+ */
+export const PORTION_CAPS: Record<string, { min: number; max: number }> = {
+  // Maso & drůbež & ryby (max 240 - 260 g na 1 porci pro dospělého/sportovce)
+  kureci_prsa: { min: 25, max: 260 },
+  kureci_stehna: { min: 25, max: 250 },
+  kruti_prsa: { min: 25, max: 260 },
+  hovezi_mlete: { min: 25, max: 250 },
+  veprova_panenka: { min: 25, max: 250 },
+  veprova_krkovice: { min: 25, max: 230 },
+  losos: { min: 20, max: 250 },
+  treska: { min: 25, max: 260 },
+  krevety: { min: 20, max: 240 },
+  tunak: { min: 20, max: 190 },
+  tofu: { min: 25, max: 250 },
+
+  // Přílohy (brambory max 350 g, suché přílohy max 120 g)
+  brambory: { min: 25, max: 350 },
+  batata: { min: 25, max: 320 },
+  ryze: { min: 15, max: 120 },
+  testoviny: { min: 15, max: 120 },
+  kuskus: { min: 15, max: 115 },
+  quinoa: { min: 15, max: 115 },
+  cocka: { min: 15, max: 115 },
+  cizrna: { min: 20, max: 180 },
+  vlocky: { min: 15, max: 110 },
+  chleb: { min: 20, max: 140 },
+  tortilla: { min: 25, max: 140 },
+
+  // Mléčné & vejce
+  vejce: { min: 55, max: 220 }, // 1 až 4 ks vejce (220g)
+  tvaroh: { min: 25, max: 320 },
+  tvaroh_light: { min: 25, max: 320 },
+  skyr: { min: 25, max: 350 },
+  cottage: { min: 20, max: 260 },
+  eidam: { min: 10, max: 80 },
+  mleko: { min: 25, max: 280 },
+  maslo: { min: 3, max: 25 },
+
+  // Tuky & ořechy
+  olivovy_olej: { min: 3, max: 25 },
+  arasidove_maslo: { min: 5, max: 40 },
+  vlasske_orechy: { min: 5, max: 40 },
+  avokado: { min: 15, max: 120 },
+  pesto: { min: 5, max: 40 },
+
+  // Zelenina & ovoce
+  brokolice: { min: 15, max: 240 },
+  paprika: { min: 15, max: 180 },
+  rajcata: { min: 15, max: 190 },
+  rajcata_pasirovana: { min: 15, max: 220 },
+  okurka: { min: 15, max: 180 },
+  spenat: { min: 10, max: 160 },
+  cuketa: { min: 15, max: 220 },
+  zampiony: { min: 15, max: 160 },
+  cibule: { min: 5, max: 70 },
+  cesnek: { min: 2, max: 15 },
+  mrkev: { min: 15, max: 160 },
+  fazolky: { min: 15, max: 190 },
+  banan: { min: 30, max: 170 },
+  jablko: { min: 30, max: 170 },
+  boruvky: { min: 15, max: 150 },
+  med: { min: 3, max: 25 },
+  kokosove_mleko: { min: 15, max: 150 },
+  sojova_omacka: { min: 3, max: 25 },
+};
+
+export function cleanAndMergeSteps(rawSteps: string[]): string[] {
+  if (!rawSteps || rawSteps.length === 0) return [];
+  const merged: string[] = [];
+  for (const step of rawSteps) {
+    const trimmed = step.trim();
+    if (!trimmed) continue;
+    const firstChar = trimmed[0];
+    const isContinuation =
+      firstChar &&
+      firstChar === firstChar.toLowerCase() &&
+      firstChar !== firstChar.toUpperCase() &&
+      !/^https?:\/\//i.test(trimmed);
+
+    if (isContinuation && merged.length > 0) {
+      merged[merged.length - 1] = `${merged[merged.length - 1]} ${trimmed}`;
+    } else {
+      merged.push(trimmed);
+    }
+  }
+  return merged;
+}
+
+/**
+ * PILÍŘ 1: Proporcionální škálování surovin
+ * Škáluje gramáže specificky podle role suroviny:
+ * - carb_side (přílohy jako rýže, brambory, těstoviny, vločky, chléb) reagují na carbScale
+ * - protein_source (maso, tvaroh, vejce, tofu, sýr) reagují na proteinScale
+ * - ostatní reagují na celkový factor
+ */
+export function materializeMeal(
+  recipe: Recipe,
+  factor: number,
+  slot: MealSlot,
+  dealIndex: Map<string, Deal>,
+  carbScale = 1,
+  proteinScale = 1,
+  zeroWasteBadge?: string,
+  isCookOnceChild?: boolean,
+  isFavorite?: boolean,
+): PlannedMeal {
+  const ingredients: PlannedIngredient[] = recipe.ingredients.map((ri) => {
+    const legacyIng = INGREDIENTS[ri.key] ?? getIngredient(ri.key);
+    const dbItem = NUTRITION_DB[ri.key];
+    const role: ScalingRole = dbItem?.scalingRole ?? (legacyIng.shopCategory === 'prilohy' ? 'carb_side' : 'veg');
+
+    let specificScale = 1;
+    if (role === 'carb_side') specificScale = carbScale;
+    else if (role === 'protein_source') specificScale = proteinScale;
+
+    // Zelenina, ovoce a pasírovaná rajčata drží přirozenou kulinářskou porci (neškálují se 2-3× s kaloriemi)
+    const effectiveFactor =
+      role === 'veg' || ri.key === 'rajcata_pasirovana'
+        ? clamp(factor, 0.85, 1.15)
+        : factor;
+
+    const targetGrams = ri.grams * effectiveFactor * specificScale;
+    let grams = roundGrams(ri.key, targetGrams);
+    const cap = PORTION_CAPS[ri.key];
+    if (cap) {
+      grams = clamp(grams, cap.min, cap.max);
+    }
+    const deal = dealIndex.get(ri.key);
+    const pricePerKg = dbItem?.pricePerKg ?? legacyIng.pricePerKg;
+    const pricePerGram = deal ? deal.price / deal.packGrams : pricePerKg / 1000;
+
+    return {
+      key: ri.key,
+      name: dbItem?.name ?? legacyIng.name,
+      grams,
+      displayAmount: displayAmount(ri.key, grams),
+      shopCategory: legacyIng.shopCategory,
+      cost: Math.round(grams * pricePerGram * 100) / 100,
+      isPantryStaple: dbItem?.isPantryStaple ?? false,
+      deal: deal
+        ? {
+            id: deal.id,
+            store: deal.store,
+            price: deal.price,
+            originalPrice: deal.originalPrice,
+            packGrams: deal.packGrams,
+            unitLabel: deal.unitLabel,
+          }
+        : undefined,
+    };
+  });
+
+  const nutrition = roundNutrition(sumNutrition(ingredients.map((i) => nutritionFor(i.key, i.grams))));
+  const cost = Math.round(ingredients.reduce((s, i) => s + i.cost, 0) * 100) / 100;
+
+  return {
+    slot,
+    slotLabel: SLOT_LABEL[slot],
+    recipeId: recipe.id,
+    name: recipe.name,
+    prepMinutes: recipe.prepMinutes,
+    nutrition,
+    ingredients,
+    seasoning: recipe.seasoning,
+    chefTip: recipe.chefTip,
+    steps: cleanAndMergeSteps(recipe.steps),
+    cost,
+    zeroWasteBadge,
+    isCookOnceChild,
+    isFavorite,
+    isCustom: recipe.isCustom,
+  };
+}
+
+/**
+ * Převede surový recept na PlannedMeal pro zobrazení v modalu receptu.
+ */
+export function recipeToPlannedMeal(recipe: Recipe, deals: Deal[] = []): PlannedMeal {
+  const dealIndex = buildDealIndex(deals);
+  const slot: MealSlot = recipe.type === 'breakfast' ? 'breakfast' : recipe.type === 'snack' ? 'snack1' : 'lunch';
+  return materializeMeal(recipe, 1, slot, dealIndex);
+}
+
+// ---------------------------------------------------------------------------
+// Zero-Waste pomocníci (Křížová spotřeba & štítky)
+// ---------------------------------------------------------------------------
+
+interface LeftoverTracker {
+  key: string;
+  name: string;
+  dayProduced: number;
+  remainingGrams: number;
+}
+
+/**
+ * Přiřadí badge křížové spotřeby jídlům, která využívají načatá balení z minulých dnů.
+ */
+function applyZeroWasteBadges(days: DayPlan[], _cookOnceEatTwice?: boolean): void {
+  // Sledujeme načaté balení napříč dny
+  const activeLeftovers: LeftoverTracker[] = [];
+
+  for (let dIdx = 0; dIdx < days.length; dIdx++) {
+    const day = days[dIdx];
+    const dayNum = day.day;
+
+    for (const meal of day.meals) {
+      if (meal.zeroWasteBadge) continue; // pokud už má badge z Cook Once
+
+      // Zkontroluj, zda jídlo spotřebovává surovinu z předchozích 1–2 dnů
+      for (const ing of meal.ingredients) {
+        const leftoverIdx = activeLeftovers.findIndex(
+          (l) => l.key === ing.key && dayNum - l.dayProduced >= 1 && dayNum - l.dayProduced <= 2,
+        );
+        if (leftoverIdx >= 0) {
+          const l = activeLeftovers[leftoverIdx];
+          const dayName = l.dayProduced === dayNum - 1 ? 'ze včerejška' : `ze dne ${l.dayProduced}`;
+          const isTvaroh = l.key.includes('tvaroh');
+          const portionText = isTvaroh ? 'zbylou 1/2 balení tvarohu' : `zbylé balení (${l.name})`;
+          meal.zeroWasteBadge = `♻️ Spotřebuje ${portionText} ${dayName} — nulový odpad!`;
+          activeLeftovers.splice(leftoverIdx, 1);
+          break;
+        }
+      }
+
+      // Zkontroluj, zda toto jídlo nezanechalo otevřené balení pro další dny
+      for (const ing of meal.ingredients) {
+        const dbItem = NUTRITION_DB[ing.key];
+        if (!dbItem || dbItem.isPantryStaple) continue;
+        const pack = dbItem.defaultPackGrams;
+        const remainder = ing.grams % pack;
+        if (remainder > 30 && pack - remainder > 40) {
+          activeLeftovers.push({
+            key: ing.key,
+            name: dbItem.name,
+            dayProduced: dayNum,
+            remainingGrams: pack - remainder,
+          });
+        }
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Generátor
+// ---------------------------------------------------------------------------
+
+export interface GenerateOptions {
+  seed?: number;
+  recipes?: Recipe[];
+}
+
+/**
+ * Lokální (deterministický) generátor jídelníčku implementující 4 pilíře:
+ *  1. Deterministická nutriční matematika & proporcionální škálování příloh a bílkovin (tolerance <= 5 %)
+ *  2. Zero-waste křížová spotřeba balení + volba "Vařit oběd na 2 dny" (Cook Once, Eat Twice)
+ *  3. Pokrytí akcemi s filtrem supermarketů
+ *  4. Podpora pro výměnu jednotlivých jídel (swapMeal)
+ */
+export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: GenerateOptions = {}): MealPlan {
+  const rng = createRng(opts.seed ?? Date.now());
+  const effectiveBlacklist = getEffectiveBlacklist(profile.diet, profile.blacklist);
+  const hiddenSet = new Set(profile.hiddenRecipeIds ?? []);
+  const allCatalog = [...(profile.customRecipes ?? []), ...(opts.recipes ?? RECIPES)];
+  const recipes = allCatalog.filter((r) => !hiddenSet.has(r.id) && isRecipeAllowed(r, effectiveBlacklist));
+  const favSet = new Set(profile.favoriteRecipeIds ?? []);
+  const homeSet = new Set([
+    ...(profile.homeIngredients ?? []),
+    ...Object.entries(profile.homeStock ?? {})
+      .filter(([, g]) => g > 0)
+      .map(([k]) => k),
+  ]);
+  const isMeatKey = (key: string) => {
+    if (key === 'tunak') return false;
+    const cat = INGREDIENTS[key]?.shopCategory;
+    return cat === 'maso' || cat === 'ryby';
+  };
+  const maxMeats = profile.days <= 3 ? 2 : 3;
+  const chosenMeats = new Set<string>();
+  for (const key of homeSet) {
+    if (isMeatKey(key) && chosenMeats.size < maxMeats) {
+      chosenMeats.add(key);
+    }
+  }
+  const allowedDeals =
+    profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
+  const dealIndex = buildDealIndex(allowedDeals);
+  const targets = computeTargets(profile);
+  const slots = SLOT_CONFIG[profile.mealsPerDay];
+  const targetPShare = profile.macros.protein / 100;
+  const usage = new Map<string, number>();
+  const openPackageQueue: { key: string; day: number }[] = [];
+  const issues: ValidationIssue[] = [];
+  const days: DayPlan[] = [];
+
+  const coverage = new Map(recipes.map((r) => [r.id, saleCoverage(r, dealIndex)]));
+  const pshare = new Map(recipes.map((r) => [r.id, proteinShare(recipeNutrition(r))]));
+
+  const score = (r: Recipe, dayNum: number): number => {
+    const ps = pshare.get(r.id) ?? 0;
+    const diff = ps >= targetPShare ? (ps - targetPShare) * 0.4 : targetPShare - ps;
+    const proteinScore = 1 - Math.min(1, diff / 0.2);
+    const sale = coverage.get(r.id) ?? 0;
+    const usedCount = usage.get(r.id) ?? 0;
+    const variety = usedCount * 0.85;
+
+    // Bonus za oblíbená / vlastní jídla uživatele – zařadíme je přednostně a přizpůsobíme slevám a kaloriím
+    const isFav = favSet.has(r.id) || r.isCustom;
+    const favBonus = isFav ? (usedCount === 0 ? 1.25 : usedCount === 1 ? 0.35 : 0) : 0;
+
+    // Bonus za suroviny, které už má uživatel doma
+    let homeMatchCount = 0;
+    if (homeSet.size > 0) {
+      for (const ing of r.ingredients) {
+        if (homeSet.has(ing.key)) homeMatchCount++;
+      }
+    }
+    const homeBonus = homeMatchCount > 0 ? 0.75 * (homeMatchCount / Math.max(1, r.ingredients.length)) : 0;
+
+    // Konsolidace masa a ryb (max 2–3 druhy za období, aby se nekupovalo 50 g od každého)
+    const recipeMeatIngs = r.ingredients.filter((i) => isMeatKey(i.key));
+    let meatScore = 0;
+    if (recipeMeatIngs.length > 0) {
+      const reusesMeat = recipeMeatIngs.some((m) => chosenMeats.has(m.key));
+      const newMeats = recipeMeatIngs.filter((m) => !chosenMeats.has(m.key));
+      if (reusesMeat) meatScore += targetPShare >= 0.32 ? 0.35 : 0.75;
+      if (chosenMeats.size >= maxMeats && newMeats.length > 0 && !isFav) {
+        meatScore -= targetPShare >= 0.32 ? 0.5 : 50;
+      } else if (targetPShare < 0.32 && newMeats.some((m) => m.grams < 70) && !isFav) {
+        // Malá gramáž masa jako přízdoba (20–50 g v toastu/muffinu) nemá zabrat slot pro druh masa
+        meatScore -= 2.0;
+      }
+    }
+
+    // Bonus za křížovou spotřebu otevřených balení z předchozích dnů (zastropovaný na max 0.25)
+    let zeroWasteBonus = 0;
+    for (const open of openPackageQueue) {
+      if (dayNum - open.day <= 2 && r.ingredients.some((i) => i.key === open.key)) {
+        zeroWasteBonus = Math.min(0.25, zeroWasteBonus + 0.25);
+      }
+    }
+
+    return 0.4 * sale + 0.35 * proteinScore + zeroWasteBonus + favBonus + homeBonus + meatScore + 0.15 * rng() - variety;
+  };
+
+  let previousLunchMeal: PlannedMeal | undefined;
+
+  for (let d = 1; d <= profile.days; d++) {
+    const chosen: (Recipe | undefined)[] = slots.map(() => undefined);
+    const usedToday = new Set<string>();
+
+    // PILÍŘ 2: Cook Once, Eat Twice – Sudé dny mohou znovu použít oběd z předchozího dne
+    const isCookOnceDay = profile.cookOnceEatTwice && d % 2 === 0 && !!previousLunchMeal;
+
+    slots.forEach(({ slot }, i) => {
+      if (slot === 'lunch' && isCookOnceDay && previousLunchMeal) {
+        // Oběd je zkopírován z předchozího dne
+        return;
+      }
+
+      const candidates = recipes.filter((r) => r.type === slotType(slot) && !usedToday.has(r.id));
+      if (candidates.length === 0) {
+        issues.push({
+          level: 'error',
+          kind: 'slot',
+          day: d,
+          message: `Pro „${SLOT_LABEL[slot]}“ nezbyl žádný recept – zkontrolujte blacklist.`,
+        });
+        return;
+      }
+      const scored = candidates.map((r) => ({ r, s: score(r, d) }));
+      const best = scored.reduce((a, b) => (b.s > a.s ? b : a)).r;
+      chosen[i] = best;
+      usedToday.add(best.id);
+      for (const ing of best.ingredients) {
+        if (isMeatKey(ing.key)) chosenMeats.add(ing.key);
+      }
+    });
+
+    // --- Optimalizace bílkovin výběrem alternativních receptů (s penalizací opakování!) ---
+    const estProtein = () =>
+      chosen.reduce(
+        (s, r, i) => s + (r ? (targets.kcal * slots[i].share * (pshare.get(r.id) ?? 0)) / 4 : 0),
+        0,
+      );
+    let guard = slots.length;
+    while (estProtein() < targets.protein * (targetPShare >= 0.32 ? 1.0 : 0.95) && guard-- > 0) {
+      const order = chosen
+        .map((r, i) => ({ i, ps: r ? pshare.get(r.id) ?? 0 : 1 }))
+        .sort((a, b) => a.ps - b.ps);
+      let swapped = false;
+      for (const { i, ps } of order) {
+        if (slots[i].slot === 'lunch' && isCookOnceDay) continue;
+        // Nepřepisuj oblíbené nebo vlastní jídlo uživatele
+        if (chosen[i] && (favSet.has(chosen[i]!.id) || chosen[i]!.isCustom)) continue;
+        const alt = recipes
+          .filter(
+            (r) =>
+              r.type === slotType(slots[i].slot) && !usedToday.has(r.id) && (pshare.get(r.id) ?? 0) > ps + 0.01,
+          )
+          .sort(
+            (a, b) =>
+              pshare.get(b.id)! * 0.9 +
+              coverage.get(b.id)! * 0.1 -
+              (usage.get(b.id) ?? 0) * 0.05 -
+              (pshare.get(a.id)! * 0.9 + coverage.get(a.id)! * 0.1 - (usage.get(a.id) ?? 0) * 0.05),
+          )[0];
+        if (alt) {
+          if (chosen[i]) usedToday.delete(chosen[i]!.id);
+          chosen[i] = alt;
+          usedToday.add(alt.id);
+          swapped = true;
+          break;
+        }
+      }
+      if (!swapped) break;
+    }
+
+    chosen.forEach((r) => {
+      if (!r) return;
+      usage.set(r.id, (usage.get(r.id) ?? 0) + 1);
+      for (const ing of r.ingredients) {
+        if (isMeatKey(ing.key)) {
+          chosenMeats.add(ing.key);
+        }
+      }
+    });
+
+    // --- PILÍŘ 1: Škálování porcí a gramáží na kalorický cíl ---
+    let factors = chosen.map((r, i) =>
+      r ? clamp((targets.kcal * slots[i].share) / recipeNutrition(r).kcal, 0.25, 3.2) : 1,
+    );
+    let carbScales = chosen.map(() => 1);
+    let proteinScales = chosen.map(() => 1);
+
+    const buildDayMeals = (): PlannedMeal[] => {
+      return slots.map(({ slot }, i) => {
+        if (slot === 'lunch' && isCookOnceDay && previousLunchMeal) {
+          return {
+            ...previousLunchMeal,
+            zeroWasteBadge: '🍱 Ohřátá včerejší porce (Ušetřený čas i nákup)',
+            isCookOnceChild: true,
+          };
+        }
+        const recipe = chosen[i];
+        if (!recipe) {
+          return materializeMeal(recipes[0], 1, slot, dealIndex);
+        }
+
+        let badge: string | undefined;
+        if (profile.cookOnceEatTwice && slot === 'lunch' && d % 2 === 1 && d < profile.days) {
+          badge = '🍱 Uvař 2 porce na zítřejší oběd (Cook Once, Eat Twice)';
+        }
+
+        return materializeMeal(
+          recipe,
+          factors[i],
+          slot,
+          dealIndex,
+          carbScales[i],
+          proteinScales[i],
+          badge,
+          false,
+          favSet.has(recipe.id) || !!recipe.isCustom,
+        );
+      });
+    };
+
+    let meals = buildDayMeals();
+
+    // Deterministické jemné doladění kalorií na přesný cíl dne (tolerance ±2-3 %)
+    for (let iter = 0; iter < 5; iter++) {
+      const totalNutr = sumNutrition(meals.map((m) => m.nutrition));
+      const g = totalNutr.kcal > 0 ? targets.kcal / totalNutr.kcal : 1;
+      if (Math.abs(g - 1) <= 0.015) break;
+      factors = factors.map((f, i) =>
+        slots[i].slot === 'lunch' && isCookOnceDay ? f : clamp(f * g, 0.22, 3.2),
+      );
+      meals = buildDayMeals();
+    }
+
+    // Pokud bílkoviny zaostávají za cílem (< 98 %), proporcionálně navýšíme proteinScales a vyrovnáme kalorie
+    const midProtein = sumNutrition(meals.map((m) => m.nutrition)).protein;
+    if (midProtein > 0 && midProtein < targets.protein * 0.98) {
+      const pBoost = clamp((targets.protein * 1.02) / midProtein, 1.05, 1.6);
+      proteinScales = proteinScales.map((ps, i) =>
+        slots[i].slot === 'lunch' && isCookOnceDay ? ps : clamp(ps * pBoost, 1, 1.7),
+      );
+      meals = buildDayMeals();
+      for (let iter = 0; iter < 4; iter++) {
+        const totalKcal = sumNutrition(meals.map((m) => m.nutrition)).kcal;
+        const g = totalKcal > 0 ? targets.kcal / totalKcal : 1;
+        if (Math.abs(g - 1) <= 0.015) break;
+        factors = factors.map((f, i) =>
+          slots[i].slot === 'lunch' && isCookOnceDay ? f : clamp(f * g, 0.22, 3.2),
+        );
+        meals = buildDayMeals();
+      }
+    }
+
+    // PILÍŘ 1: Finální mikro-doladění příloh nebo bílkovin pro 100% jistotu tolerance ≤ 3 %
+    for (let pass = 0; pass < 3; pass++) {
+      const currentDayKcal = sumNutrition(meals.map((m) => m.nutrition)).kcal;
+      const residual = targets.kcal - currentDayKcal;
+      if (Math.abs(residual) <= targets.kcal * 0.02) break;
+
+      let adjusted = false;
+      // 1. Zkusíme upravit sypkou/škálovatelnou přílohu
+      for (let mIdx = 0; mIdx < meals.length; mIdx++) {
+        if (slots[mIdx].slot === 'lunch' && isCookOnceDay) continue;
+        const m = meals[mIdx];
+        const carbIng = m.ingredients.find((ing) => {
+          const dbItem = NUTRITION_DB[ing.key];
+          return (
+            dbItem?.scalingRole === 'carb_side' &&
+            !dbItem?.pieceGrams
+          );
+        });
+        if (carbIng) {
+          const dbItem = NUTRITION_DB[carbIng.key]!;
+          const cap = PORTION_CAPS[carbIng.key] ?? { min: 20, max: 280 };
+          const kcalPerGram = dbItem.per100.kcal / 100;
+          const deltaGrams = Math.round(residual / kcalPerGram / 5) * 5;
+          const newGrams = clamp(carbIng.grams + deltaGrams, cap.min, cap.max);
+          if (newGrams !== carbIng.grams) {
+            carbIng.grams = newGrams;
+            carbIng.displayAmount = displayAmount(carbIng.key, newGrams);
+            const pricePerGram = carbIng.deal ? carbIng.deal.price / carbIng.deal.packGrams : dbItem.pricePerKg / 1000;
+            carbIng.cost = Math.round(newGrams * pricePerGram * 100) / 100;
+            m.nutrition = roundNutrition(sumNutrition(m.ingredients.map((i) => nutritionFor(i.key, i.grams))));
+            m.cost = Math.round(m.ingredients.reduce((s, i) => s + i.cost, 0) * 100) / 100;
+            adjusted = true;
+            break;
+          }
+        }
+      }
+
+      // 2. Pokud den nemá carb_side (např. vajíčkový/tvarohový den), upravíme maso/jogurt/tvaroh/ovoce
+      if (!adjusted) {
+        for (let mIdx = 0; mIdx < meals.length; mIdx++) {
+          if (slots[mIdx].slot === 'lunch' && isCookOnceDay) continue;
+          const m = meals[mIdx];
+          const flexIng = m.ingredients.find((ing) => {
+            const dbItem = NUTRITION_DB[ing.key];
+            return (
+              (dbItem?.scalingRole === 'protein_source' || dbItem?.scalingRole === 'carb_side') &&
+              !dbItem?.pieceGrams
+            );
+          });
+          if (flexIng) {
+            const dbItem = NUTRITION_DB[flexIng.key]!;
+            const cap = PORTION_CAPS[flexIng.key] ?? { min: 25, max: 200 };
+            const kcalPerGram = (dbItem.per100.kcal || 100) / 100;
+            const deltaGrams = Math.round(residual / kcalPerGram / 5) * 5;
+            const newGrams = clamp(flexIng.grams + deltaGrams, cap.min, cap.max);
+            if (newGrams !== flexIng.grams) {
+              flexIng.grams = newGrams;
+              flexIng.displayAmount = displayAmount(flexIng.key, newGrams);
+              const pricePerGram = flexIng.deal ? flexIng.deal.price / flexIng.deal.packGrams : dbItem.pricePerKg / 1000;
+              flexIng.cost = Math.round(newGrams * pricePerGram * 100) / 100;
+              m.nutrition = roundNutrition(sumNutrition(m.ingredients.map((i) => nutritionFor(i.key, i.grams))));
+              m.cost = Math.round(m.ingredients.reduce((s, i) => s + i.cost, 0) * 100) / 100;
+              adjusted = true;
+              break;
+            }
+          }
+        }
+      }
+
+      // 3. Poslední záchranné doladění – jakákoliv sypká/škálovatelná surovina
+      if (!adjusted) {
+        for (let mIdx = 0; mIdx < meals.length; mIdx++) {
+          if (slots[mIdx].slot === 'lunch' && isCookOnceDay) continue;
+          const m = meals[mIdx];
+          const anyIng = m.ingredients.find((ing) => {
+            const dbItem = NUTRITION_DB[ing.key];
+            return dbItem && dbItem.per100.kcal >= 40 && !dbItem.pieceGrams;
+          });
+          if (anyIng) {
+            const dbItem = NUTRITION_DB[anyIng.key]!;
+            const cap = PORTION_CAPS[anyIng.key] ?? { min: 15, max: 220 };
+            const kcalPerGram = (dbItem.per100.kcal || 100) / 100;
+            const deltaGrams = Math.round(residual / kcalPerGram / 5) * 5;
+            const newGrams = clamp(anyIng.grams + deltaGrams, cap.min, cap.max);
+            if (newGrams !== anyIng.grams) {
+              anyIng.grams = newGrams;
+              anyIng.displayAmount = displayAmount(anyIng.key, newGrams);
+              const pricePerGram = anyIng.deal ? anyIng.deal.price / anyIng.deal.packGrams : dbItem.pricePerKg / 1000;
+              anyIng.cost = Math.round(newGrams * pricePerGram * 100) / 100;
+              m.nutrition = roundNutrition(sumNutrition(m.ingredients.map((i) => nutritionFor(i.key, i.grams))));
+              m.cost = Math.round(m.ingredients.reduce((s, i) => s + i.cost, 0) * 100) / 100;
+              adjusted = true;
+              break;
+            }
+          }
+        }
+      }
+
+      if (!adjusted) break;
+    }
+
+    // Ulož oběd pro sudý den Cook Once
+    const todayLunch = meals.find((m) => m.slot === 'lunch');
+    if (todayLunch && !isCookOnceDay) {
+      previousLunchMeal = todayLunch;
+    }
+
+    // Zaznamenej otevřená poloviční balení do fronty pro další den (a odeber ta, která se dnes spotřebovala)
+    const PACKAGED_PERISHABLES = new Set(['tvaroh', 'tvaroh_light', 'cottage', 'tofu', 'rajcata_pasirovana', 'hovezi_mlete']);
+    for (const m of meals) {
+      for (const ing of m.ingredients) {
+        if (!PACKAGED_PERISHABLES.has(ing.key)) continue;
+        const dbItem = NUTRITION_DB[ing.key];
+        if (!dbItem) continue;
+        const existingIdx = openPackageQueue.findIndex((o) => o.key === ing.key && d - o.day <= 2);
+        if (existingIdx >= 0) {
+          openPackageQueue.splice(existingIdx, 1);
+        } else if (ing.grams % dbItem.defaultPackGrams >= 30) {
+          openPackageQueue.push({ key: ing.key, day: d });
+        }
+      }
+    }
+
+    const totals = roundNutrition(sumNutrition(meals.map((m) => m.nutrition)));
+    days.push({
+      day: d,
+      meals,
+      totals,
+      cost: Math.round(meals.reduce((s, m) => s + m.cost, 0) * 100) / 100,
+    });
+  }
+
+  // PILÍŘ 2: Doplň křížové štítky na zbylá balení
+  applyZeroWasteBadges(days, profile.cookOnceEatTwice);
+
+  const plan: MealPlan = {
+    createdAt: new Date().toISOString(),
+    source: 'local',
+    targets,
+    profileSnapshot: profile,
+    days,
+    issues,
+  };
+
+  return { ...plan, issues: [...issues, ...validatePlan(plan, profile)] };
+}
+
+// ---------------------------------------------------------------------------
+// PILÍŘ 4: Výměna jednoho jídla (swapMeal)
+// ---------------------------------------------------------------------------
+
+/**
+ * Vymění pouze jedno konkrétní jídlo (slot) ve vybraném dni.
+ * - Zachovává vybrané slevy a okolní jídelníček.
+ * - Udržuje kalorie a bílkoviny v toleranci ±10 %.
+ * - Zachovává integritu celého plánu.
+ */
+export function swapMeal(
+  plan: MealPlan,
+  dayNum: number,
+  slot: MealSlot,
+  profile: UserProfile,
+  deals: Deal[],
+  seed = Date.now(),
+): MealPlan {
+  const dayIndex = plan.days.findIndex((d) => d.day === dayNum);
+  if (dayIndex < 0) return plan;
+
+  const day = plan.days[dayIndex];
+  const mealIndex = day.meals.findIndex((m) => m.slot === slot);
+  if (mealIndex < 0) return plan;
+
+  const currentMeal = day.meals[mealIndex];
+  const effectiveBlacklist = getEffectiveBlacklist(profile.diet, profile.blacklist);
+  const targetType = slotType(slot);
+
+  const allowedDeals =
+    profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
+  const dealIndex = buildDealIndex(allowedDeals);
+
+  // Všechny vhodné recepty kromě stávajícího (včetně vlastních receptů uživatele, kromě skrytých/smazaných)
+  const allCatalog = [...(profile.customRecipes ?? []), ...RECIPES];
+  const favSet = new Set(profile.favoriteRecipeIds ?? []);
+  const hiddenSet = new Set(profile.hiddenRecipeIds ?? []);
+  const candidates = allCatalog.filter(
+    (r) =>
+      !hiddenSet.has(r.id) &&
+      r.type === targetType &&
+      r.id !== currentMeal.recipeId &&
+      isRecipeAllowed(r, effectiveBlacklist),
+  );
+
+  if (candidates.length === 0) return plan;
+
+  // Vybereme nejvhodnější alternativu (oblíbené + pokrytí akcemi + náhoda)
+  const rng = createRng(seed);
+  const sorted = [...candidates].sort((a, b) => {
+    const covA = saleCoverage(a, dealIndex) + (favSet.has(a.id) || a.isCustom ? 0.45 : 0);
+    const covB = saleCoverage(b, dealIndex) + (favSet.has(b.id) || b.isCustom ? 0.45 : 0);
+    return covB + rng() * 0.35 - (covA + rng() * 0.35);
+  });
+
+  const nextRecipe = sorted[0];
+  const isFav = favSet.has(nextRecipe.id) || !!nextRecipe.isCustom;
+
+  // Škálování na kalorie původního jídla
+  const baseKcal = recipeNutrition(nextRecipe).kcal;
+  let factor = clamp(currentMeal.nutrition.kcal / (baseKcal || 1), 0.4, 3.0);
+
+  let newMeal = materializeMeal(
+    nextRecipe,
+    factor,
+    slot,
+    dealIndex,
+    1,
+    1,
+    currentMeal.zeroWasteBadge,
+    currentMeal.isCookOnceChild,
+    isFav,
+  );
+
+  // Iterativní doladění faktoru na kalorie původního jídla
+  for (let iter = 0; iter < 4; iter++) {
+    if (newMeal.nutrition.kcal > 0) {
+      const g = currentMeal.nutrition.kcal / newMeal.nutrition.kcal;
+      if (Math.abs(g - 1) <= 0.03) break;
+      factor = clamp(factor * g, 0.25, 3.5);
+      newMeal = materializeMeal(
+        nextRecipe,
+        factor,
+        slot,
+        dealIndex,
+        1,
+        1,
+        currentMeal.zeroWasteBadge,
+        currentMeal.isCookOnceChild,
+        isFav,
+      );
+    }
+  }
+
+  // Jemné residual doladění pro spolehlivou toleranci ≤ 15-20 %
+  const residualKcal = currentMeal.nutrition.kcal - newMeal.nutrition.kcal;
+  if (Math.abs(residualKcal) > currentMeal.nutrition.kcal * 0.08) {
+    const flexIng = newMeal.ingredients.find((i) => {
+      const db = NUTRITION_DB[i.key];
+      return db && db.per100.kcal >= 40 && !db.pieceGrams;
+    });
+    if (flexIng) {
+      const db = NUTRITION_DB[flexIng.key]!;
+      const cap = PORTION_CAPS[flexIng.key] ?? { min: 20, max: 280 };
+      const delta = Math.round(residualKcal / (db.per100.kcal / 100) / 5) * 5;
+      const newG = clamp(flexIng.grams + delta, cap.min, cap.max + 30);
+      flexIng.grams = newG;
+      flexIng.displayAmount = displayAmount(flexIng.key, newG);
+      const pricePerGram = flexIng.deal ? flexIng.deal.price / flexIng.deal.packGrams : db.pricePerKg / 1000;
+      flexIng.cost = Math.round(newG * pricePerGram * 100) / 100;
+      newMeal.nutrition = roundNutrition(sumNutrition(newMeal.ingredients.map((i) => nutritionFor(i.key, i.grams))));
+      newMeal.cost = Math.round(newMeal.ingredients.reduce((s, i) => s + i.cost, 0) * 100) / 100;
+    }
+  }
+
+  // Vytvoříme kopii dnů a nahradíme jídlo
+  const updatedDays = plan.days.map((d, dIdx) => {
+    if (dIdx !== dayIndex) return d;
+    const newMeals = [...d.meals];
+    newMeals[mealIndex] = newMeal;
+    const totals = roundNutrition(sumNutrition(newMeals.map((m) => m.nutrition)));
+    const cost = Math.round(newMeals.reduce((s, m) => s + m.cost, 0) * 100) / 100;
+    return { ...d, meals: newMeals, totals, cost };
+  });
+
+  // Znovu ověříme křížové badge
+  applyZeroWasteBadges(updatedDays, profile.cookOnceEatTwice);
+
+  const newPlan: MealPlan = {
+    ...plan,
+    days: updatedDays,
+  };
+
+  return {
+    ...newPlan,
+    issues: validatePlan(newPlan, profile),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Validace
+// ---------------------------------------------------------------------------
+
+export const KCAL_TOLERANCE = { ideal: 0.05, max: 0.1 };
+
+export function validatePlan(
+  plan: Pick<MealPlan, 'days' | 'targets'>,
+  profile: UserProfile,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const { targets } = plan;
+  const effectiveBlacklist = getEffectiveBlacklist(profile.diet, profile.blacklist);
+
+  for (const day of plan.days) {
+    const dev = (day.totals.kcal - targets.kcal) / targets.kcal;
+    if (Math.abs(dev) > KCAL_TOLERANCE.max) {
+      issues.push({
+        level: 'error',
+        kind: 'kcal',
+        day: day.day,
+        message: `Den ${day.day}: ${Math.round(day.totals.kcal)} kcal je mimo toleranci ±10 % (${dev > 0 ? '+' : ''}${Math.round(dev * 100)} %).`,
+      });
+    } else if (Math.abs(dev) > KCAL_TOLERANCE.ideal) {
+      issues.push({
+        level: 'info',
+        kind: 'kcal',
+        day: day.day,
+        message: `Den ${day.day}: odchylka ${Math.round(dev * 100)} % – v toleranci ±10 %.`,
+      });
+    }
+    if (day.totals.protein < targets.protein * 0.9) {
+      issues.push({
+        level: 'warning',
+        kind: 'protein',
+        day: day.day,
+        message: `Den ${day.day}: bílkoviny ${Math.round(day.totals.protein)} g < 90 % cíle (${targets.protein} g).`,
+      });
+    }
+    for (const meal of day.meals) {
+      for (const ing of meal.ingredients) {
+        const known = NUTRITION_DB[ing.key] ?? INGREDIENTS[ing.key];
+        const term = blockingTerm(known ?? { name: ing.name }, effectiveBlacklist);
+        if (term) {
+          issues.push({
+            level: 'error',
+            kind: 'blacklist',
+            day: day.day,
+            message: `Den ${day.day}, ${meal.name}: „${ing.name}“ porušuje blacklist („${term}“).`,
+          });
+        }
+      }
+    }
+  }
+  return issues;
+}
+
+export function planSaleShare(plan: MealPlan): number {
+  let total = 0;
+  let sale = 0;
+  for (const d of plan.days)
+    for (const m of d.meals)
+      for (const i of m.ingredients) {
+        total += i.cost;
+        if (i.deal) sale += i.cost;
+      }
+  return total > 0 ? sale / total : 0;
+}

@@ -1,0 +1,130 @@
+import { INGREDIENT_LIST } from '../data/ingredients';
+import type { DietType, Ingredient } from '../types';
+
+/** Lowercase + odstranění diakritiky. */
+export const normalize = (s: string): string =>
+  s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+
+export const DIET_CONFIG: Record<DietType, { label: string; emoji: string; description: string; exclusions: string[] }> = {
+  omnivore: {
+    label: 'Klasická',
+    emoji: '🥩',
+    description: 'Pestrá strava včetně masa a ryb',
+    exclusions: [],
+  },
+  vegetarian: {
+    label: 'Vegetarián',
+    emoji: '🧀',
+    description: 'Bez masa, ryb a mořských plodů',
+    exclusions: ['maso', 'ryby', 'mořské plody'],
+  },
+  vegan: {
+    label: 'Vegan',
+    emoji: '🌱',
+    description: 'Čistě rostlinná strava bez masa, ryb, vajec, mléka a medu',
+    exclusions: ['maso', 'ryby', 'mořské plody', 'vejce', 'laktóza', 'med'],
+  },
+};
+
+export function getEffectiveBlacklist(diet: DietType | undefined, blacklist: string[]): string[] {
+  const autoExclusions = diet ? DIET_CONFIG[diet]?.exclusions ?? [] : [];
+  return Array.from(new Set([...autoExclusions, ...blacklist]));
+}
+
+/** Rychlé volby pro blacklist (zobrazují se jako chipy). */
+export const QUICK_BLACKLIST = [
+  'houby',
+  'koriandr',
+  'mořské plody',
+  'vepřové maso',
+  'laktóza',
+  'lepek',
+  'ořechy',
+  'vejce',
+  'ryby',
+  'sója',
+];
+
+/** Mapování běžných výrazů na interní tagy surovin (normalizované). */
+const ALIASES: Record<string, string[]> = {
+  laktoza: ['laktoza'],
+  mleko: ['laktoza', 'mlecne'],
+  'mlecne vyrobky': ['mlecne'],
+  mlecne: ['mlecne'],
+  syr: ['mlecne'],
+  veprove: ['veprove maso'],
+  veprovina: ['veprove maso'],
+  'veprove maso': ['veprove maso'],
+  hovezi: ['hovezi maso'],
+  'hovezi maso': ['hovezi maso'],
+  maso: ['maso'],
+  drubez: ['drubez'],
+  'morske plody': ['morske plody'],
+  korysi: ['morske plody', 'korysi'],
+  gluten: ['lepek'],
+  lepek: ['lepek'],
+  orechy: ['orechy'],
+  arasidy: ['arasidy'],
+  soja: ['soja'],
+  ryby: ['ryby'],
+  ryba: ['ryby'],
+  houby: ['houby'],
+  vejce: ['vejce'],
+  koriandr: ['koriandr'],
+};
+
+interface Matchable {
+  name: string;
+  tags?: string[];
+  synonyms?: string[];
+}
+
+/** Odpovídá surovina danému výrazu z blacklistu? (tagy, aliasy, názvy i synonyma) */
+export function ingredientMatchesTerm(item: Matchable, rawTerm: string): boolean {
+  const term = normalize(rawTerm);
+  if (!term) return false;
+
+  const tags = (item.tags ?? []).map(normalize);
+  const aliasTags = ALIASES[term] ?? [term];
+  if (tags.some((t) => aliasTags.includes(t))) return true;
+
+  const texts = [item.name, ...(item.synonyms ?? [])].map(normalize);
+  // jednoduchý "stemming" pro volné výrazy (rajčata -> rajca…, kuřecí -> kurec…)
+  const stem = term.length > 5 ? term.slice(0, -2) : term;
+  return texts.some(
+    (t) => t.includes(term) || t.split(/[\s,()/-]+/).some((w) => w.length > 0 && w.startsWith(stem)),
+  );
+}
+
+export function isBlacklisted(item: Matchable, blacklist: string[]): boolean {
+  return blacklist.some((term) => ingredientMatchesTerm(item, term));
+}
+
+/** Vrátí výraz z blacklistu, který danou surovinu blokuje (pro hlášení chyb). */
+export function blockingTerm(item: Matchable, blacklist: string[]): string | undefined {
+  return blacklist.find((term) => ingredientMatchesTerm(item, term));
+}
+
+/**
+ * Spáruje volný název (z letáku / LLM) se surovinou v databázi.
+ * Vybírá nejdelší shodu synonyma, aby "kuřecí stehna" nevyhrálo nad "kuřecí prsa".
+ */
+export function matchIngredient(name: string): Ingredient | undefined {
+  const n = normalize(name);
+  let best: { ing: Ingredient; len: number } | undefined;
+  for (const ing of INGREDIENT_LIST) {
+    for (const syn of ing.synonyms) {
+      const s = normalize(syn);
+      if (s && n.includes(s) && (!best || s.length > best.len)) best = { ing, len: s.length };
+    }
+  }
+  return best?.ing;
+}
+
+/** Přidá výraz do blacklistu bez duplicit (porovnání bez diakritiky). */
+export function addTerm(list: string[], term: string): string[] {
+  const t = term.trim();
+  if (!t) return list;
+  if (list.some((x) => normalize(x) === normalize(t))) return list;
+  return [...list, t];
+}

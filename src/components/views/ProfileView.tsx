@@ -1,0 +1,1101 @@
+import {
+  BookOpen,
+  Check,
+  Flame,
+  Heart,
+  Home,
+  Leaf,
+  Minus,
+  Plus,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Tag,
+  Trash2,
+  UtensilsCrossed,
+  X,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useMemo, useState } from 'react';
+import { NUTRITION_DB, NUTRITION_DB_LIST } from '../../data/nutritionDb';
+import { RECIPES } from '../../data/recipes';
+import type { Deal, Recipe, RecipeIngredient, UserProfile } from '../../types';
+import type { ThemeMode } from '../../hooks/useTheme';
+import { DIET_CONFIG, QUICK_BLACKLIST } from '../../lib/blacklist';
+import { cx } from '../../lib/format';
+import { buildDealIndex, recipeNutrition, saleCoverage } from '../../lib/planner';
+import { ALL_STORES, KCAL_PRESETS, SLOT_CONFIG, SLOT_LABEL } from '../../lib/presets';
+import { DishMedallion } from '../DishMedallion';
+import { FavoriteHeart } from '../FavoriteHeart';
+import { TagInput } from '../TagInput';
+import { ThemeSegmented } from '../ThemeSwitch';
+
+const TYPE_LABELS: Record<'breakfast' | 'main' | 'snack', string> = {
+  breakfast: 'Snídaně',
+  main: 'Hlavní jídlo',
+  snack: 'Svačina',
+};
+
+const QUICK_HOME_STAPLES = [
+  'kureci_prsa',
+  'vejce',
+  'tvaroh',
+  'ryze_basmati',
+  'brambory',
+  'testoviny',
+  'cibule',
+  'cesnek',
+  'eidam',
+  'tunak',
+  'ovesne_vlocky',
+];
+
+export function ProfileView({
+  profile,
+  deals,
+  onProfile,
+  onToggleFavorite,
+  onToggleHide,
+  onAddCustomRecipe,
+  onRemoveCustomRecipe,
+  onNavigateRecipes,
+  onGenerate,
+  themeMode = 'system',
+  onThemeMode,
+  systemTheme = 'light',
+}: {
+  profile: UserProfile;
+  deals: Deal[];
+  onProfile: (patch: Partial<UserProfile>) => void;
+  onToggleFavorite?: (recipeId: string) => void;
+  onToggleHide?: (recipeId: string) => void;
+  onAddCustomRecipe?: (recipe: Recipe) => void;
+  onRemoveCustomRecipe?: (recipeId: string) => void;
+  onNavigateRecipes?: () => void;
+  onGenerate: () => void;
+  themeMode?: ThemeMode;
+  onThemeMode?: (next: ThemeMode) => void;
+  systemTheme?: 'light' | 'dark';
+}) {
+  const dealIndex = useMemo(() => {
+    const allowed =
+      profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
+    return buildDealIndex(allowed);
+  }, [deals, profile.stores]);
+
+  const favSet = useMemo(() => new Set(profile.favoriteRecipeIds ?? []), [profile.favoriteRecipeIds]);
+  const hiddenSet = useMemo(() => new Set(profile.hiddenRecipeIds ?? []), [profile.hiddenRecipeIds]);
+  const allRecipes = useMemo(() => [...(profile.customRecipes ?? []), ...RECIPES], [profile.customRecipes]);
+
+  const favoriteRecipes = useMemo(
+    () => allRecipes.filter((r) => !hiddenSet.has(r.id) && (favSet.has(r.id) || r.isCustom)),
+    [allRecipes, favSet, hiddenSet],
+  );
+
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogType, setCatalogType] = useState<'all' | 'breakfast' | 'main' | 'snack'>('all');
+  const [showCatalog, setShowCatalog] = useState(false);
+
+  const [homeSearch, setHomeSearch] = useState('');
+  const homeStock = profile.homeStock ?? {};
+  const homeIngredients = useMemo(() => {
+    const keys = new Set([
+      ...(profile.homeIngredients ?? []),
+      ...Object.entries(homeStock)
+        .filter(([, g]) => g > 0)
+        .map(([k]) => k),
+    ]);
+    return Array.from(keys);
+  }, [profile.homeIngredients, homeStock]);
+
+  const getDefaultHomeGrams = (key: string) => {
+    const db = NUTRITION_DB[key];
+    if (db?.pieceGrams) {
+      return (key === 'vejce' ? 6 : 2) * db.pieceGrams;
+    }
+    if (key === 'tvaroh' || key === 'eidam' || key === 'tunak') return 250;
+    return 500;
+  };
+
+  const setHomeGrams = (key: string, grams: number) => {
+    const nextStock = { ...homeStock };
+    if (grams <= 0) {
+      delete nextStock[key];
+      onProfile({
+        homeStock: nextStock,
+        homeIngredients: (profile.homeIngredients ?? []).filter((k) => k !== key),
+      });
+    } else {
+      nextStock[key] = Math.round(grams);
+      const nextIngs = Array.from(new Set([...(profile.homeIngredients ?? []), key]));
+      onProfile({ homeStock: nextStock, homeIngredients: nextIngs });
+    }
+  };
+
+  const toggleHomeIngredient = (key: string) => {
+    if (homeIngredients.includes(key)) {
+      setHomeGrams(key, 0);
+    } else {
+      setHomeGrams(key, getDefaultHomeGrams(key));
+    }
+  };
+
+  const homeSearchResults = useMemo(() => {
+    const q = homeSearch.trim().toLowerCase();
+    if (!q) return [];
+    return NUTRITION_DB_LIST.filter(
+      (item) => item.name.toLowerCase().includes(q) && !homeIngredients.includes(item.key),
+    ).slice(0, 8);
+  }, [homeSearch, homeIngredients]);
+
+  const [showCustomForm, setShowCustomForm] = useState(false);
+  const [customName, setCustomName] = useState('');
+  const [customType, setCustomType] = useState<'breakfast' | 'main' | 'snack'>('main');
+  const [customPrep, setCustomPrep] = useState(20);
+  const [customIngredients, setCustomIngredients] = useState<RecipeIngredient[]>([
+    { key: 'kureci_prsa', grams: 150 },
+    { key: 'ryze', grams: 80 },
+    { key: 'brokolice', grams: 120 },
+  ]);
+  const [customIngSearch, setCustomIngSearch] = useState('');
+  const [customFilterSaleOnly, setCustomFilterSaleOnly] = useState(false);
+  const [customStepText, setCustomStepText] = useState('');
+
+  const filteredIngredients = useMemo(() => {
+    const q = customIngSearch.trim().toLowerCase();
+    return NUTRITION_DB_LIST.filter((item) => {
+      const hasDeal = dealIndex.has(item.key);
+      if (customFilterSaleOnly && !hasDeal) return false;
+      if (!q) return true;
+      const matchName = item.name.toLowerCase().includes(q);
+      const matchSyn = item.synonyms.some((s) => s.toLowerCase().includes(q));
+      const matchTags = item.tags.some((t) => t.toLowerCase().includes(q));
+      return matchName || matchSyn || matchTags;
+    });
+  }, [customIngSearch, customFilterSaleOnly, dealIndex]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    return RECIPES.filter((r) => {
+      if (catalogType !== 'all' && r.type !== catalogType) return false;
+      if (q && !r.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [catalogSearch, catalogType]);
+
+  const toggleFav = (recipeId: string) => {
+    if (onToggleFavorite) {
+      onToggleFavorite(recipeId);
+      return;
+    }
+    const cur = profile.favoriteRecipeIds ?? [];
+    const next = cur.includes(recipeId) ? cur.filter((id) => id !== recipeId) : [...cur, recipeId];
+    onProfile({ favoriteRecipeIds: next });
+  };
+
+  const toggleHide = (recipeId: string) => {
+    if (onToggleHide) {
+      onToggleHide(recipeId);
+      return;
+    }
+    const cur = profile.hiddenRecipeIds ?? [];
+    const next = cur.includes(recipeId) ? cur.filter((id) => id !== recipeId) : [...cur, recipeId];
+    onProfile({ hiddenRecipeIds: next });
+  };
+
+  const addIngredientDirect = (key: string, grams?: number) => {
+    const db = NUTRITION_DB[key];
+    const defaultG = grams ?? db?.pieceGrams ?? (db?.scalingRole === 'carb_side' ? 80 : 120);
+    setCustomIngredients((prev) => {
+      const existing = prev.find((i) => i.key === key);
+      if (existing) {
+        return prev.map((i) => (i.key === key ? { ...i, grams: i.grams + defaultG } : i));
+      }
+      return [...prev, { key, grams: defaultG }];
+    });
+    setCustomIngSearch('');
+  };
+
+  const updateCustomIngGrams = (key: string, grams: number) => {
+    setCustomIngredients((prev) =>
+      prev.map((i) => (i.key === key ? { ...i, grams: Math.max(5, grams) } : i)),
+    );
+  };
+
+  const removeCustomIng = (key: string) => {
+    setCustomIngredients((prev) => prev.filter((i) => i.key !== key));
+  };
+
+  const handleSaveCustomRecipe = () => {
+    if (!customName.trim() || customIngredients.length === 0) return;
+    const id = `custom-${Date.now()}`;
+    const steps = customStepText.trim()
+      ? customStepText
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [
+          `Připravte a odvažte všechny suroviny pro pokrm „${customName.trim()}“.`,
+          'Tepelně upravte hlavní surovinu a přílohu dle běžného postupu a dochuťte solí, pepřem a bylinkami.',
+          'Naservírujte na talíř. Gramáže se v jídelníčku upraví podle vašeho kalorického cíle.',
+        ];
+
+    const newRecipe: Recipe = {
+      id,
+      name: customName.trim(),
+      type: customType,
+      prepMinutes: Math.max(5, Number(customPrep) || 20),
+      ingredients: customIngredients,
+      seasoning: ['sůl', 'čerstvě mletý pepř', 'oblíbené bylinky'],
+      chefTip: 'Vlastní recept s automatickým přepočtem porcí.',
+      steps,
+      isCustom: true,
+    };
+
+    if (onAddCustomRecipe) {
+      onAddCustomRecipe(newRecipe);
+    } else {
+      const nextCustom = [newRecipe, ...(profile.customRecipes ?? [])];
+      const nextFavs = Array.from(new Set([id, ...(profile.favoriteRecipeIds ?? [])]));
+      onProfile({ customRecipes: nextCustom, favoriteRecipeIds: nextFavs });
+    }
+
+    setCustomName('');
+    setCustomStepText('');
+    setShowCustomForm(false);
+  };
+
+  const customPreviewNutrition = useMemo(() => {
+    const tempRecipe: Recipe = {
+      id: 'preview',
+      name: customName || 'Vlastní jídlo',
+      type: customType,
+      prepMinutes: customPrep,
+      ingredients: customIngredients,
+      steps: [],
+    };
+    return recipeNutrition(tempRecipe);
+  }, [customName, customType, customPrep, customIngredients]);
+
+  const customPreviewSaleCount = useMemo(
+    () => customIngredients.filter((i) => dealIndex.has(i.key)).length,
+    [customIngredients, dealIndex],
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Hlavička */}
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-2xl">
+            Osobní profil & Nastavení
+          </h1>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
+            Denní kalorie, stravování, domácí zásoby a oblíbené recepty
+          </p>
+        </div>
+        <button type="button" onClick={onGenerate} className="btn-primary h-10 min-h-[40px] px-4 text-xs">
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>Sestavit jídelníček</span>
+        </button>
+      </header>
+
+      {/* Vzhled aplikace (Apple Settings Grouped Section) */}
+      {onThemeMode && (
+        <section className="space-y-2">
+          <h2 className="label px-1">Vzhled aplikace</h2>
+          <div className="card p-4">
+            <ThemeSegmented mode={themeMode} onChange={onThemeMode} systemTheme={systemTheme} />
+          </div>
+        </section>
+      )}
+
+      {/* 1. Denní kalorický příjem */}
+      <section className="space-y-2">
+        <h2 className="label px-1">1. Denní kalorický příjem</h2>
+        <div className="card p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-9 w-9 place-items-center rounded-2xl bg-[var(--accent-amber-bg)] text-[var(--accent-amber-fg)]">
+                <Flame className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <p className="text-sm font-bold text-[var(--text-main)]">Cíl energie na den</p>
+                <p className="text-xs text-[var(--text-muted)]">Gramáže porcí se přepočtou automaticky</p>
+              </div>
+            </div>
+            <div className="relative w-32 shrink-0">
+              <input
+                id="p-kcal"
+                type="number"
+                min={1200}
+                max={5000}
+                step={50}
+                value={profile.dailyKcal}
+                onChange={(e) => onProfile({ dailyKcal: Number(e.target.value) || 2000 })}
+                className="input rounded-2xl pr-11 font-bold tabular-nums text-sm"
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[var(--text-faint)]">
+                kcal
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {KCAL_PRESETS.map((k) => {
+              const active = profile.dailyKcal === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => onProfile({ dailyKcal: k })}
+                  className={cx(
+                    'min-h-[36px] rounded-full px-3.5 py-1 text-xs font-semibold transition tabular-nums',
+                    active
+                      ? 'bg-[var(--brand-600)] text-white shadow-2xs'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]',
+                  )}
+                >
+                  {k} kcal
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Režim stravování a obchody */}
+      <section className="space-y-2">
+        <h2 className="label px-1">2. Stravování a supermarkety</h2>
+        <div className="grouped-list">
+          {/* Typ stravy */}
+          <div className="p-4 sm:p-5 space-y-2.5">
+            <span className="text-xs font-semibold text-[var(--text-muted)]">Typ stravy</span>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {(['omnivore', 'vegetarian', 'vegan'] as const).map((d) => {
+                const conf = DIET_CONFIG[d];
+                const active = (profile.diet ?? 'omnivore') === d;
+                const Icon = d === 'omnivore' ? UtensilsCrossed : d === 'vegetarian' ? Leaf : Sparkles;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => onProfile({ diet: d })}
+                    className={cx(
+                      'rounded-[22px] border p-3.5 text-left transition',
+                      active
+                        ? 'border-[var(--brand-600)] bg-[var(--brand-50)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)]',
+                    )}
+                  >
+                    <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--text-main)]">
+                      <Icon className={cx('h-4 w-4', active ? 'text-[var(--brand-700)]' : 'text-[var(--text-faint)]')} />
+                      <span>{conf.label}</span>
+                    </div>
+                    <div className="mt-1 text-[11px] leading-snug text-[var(--text-muted)]">{conf.description}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Počet jídel a dní */}
+          <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+            <div className="space-y-2">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Počet jídel denně</span>
+              <div className="flex gap-1.5">
+                {([3, 4, 5] as const).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => onProfile({ mealsPerDay: n })}
+                    className={cx(
+                      'min-h-[40px] flex-1 rounded-2xl text-xs font-bold transition',
+                      profile.mealsPerDay === n
+                        ? 'bg-[var(--brand-600)] text-white'
+                        : 'bg-[var(--bg-subtle)] text-[var(--text-main)]',
+                    )}
+                  >
+                    {n} jídla
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-[var(--text-faint)]">
+                {SLOT_CONFIG[profile.mealsPerDay].map((s) => `${SLOT_LABEL[s.slot]} (${Math.round(s.share * 100)} %)`).join(' · ')}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Počet plánovaných dní</span>
+              <div className="flex gap-1.5">
+                {[1, 3, 5, 7].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => onProfile({ days: d })}
+                    className={cx(
+                      'min-h-[40px] flex-1 rounded-2xl text-xs font-bold transition',
+                      profile.days === d
+                        ? 'bg-[var(--brand-600)] text-white'
+                        : 'bg-[var(--bg-subtle)] text-[var(--text-main)]',
+                    )}
+                  >
+                    {d} {d === 1 ? 'den' : d < 5 ? 'dny' : 'dní'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Cook Once, Eat Twice */}
+          <label className="flex cursor-pointer items-center justify-between gap-4 p-4 sm:p-5 hover:bg-[var(--bg-elevated)]">
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-[var(--text-main)]">
+                Vařit oběd na 2 dny (Cook Once, Eat Twice)
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                V sudých dnech využijete ohřátou druhou porci z předešlého dne.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={profile.cookOnceEatTwice}
+              onChange={(e) => onProfile({ cookOnceEatTwice: e.target.checked })}
+              className="h-5 w-5 shrink-0 rounded-md accent-[var(--brand-600)]"
+            />
+          </label>
+
+          {/* Obchody */}
+          <div className="p-4 sm:p-5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Dostupné supermarkety</span>
+              <button
+                type="button"
+                onClick={() => onProfile({ stores: profile.stores?.length === ALL_STORES.length ? ['Lidl'] : [...ALL_STORES] })}
+                className="text-xs font-semibold text-[var(--brand-700)] hover:underline"
+              >
+                {profile.stores?.length === ALL_STORES.length ? 'Zrušit vše kromě 1' : 'Vybrat všechny'}
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {ALL_STORES.map((s) => {
+                const active = (profile.stores ?? ALL_STORES).includes(s);
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => {
+                      const cur = profile.stores ?? ALL_STORES;
+                      const next = active ? cur.filter((x) => x !== s) : [...cur, s];
+                      if (next.length > 0) onProfile({ stores: next });
+                    }}
+                    className={cx(
+                      'inline-flex min-h-[36px] items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition',
+                      active
+                        ? 'border-[var(--brand-600)] bg-[var(--brand-50)] text-[var(--brand-700)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-muted)]',
+                    )}
+                  >
+                    {active ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Blacklist */}
+          <div className="p-4 sm:p-5 space-y-2">
+            <label htmlFor="p-blacklist" className="text-xs font-semibold text-[var(--text-muted)] block">
+              Vyloučené suroviny a alergie (Blacklist)
+            </label>
+            <TagInput
+              id="p-blacklist"
+              value={profile.blacklist}
+              onChange={(blacklist) => onProfile({ blacklist })}
+              suggestions={QUICK_BLACKLIST}
+              placeholder="Napište surovinu (např. brokolice, rajčata) a stiskněte Enter…"
+            />
+          </div>
+
+          {/* Co mám doma */}
+          <div className="p-4 sm:p-5 space-y-3 bg-[var(--bg-elevated)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Home className="h-4 w-4 text-[var(--brand-700)]" />
+                <div>
+                  <h3 className="text-sm font-bold text-[var(--text-main)]">Co mám zrovna doma</h3>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Recepty s těmito surovinami dostanou přednost a odečtou se z nákupu.
+                  </p>
+                </div>
+              </div>
+              {homeIngredients.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onProfile({ homeIngredients: [], homeStock: {} })}
+                  className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] underline"
+                >
+                  Vyčistit ({homeIngredients.length})
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_HOME_STAPLES.map((key) => {
+                const dbItem = NUTRITION_DB[key];
+                if (!dbItem) return null;
+                const active = homeIngredients.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => toggleHomeIngredient(key)}
+                    className={cx(
+                      'inline-flex min-h-[34px] items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition',
+                      active
+                        ? 'border-transparent bg-[var(--brand-600)] text-white'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-main)]',
+                    )}
+                  >
+                    {active ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                    {dbItem.name}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
+              <input
+                type="text"
+                value={homeSearch}
+                onChange={(e) => setHomeSearch(e.target.value)}
+                placeholder="Přidat další surovinu z domova…"
+                className="input pl-10"
+              />
+            </div>
+
+            {homeSearchResults.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2">
+                {homeSearchResults.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      toggleHomeIngredient(item.key);
+                      setHomeSearch('');
+                    }}
+                    className="rounded-full bg-[var(--brand-50)] px-3 py-1 text-xs font-semibold text-[var(--brand-700)] hover:brightness-95"
+                  >
+                    + {item.name}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {homeIngredients.length > 0 && (
+              <div className="grouped-list">
+                {homeIngredients.map((key) => {
+                  const dbItem = NUTRITION_DB[key];
+                  const pieceG = dbItem?.pieceGrams;
+                  const currentGrams = homeStock[key] ?? getDefaultHomeGrams(key);
+                  const step = pieceG ?? 50;
+                  const displayVal = pieceG ? Math.max(1, Math.round(currentGrams / pieceG)) : currentGrams;
+                  const unitLabel = pieceG ? 'ks' : 'g';
+
+                  return (
+                    <div
+                      key={key}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-[var(--text-main)]">{dbItem?.name ?? key}</span>
+                        {pieceG && (
+                          <span className="ml-1.5 text-[11px] text-[var(--text-faint)]">({currentGrams} g)</span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setHomeGrams(key, Math.max(step, currentGrams - step))}
+                          className="grid h-8 w-8 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-main)]"
+                          aria-label="Snížit množství"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <input
+                          type="number"
+                          min={1}
+                          step={pieceG ? 1 : 10}
+                          value={displayVal}
+                          onChange={(e) => {
+                            const val = Math.max(1, Number(e.target.value) || 1);
+                            setHomeGrams(key, pieceG ? val * pieceG : val);
+                          }}
+                          className="w-16 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 text-center text-xs font-bold text-[var(--text-main)] tabular-nums"
+                        />
+                        <span className="w-5 text-xs font-semibold text-[var(--text-muted)]">{unitLabel}</span>
+                        <button
+                          type="button"
+                          onClick={() => setHomeGrams(key, currentGrams + step)}
+                          className="grid h-8 w-8 place-items-center rounded-full bg-[var(--brand-50)] text-[var(--brand-700)]"
+                          aria-label="Zvýšit množství"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setHomeGrams(key, 0)}
+                          className="ml-1 grid h-8 w-8 place-items-center rounded-full text-[var(--text-faint)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]"
+                          aria-label="Odebrat surovinu"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Oblíbená jídla a vlastní recepty */}
+      <section className="space-y-2">
+        <h2 className="label px-1">3. Oblíbená a vlastní jídla ({favoriteRecipes.length})</h2>
+        <div className="card p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-[var(--text-muted)]">
+              Tato jídla dostanou v jídelníčku přednost a spojí se se slevami.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCustomForm((v) => !v)}
+                className="btn-primary h-9 min-h-[36px] px-3.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{showCustomForm ? 'Skrýt formulář' : 'Přidat vlastní jídlo'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCatalog((v) => !v)}
+                className="btn-ghost h-9 min-h-[36px] px-3.5 text-xs"
+              >
+                <Heart className="h-3.5 w-3.5 text-[var(--accent-rose-fg)]" />
+                <span>{showCatalog ? 'Skrýt výběr' : `Vybrat z katalogu (${RECIPES.length})`}</span>
+              </button>
+              {onNavigateRecipes && (
+                <button
+                  type="button"
+                  onClick={onNavigateRecipes}
+                  className="btn-soft h-9 min-h-[36px] px-3.5 text-xs"
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-[var(--brand-700)]" />
+                  <span>Všechny recepty →</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <AnimatePresence initial={false}>
+            {showCustomForm && (
+              <motion.div
+                key="custom-form"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                style={{ overflow: 'hidden' }}
+              >
+                <div className="card-subtle p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-[var(--text-main)]">Nové vlastní jídlo</h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomForm(false)}
+                      aria-label="Zavřít formulář"
+                      className="grid h-8 w-8 place-items-center rounded-full text-[var(--text-faint)] hover:bg-[var(--bg-card)]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid gap-3.5 sm:grid-cols-3">
+                    <div>
+                      <label htmlFor="custom-meal-name" className="label">Název jídla</label>
+                      <input
+                        id="custom-meal-name"
+                        type="text"
+                        value={customName}
+                        onChange={(e) => setCustomName(e.target.value)}
+                        placeholder="např. Kuřecí čína s rýží…"
+                        className="input"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="custom-meal-type" className="label">Kategorie</label>
+                      <select
+                        id="custom-meal-type"
+                        value={customType}
+                        onChange={(e) => setCustomType(e.target.value as 'breakfast' | 'main' | 'snack')}
+                        className="input"
+                      >
+                        <option value="main">Oběd nebo večeře</option>
+                        <option value="breakfast">Snídaně</option>
+                        <option value="snack">Svačina</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="custom-meal-prep" className="label">Příprava (min)</label>
+                      <input
+                        id="custom-meal-prep"
+                        type="number"
+                        min={5}
+                        max={120}
+                        step={5}
+                        value={customPrep}
+                        onChange={(e) => setCustomPrep(Number(e.target.value) || 20)}
+                        className="input tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="label mb-0">Suroviny</span>
+                      <button
+                        type="button"
+                        onClick={() => setCustomFilterSaleOnly((v) => !v)}
+                        className={cx(
+                          'inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition',
+                          customFilterSaleOnly
+                            ? 'bg-[var(--brand-50)] text-[var(--brand-700)]'
+                            : 'bg-[var(--bg-card)] text-[var(--text-muted)]',
+                        )}
+                      >
+                        <Tag className="h-3 w-3" />
+                        <span>{customFilterSaleOnly ? 'Pouze v akci' : 'Filtrovat: Jen v akci'}</span>
+                      </button>
+                    </div>
+
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
+                      <input
+                        id="custom-ing-search-input"
+                        type="text"
+                        value={customIngSearch}
+                        onChange={(e) => setCustomIngSearch(e.target.value)}
+                        placeholder="Hledat surovinu…"
+                        className="input pl-10"
+                      />
+                    </div>
+
+                    <div className="grid max-h-44 gap-1.5 overflow-y-auto rounded-[22px] border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {filteredIngredients.length === 0 ? (
+                        <div className="col-span-full py-4 text-center text-xs text-[var(--text-faint)]">
+                          Žádná surovina neodpovídá zadání „{customIngSearch}“.
+                        </div>
+                      ) : (
+                        filteredIngredients.slice(0, 18).map((item) => {
+                          const deal = dealIndex.get(item.key);
+                          const isAlreadyAdded = customIngredients.some((i) => i.key === item.key);
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() => addIngredientDirect(item.key)}
+                              className={cx(
+                                'flex items-center justify-between rounded-2xl border px-3 py-1.5 text-left text-xs transition',
+                                isAlreadyAdded
+                                  ? 'border-[var(--brand-200)] bg-[var(--brand-50)] text-[var(--text-main)]'
+                                  : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-main)] hover:bg-[var(--bg-subtle)]',
+                              )}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span className="font-semibold">{item.name}</span>
+                                {deal ? (
+                                  <span className="ml-1.5 inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-bold bg-[var(--accent-amber-bg)] text-[var(--accent-amber-fg)]">
+                                    {deal.store} ({deal.price} Kč)
+                                  </span>
+                                ) : (
+                                  <span className="ml-1 text-[10px] text-[var(--text-faint)]">
+                                    ~{item.pricePerKg} Kč/kg
+                                  </span>
+                                )}
+                              </div>
+                              <Plus className="h-3.5 w-3.5 shrink-0 ml-1 text-[var(--brand-700)]" />
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {customIngredients.map((ing) => {
+                        const db = NUTRITION_DB[ing.key];
+                        const deal = dealIndex.get(ing.key);
+                        return (
+                          <div
+                            key={ing.key}
+                            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1 text-xs"
+                          >
+                            <span className="font-semibold text-[var(--text-main)]">{db?.name ?? ing.key}</span>
+                            <input
+                              type="number"
+                              min={5}
+                              max={1000}
+                              step={5}
+                              value={ing.grams}
+                              onChange={(e) => updateCustomIngGrams(ing.key, Number(e.target.value) || 50)}
+                              className="w-14 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-center font-semibold tabular-nums text-[var(--text-main)]"
+                            />
+                            <span className="text-[var(--text-faint)]">g</span>
+                            {deal && (
+                              <span className="text-[10px] font-bold text-[var(--accent-amber-fg)]">{deal.store}</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => removeCustomIng(ing.key)}
+                              aria-label={`Odebrat ${db?.name ?? ing.key}`}
+                              className="text-[var(--text-faint)] hover:text-[var(--accent-rose-fg)]"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="custom-meal-steps" className="label">Postup přípravy (volitelné)</label>
+                    <textarea
+                      id="custom-meal-steps"
+                      rows={2}
+                      value={customStepText}
+                      onChange={(e) => setCustomStepText(e.target.value)}
+                      placeholder="Každý krok na nový řádek…"
+                      className="input text-xs"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-3">
+                    <div className="text-xs text-[var(--text-muted)] tabular-nums">
+                      Základ: <strong className="text-[var(--text-main)]">{Math.round(customPreviewNutrition.kcal)} kcal</strong>{' '}
+                      ({Math.round(customPreviewNutrition.protein)}B · {Math.round(customPreviewNutrition.carbs)}S ·{' '}
+                      {Math.round(customPreviewNutrition.fat)}T) ·{' '}
+                      <strong className="text-[var(--brand-700)]">
+                        {customPreviewSaleCount}/{customIngredients.length} v akci
+                      </strong>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSaveCustomRecipe}
+                      disabled={!customName.trim() || customIngredients.length === 0}
+                      className="btn-primary h-10 min-h-[40px] px-4 text-xs"
+                    >
+                      <Check className="h-4 w-4" />
+                      Uložit jídlo
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Seznam oblíbených a vlastních */}
+          {favoriteRecipes.length === 0 ? (
+            <div className="card-subtle p-5 text-center">
+              <p className="text-sm font-semibold text-[var(--text-main)]">
+                Zatím nemáte vybrané žádné oblíbené jídlo
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Přidejte vlastní jídlo nebo označte srdíčkem libovolný recept v jídelníčku.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {favoriteRecipes.map((r) => {
+                const nutr = recipeNutrition(r);
+                const saleCov = Math.round(saleCoverage(r, dealIndex) * 100);
+                return (
+                  <div
+                    key={r.id}
+                    className="flex flex-col justify-between rounded-[24px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4"
+                  >
+                    <div>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="chip bg-[var(--bg-card)] text-[var(--text-muted)] text-[11px]">
+                          {TYPE_LABELS[r.type]}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {r.isCustom && (
+                            <span className="chip bg-[var(--accent-sky-bg)] text-[var(--accent-sky-fg)] text-[10px]">
+                              Vlastní
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (r.isCustom && onRemoveCustomRecipe) {
+                                onRemoveCustomRecipe(r.id);
+                              } else {
+                                toggleFav(r.id);
+                              }
+                            }}
+                            aria-label="Odebrat z oblíbených"
+                            className="grid h-8 w-8 place-items-center rounded-full text-[var(--accent-rose-fg)] hover:bg-[var(--accent-rose-bg)]"
+                          >
+                            <Heart className="h-4 w-4 fill-current" />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2.5">
+                        <DishMedallion name={r.name} slot={r.type} size="sm" />
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-bold leading-snug text-[var(--text-main)] line-clamp-2">{r.name}</h3>
+                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)] line-clamp-1">
+                            {r.ingredients.map((i) => NUTRITION_DB[i.key]?.name ?? i.key).slice(0, 4).join(', ')}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t border-[var(--border-hairline)] pt-2 text-[11px]">
+                      <span className="font-semibold text-[var(--text-muted)] tabular-nums">
+                        ~{Math.round(nutr.kcal)} kcal · B {Math.round(nutr.protein)} g
+                      </span>
+                      <span className="font-semibold text-[var(--brand-700)] tabular-nums">
+                        {saleCov} % v akci
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Rozbalovací katalog receptů */}
+          <AnimatePresence initial={false}>
+            {showCatalog && (
+              <motion.div
+                key="catalog-picker"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                style={{ overflow: 'hidden' }}
+              >
+                <div className="card-subtle p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          ['all', 'Všechna'],
+                          ['breakfast', 'Snídaně'],
+                          ['main', 'Obědy a večeře'],
+                          ['snack', 'Svačiny'],
+                        ] as const
+                      ).map(([t, label]) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setCatalogType(t)}
+                          className={cx(
+                            'rounded-full px-3 py-1 text-xs font-semibold transition',
+                            catalogType === t
+                              ? 'bg-[var(--brand-600)] text-white'
+                              : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-hairline)]',
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="relative min-w-[200px] flex-1 max-w-xs">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-faint)]" />
+                      <input
+                        type="text"
+                        value={catalogSearch}
+                        onChange={(e) => setCatalogSearch(e.target.value)}
+                        placeholder="Hledat recept…"
+                        className="input pl-8 py-1.5 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid max-h-72 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+                    {filteredCatalog.map((r) => {
+                      const isFav = favSet.has(r.id);
+                      const isHidden = hiddenSet.has(r.id);
+                      const cov = Math.round(saleCoverage(r, dealIndex) * 100);
+                      return (
+                        <div
+                          key={r.id}
+                          className={cx(
+                            'flex items-start justify-between gap-2 rounded-[22px] border p-3.5 transition',
+                            isHidden
+                              ? 'border-[var(--accent-rose-fg)]/30 bg-[var(--accent-rose-bg)] opacity-70'
+                              : isFav
+                                ? 'border-[var(--brand-600)] bg-[var(--brand-50)]'
+                                : 'border-[var(--border-hairline)] bg-[var(--bg-card)]',
+                          )}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold text-[var(--text-main)] line-clamp-2">{r.name}</div>
+                            <div className="mt-1 flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                              <span>{TYPE_LABELS[r.type]}</span>
+                              <span>·</span>
+                              <span className="font-semibold text-[var(--brand-700)] tabular-nums">{cov} % v akci</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <FavoriteHeart
+                              active={isFav}
+                              onToggle={() => toggleFav(r.id)}
+                              className="h-8 w-8"
+                              inactiveClassName="text-[var(--text-faint)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-rose-fg)]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => toggleHide(r.id)}
+                              aria-label={isHidden ? 'Obnovit' : 'Skrýt'}
+                              className="grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--bg-subtle)]"
+                            >
+                              {isHidden ? (
+                                <RotateCcw className="h-3.5 w-3.5 text-[var(--brand-700)]" />
+                              ) : (
+                                <Trash2 className="h-3.5 w-3.5 text-[var(--text-faint)] hover:text-[var(--accent-rose-fg)]" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </section>
+
+      {/* Spodní CTA */}
+      <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
+        <div>
+          <h3 className="text-base font-bold text-[var(--text-main)]">Všechno připraveno</h3>
+          <p className="text-xs text-[var(--text-muted)] sm:text-sm">
+            {profile.dailyKcal} kcal/den · {DIET_CONFIG[profile.diet ?? 'omnivore'].label} · {favoriteRecipes.length} oblíbených · {(profile.stores ?? ALL_STORES).length} obchodů
+          </p>
+        </div>
+        <button type="button" onClick={onGenerate} className="btn-primary px-6 py-3 text-sm font-bold">
+          <Sparkles className="h-4 w-4" />
+          <span>Vytvořit jídelníček podle slev</span>
+        </button>
+      </div>
+    </div>
+  );
+}

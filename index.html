@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var storedScheme = localStorage.getItem('setrilek:color-scheme');
+        if (storedScheme === 'light' || storedScheme === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = storedScheme;
+        }
+      } catch (e) {}
+    </script>
+    <meta name="description" content="Šetřílek – chytrý jídelníček na míru podle aktuálních akčních letáků a slev." />
+    <title>Šetřílek – Chytrý jídelníček ze slev</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='18' fill='%234F6F52'/><path d='M18 34h28a14 14 0 0 1-28 0Z' fill='%23F6F5F1'/><path d='M24 27c2-6 9-10 15-8-2 5-6 9-15 8Z' fill='%23B8D1B9'/><circle cx='39' cy='27' r='4' fill='%23E5AC52'/></svg>"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,1790 @@
+[
+  {
+    "id": "kucharka-p58",
+    "name": "Míchaná “tofu vajíčka”",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "tofu",
+        "grams": 200
+      },
+      {
+        "key": "chleb",
+        "grams": 10
+      },
+      {
+        "key": "sojova_omacka",
+        "grams": 10
+      },
+      {
+        "key": "avokado",
+        "grams": 40
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Hedvábné tofu rozmačkáme v misce a jarní cibulku nakrájíme nadrobno.",
+      "Na teflonové pánvi bez použití oleje ohřejeme cibulku, necháme zesklovatět, pak přidáme rozmačkané tofu a několik minut restujeme.",
+      "Pak přidáme koření, lahůdkové droždí a Tamari.",
+      "Okořeníme (podstatná je hlavně černá sůl, která v kombinaci s tofu vytvoří chuť vajíček).",
+      "K “vajíčkům” přidáme pečivo s hummusem, avokádem a se zeleninou."
+    ]
+  },
+  {
+    "id": "kucharka-p4",
+    "name": "Lívance",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "vlocky",
+        "grams": 80
+      },
+      {
+        "key": "vejce",
+        "grams": 110
+      },
+      {
+        "key": "banan",
+        "grams": 30
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 10
+      },
+      {
+        "key": "boruvky",
+        "grams": 100
+      },
+      {
+        "key": "skyr",
+        "grams": 70
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Ovesné vločky, vejce, protein, banán, prášek do pečiva a skořici v mixéru rozmixujeme.",
+      "Na kokosovým olejem, nebo ghee vymazaném a rozpáleném lívanečníku nebo pánvičce tvoříme lívance.",
+      "Z každé strany opékáme do zlatova.",
+      "Hotové lívance servírujeme s drcenými ořechy, řeckým jogurtem a ovocem."
+    ]
+  },
+  {
+    "id": "kucharka-p5",
+    "name": "Palačinky",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "vlocky",
+        "grams": 100
+      },
+      {
+        "key": "vejce",
+        "grams": 110
+      },
+      {
+        "key": "skyr",
+        "grams": 100
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 20
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Špaldovou mouku, vejce a vodu rozmixujeme do hladka.",
+      "Z těsta tvoříme na rozehřáté pánvičce palačinky.",
+      "Palačinky plníme podle chuti. V tomto případě řeckým jogurtem smíchaným s kakaem, skořicí a semínky."
+    ]
+  },
+  {
+    "id": "kucharka-p14",
+    "name": "Skyr s vločkami a mraženým",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "skyr",
+        "grams": 140
+      },
+      {
+        "key": "vlocky",
+        "grams": 75
+      },
+      {
+        "key": "maslo",
+        "grams": 15
+      },
+      {
+        "key": "boruvky",
+        "grams": 150
+      },
+      {
+        "key": "med",
+        "grams": 10
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Vločky smícháme se skyrem a trochou vody a necháme odmočit přes nos. Ráno zdobíme ořechy, čokoládou, mraženým lesním ovocem a medem."
+    ]
+  },
+  {
+    "id": "kucharka-p21",
+    "name": "Rýžová kaše s tvarohem",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "ryze",
+        "grams": 80
+      },
+      {
+        "key": "tvaroh",
+        "grams": 125
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 10
+      },
+      {
+        "key": "boruvky",
+        "grams": 200
+      },
+      {
+        "key": "banan",
+        "grams": 160
+      },
+      {
+        "key": "jablko",
+        "grams": 200
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Instantní rýžvou kaši zelezejem horkou vodou a necháme 5 minut odstát.",
+      "SMícháme s tvarohem, proteinem, ořechy, kakem, čokoládou.",
+      "Zdobíme čerstvým ovocem."
+    ]
+  },
+  {
+    "id": "kucharka-p86",
+    "name": "Tuňáková pomazánka z bílého",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "skyr",
+        "grams": 200
+      },
+      {
+        "key": "cesnek",
+        "grams": 5
+      },
+      {
+        "key": "tunak",
+        "grams": 80
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      },
+      {
+        "key": "chleb",
+        "grams": 100
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Všechny ingredience na pomazánku smícháme s nakrájeným vejcem.",
+      "Mažeme na kváskový žitný chléb a vyhcutnáváme se zeleninou."
+    ]
+  },
+  {
+    "id": "kucharka-p24",
+    "name": "Snídaňová bábovka",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "vejce",
+        "grams": 37
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      },
+      {
+        "key": "vlocky",
+        "grams": 50
+      },
+      {
+        "key": "tvaroh",
+        "grams": 42
+      },
+      {
+        "key": "mleko",
+        "grams": 33
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Nejdříve vyšleháme žloutky s xylitolem a olejem.",
+      "Přisypeme celozrnnou špaldovou a kokosovou mouku s proteinovým práškem a zamícháme.",
+      "Poté přidáme tvaroh, rostlinný nápoj, kypřicí prášek, jedlou sodu a znovu zamícháme.",
+      "Z bílků vyšleháme tuhý sníh a zlehka ho zapracujeme do těsta.",
+      "Část těsta odebereme do misky, přidáme kakaový prášek a zamícháme.",
+      "Formu zlehka vymažeme tenkou, téměř zanedbatelnou a vysypeme kokosovou moukou.",
+      "Střídavě naplníme těsty a vidličkou zlehka promícháme.",
+      "Pečeme přibližně 40-45 minut v troubě vyhřáté na 170 °C."
+    ]
+  },
+  {
+    "id": "kucharka-p26",
+    "name": "Pečená ovesná kaše",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "vlocky",
+        "grams": 70
+      },
+      {
+        "key": "boruvky",
+        "grams": 50
+      },
+      {
+        "key": "banan",
+        "grams": 80
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 15
+      },
+      {
+        "key": "mleko",
+        "grams": 100
+      },
+      {
+        "key": "skyr",
+        "grams": 70
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Troubu předehřejeme na 170 °C.",
+      "Ve velké míse spolu smícháme suché ingredience – ovesné vločky, kypřicí prášek, sirup, protein a skořici.",
+      "Poté přidáme mléko, maliny, rozmačkaný banán a vytvoříme těsto.",
+      "To následně přelijeme do formy, posypeme mandlovými plátky a pečeme zhruba 30 minut.",
+      "Povrch by měl být dozlatova opečený a střed hezky vláčný.",
+      "Následně rozdělíme na 2 porce.",
+      "Každou porci zdobíme řeckým jogurtem a ořechy"
+    ]
+  },
+  {
+    "id": "kucharka-p27",
+    "name": "Fermentovaná ovesná kaše",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "vlocky",
+        "grams": 75
+      },
+      {
+        "key": "mleko",
+        "grams": 250
+      },
+      {
+        "key": "banan",
+        "grams": 60
+      },
+      {
+        "key": "boruvky",
+        "grams": 50
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 10
+      },
+      {
+        "key": "med",
+        "grams": 10
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Vločky vložíme do misky, přidáme skořici, promícháme, zalijeme kefírem.",
+      "Misku přikryjeme talířkem, necháme na lince 8-12 hodin fermentovat, nejlépe přes noc.",
+      "Poté rozdělíme na příslušný počet porcí.",
+      "Dozdobíme proteinem, polovinou porce banánu, jahod, goji, semínek a bobů."
+    ]
+  },
+  {
+    "id": "kucharka-p28",
+    "name": "Banánové brownies",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "banan",
+        "grams": 150
+      },
+      {
+        "key": "vlocky",
+        "grams": 40
+      },
+      {
+        "key": "vejce",
+        "grams": 28
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 10
+      },
+      {
+        "key": "boruvky",
+        "grams": 100
+      },
+      {
+        "key": "jablko",
+        "grams": 100
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Všechny ingredience na brownies smícháme a důkladně rozmixujeme tyčovým mixérem.",
+      "Konzistence by neměla být úplně tekutá, ale pokud se zdá příliš tuhá, lze přilít vodu.",
+      "Těsto nakyne, proto ho rozetřeme jen do dvou třetin.",
+      "Pečeme v předehřáté troubě na 200 °C na cca 20 minut.",
+      "Poté rozdělíme na příslušný počet dílů.",
+      "Každou porci zdobíme čerstvým ovocem."
+    ]
+  },
+  {
+    "id": "kucharka-p30",
+    "name": "Jablečný chlebíček",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "vlocky",
+        "grams": 63
+      },
+      {
+        "key": "jablko",
+        "grams": 75
+      },
+      {
+        "key": "vejce",
+        "grams": 28
+      },
+      {
+        "key": "eidam",
+        "grams": 63
+      },
+      {
+        "key": "tvaroh",
+        "grams": 63
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Troubu předehřejeme na 180 °C.",
+      "Ve větší míse smícháme všechny sypké ingredience – mouku, proteinový prášek, Erythritol, kypřicí prášek, sůl, skořici a citrónovou kůru.",
+      "Následně do mísy přidáme jablka rozmixovaná do konzistence předsnídávky, vejce, kefír, jablečný ocet a umícháme lehce tekuté těsto.",
+      "Těsto přelijeme do chlebíčkové formy vyložené pečicím papírem a pečeme v předehřáté troubě po dobu 40-60 minut.",
+      "Mezi tím si připravíme krém důkladným vyšleháním všech uvedených ingrediencí.",
+      "V dalším kroku si připravíme jablka.",
+      "Nejdříve je nakrájíme na drobné kostky. Následně na pánvi rozpálíme ghíčko. Jablka na něm opečeme spolu se skořicí a citrónovou šťávou dozlatova.",
+      "Na upečený a vychladlý chlebíček naneseme krém, který potom posypeme jablky."
+    ]
+  },
+  {
+    "id": "kucharka-p31",
+    "name": "Cottage lívance",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "cottage",
+        "grams": 90
+      },
+      {
+        "key": "vlocky",
+        "grams": 30
+      },
+      {
+        "key": "vejce",
+        "grams": 55
+      },
+      {
+        "key": "boruvky",
+        "grams": 100
+      },
+      {
+        "key": "skyr",
+        "grams": 80
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Všechny ingredience la vínace smíchejte dohromady.",
+      "Pokud nechcete kousky cottage v těstě, vše rozmixujte.",
+      "Nechte 5 minut odstát, aby těsto ztuhlo.",
+      "Rozpalte nepřilnavou pánev na mírném/středním ohni a lžící ze směsi vytvořte malé stejně velké lívance.",
+      "Smažte 3 minuty (nepřipalujte, v případě potřeby snižte teplotu), obraťte a smažte druhou stranu další 2-3 minuty. Na dotek by měly být lehké a pružné.",
+      "Zdobíme jogurtem smíchaným s proteinem, lesním ovocem a případně čekankovým sirupem."
+    ]
+  },
+  {
+    "id": "kucharka-p33",
+    "name": "Sladká quesadilla aneb wrap",
+    "type": "breakfast",
+    "prepMinutes": 15,
+    "ingredients": [
+      {
+        "key": "tortilla",
+        "grams": 80
+      },
+      {
+        "key": "maslo",
+        "grams": 30
+      },
+      {
+        "key": "banan",
+        "grams": 100
+      },
+      {
+        "key": "tvaroh",
+        "grams": 100
+      },
+      {
+        "key": "boruvky",
+        "grams": 50
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Wrap pomaž z jedné poloviny arašídovým máslem a druhou polovinu zase kakaovým.",
+      "Banán nakrájej na kolečka a vyskládej na jednu polovinu.",
+      "Wrap přelož a na pánvi opékej z obou stran do zlatova.",
+      "Rozkroj na tři díly, pocákej roztopenými čokopecičkami a ozdob jahodami."
+    ]
+  },
+  {
+    "id": "kucharka-p198",
+    "name": "Restované tofu s hráškem",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "tofu",
+        "grams": 120
+      },
+      {
+        "key": "cibule",
+        "grams": 30
+      },
+      {
+        "key": "rajcata",
+        "grams": 100
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 5
+      },
+      {
+        "key": "sojova_omacka",
+        "grams": 5
+      },
+      {
+        "key": "ryze",
+        "grams": 80
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Cibuli oloupeme a nakrájíme na kostičky.",
+      "Na pánvi s olejem ji orestujeme.",
+      "Po chvíli přisypeme hrášek a dále restujeme.",
+      "Mezitím nakrájíme tofu na malé kousky.",
+      "Ty přisypeme k hrášku a cibulce.",
+      "Ke směsi přisypeme uvařenou rýži.",
+      "Ochutíme sójovou omáčkou, kurkumou a lahůdkovým droždím.",
+      "Obsah pánve pak důkladně promícháme."
+    ]
+  },
+  {
+    "id": "kucharka-p203",
+    "name": "Rýžové placky",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "ryze",
+        "grams": 50
+      },
+      {
+        "key": "cocka",
+        "grams": 110
+      },
+      {
+        "key": "eidam",
+        "grams": 33
+      },
+      {
+        "key": "maslo",
+        "grams": 5
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Troubu předehřejeme na 200 °C na horký vzduch.",
+      "Vychladlou uvařenou rýži smícháme s vychladlou a uvařenou čočkou.",
+      "Přidáme všechny ostatní ingredience a řádně promícháme.",
+      "Na plechu vystlaném pečícím papírem tvoříme placičky a pečeme 15 minut, poté placičky obrátíme a pečeme z druhé strany dalších 10 minut.",
+      "Servírujeme s kvašenou zeleninou, okurkovým salátem, nebo jinou verzí zeleninové oblohy (150-200 g)."
+    ]
+  },
+  {
+    "id": "kucharka-p280",
+    "name": "Šulánky s mákem",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "tvaroh",
+        "grams": 150
+      },
+      {
+        "key": "vlocky",
+        "grams": 120
+      },
+      {
+        "key": "vejce",
+        "grams": 55
+      },
+      {
+        "key": "maslo",
+        "grams": 10
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Ve velkém hrnci necháme mírně osolenou vodu přivést k varu.",
+      "V misce smícháme všechny suroviny na těsto dohromady.",
+      "Těsto by mělo být pevné a husté.",
+      "Z těsta vytvarujeme dva dlouhé válečky, které položíme na pomoučněný vál a následně z nich nožem odkrajujeme menší šulánky.",
+      "Pokud se těsto příliš lepí, poprášíme jej trochou mouky.",
+      "Hotové šulánky vložíme do vařící vody. Když všechny vyplavou na povrch, necháme je vařit ještě 4 minuty.",
+      "Následně šulánky přecedíme a zlehka propláchneme studenou vodou.",
+      "V menší misce smícháme mletý mák / kokos s nastrouhanou citrónovou kůrou."
+    ]
+  },
+  {
+    "id": "kucharka-p281",
+    "name": "Krupicová kaše",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "tvaroh",
+        "grams": 150
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 10
+      },
+      {
+        "key": "maslo",
+        "grams": 300
+      },
+      {
+        "key": "boruvky",
+        "grams": 200
+      },
+      {
+        "key": "banan",
+        "grams": 160
+      },
+      {
+        "key": "jablko",
+        "grams": 200
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Krupičku uvaříme ve vodě na plotně do chvíle, než kaše zhoustne.",
+      "Poté odstavíme a přimícháme protein.",
+      "Následně přidáme skořici a špetku soli.",
+      "Dozdobíme zbytkem ingrediencí vypsaných v tabulce."
+    ]
+  },
+  {
+    "id": "kucharka-p282",
+    "name": "Těstoviny s mákem, tvarohem a malinami",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "tortilla",
+        "grams": 100
+      },
+      {
+        "key": "tvaroh",
+        "grams": 125
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 15
+      },
+      {
+        "key": "boruvky",
+        "grams": 200
+      },
+      {
+        "key": "banan",
+        "grams": 160
+      },
+      {
+        "key": "jablko",
+        "grams": 200
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Těstoviny uvaříme dle návodu a zdobíme čerstvým sezónním ovocem, skořicí, karobem, kakaem, strouhaným kokosem (či jinými ořechy) a tvarohem.",
+      "Sladíme čekankovým sirupem, medem či javorovým sirupem."
+    ]
+  },
+  {
+    "id": "kucharka-p192",
+    "name": "Maso s přílohou",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "kureci_prsa",
+        "grams": 150
+      },
+      {
+        "key": "brambory",
+        "grams": 220
+      },
+      {
+        "key": "tortilla",
+        "grams": 80
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 15
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Připravte suroviny podle gramáží, tepelně upravte a dochuťte dle chuti."
+    ]
+  },
+  {
+    "id": "kucharka-p195",
+    "name": "Ricottové špagety",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "tortilla",
+        "grams": 100
+      },
+      {
+        "key": "kureci_prsa",
+        "grams": 100
+      },
+      {
+        "key": "eidam",
+        "grams": 100
+      },
+      {
+        "key": "rajcata",
+        "grams": 20
+      },
+      {
+        "key": "avokado",
+        "grams": 70
+      },
+      {
+        "key": "brokolice",
+        "grams": 100
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Špagety uvaříme al dente.",
+      "Všechnu vodu nevyléváme, část vody ze špaget si odlijeme do skleničky.",
+      "Mezitím nasucho na teflonové pánvi orestujeme maso a na páře připravíme brokolici.",
+      "Změklou brokolici pokrájíme na menší kousky a nakrájíme i sušená rajčata a avokádo.",
+      "Potom do pánve k masu přihodíme těstoviny spolu se všemi ostatními ingrediencemi a na mírném ohni promícháme.",
+      "Na závěr přidáme ricottu, přilijeme trošku vody z uvařených špaget, důkladně mícháme, okořeníme a necháme provonět."
+    ]
+  },
+  {
+    "id": "kucharka-p197",
+    "name": "Kari rýže s krevetami",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "krevety",
+        "grams": 160
+      },
+      {
+        "key": "ryze",
+        "grams": 80
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 10
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Nejprve připravíme rýži a zvlášť ogrilujeme krevety.",
+      "Ve velké hluboké pánvi rozehřejeme olej a vsypeme na něj lžíci koření kari (pro dochucení lze v případě chuti přidat i nasekanou chilli papričku).",
+      "Přidáme uvařenou rýži, krevety, mražený hrášek a ořechy.",
+      "Směs necháme za stálého míchání obalit kořením a prohřát.",
+      "Nakonec přidáme pokrájenou zeleninu a vše promícháme.",
+      "Poté zvýrazníme chuť pár kapkami citronové šťávy."
+    ]
+  },
+  {
+    "id": "kucharka-p199",
+    "name": "Tymiánová panenka s pečenou",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "veprova_panenka",
+        "grams": 160
+      },
+      {
+        "key": "cuketa",
+        "grams": 100
+      },
+      {
+        "key": "paprika",
+        "grams": 100
+      },
+      {
+        "key": "brambory",
+        "grams": 220
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Vepřové maso očistíme, omyjeme a osušíme.",
+      "Do misky prolisujeme česnek, přidáme tymián a olej. Panenku naložíme na 2 hodiny do připravené marinády.",
+      "Cuketu omyjeme a nakrájíme na kolečka.",
+      "Papriky zbavíme semínek a nakrájíme je na větší kousky.",
+      "Zeleninu zakápneme olejem. Osolíme, opepříme a vše přesuneme na pekáč.",
+      "Naloženou panenku položíme do pekáče na směs. Zalijeme marinádou a obložíme větvičkami tymiánu. Osolíme a opepříme. Vložíme do trouby s teplotou kolem 180°C a pečeme 25 minut.",
+      "Mezitím oškrábeme brambory. V mírně solené vodě je uvaříme doměkka.",
+      "V průběhu pečení panenku otočíme z boku na bok a promícháme zeleninovou směs."
+    ]
+  },
+  {
+    "id": "kucharka-p200",
+    "name": "Losos s těstovinovým salátem",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "losos",
+        "grams": 150
+      },
+      {
+        "key": "tortilla",
+        "grams": 100
+      },
+      {
+        "key": "spenat",
+        "grams": 20
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 5
+      },
+      {
+        "key": "rajcata",
+        "grams": 20
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Příprava salátu: Těstoviny uvaříme v mírně solené vodě (12-15 minut).",
+      "Listy špenátu opláchneme pod tekoucí vodou.",
+      "Sušená rajčata nakrájíme na kousky a krátce je orestujeme na pánvi (1 minutu).",
+      "Poté přidáme špenát a za občasného míchání restujeme další minutu.",
+      "Mírně osolíme a promícháme. Na talíři smícháme s připravenými těstovinami.",
+      "Příprava lososa: Čerstvý filet lososa osolíme a opepříme. Na pánvi nejprve zprudka osmahneme.",
+      "Poté teplotu stáhneme a pod poklicí pečeme.",
+      "Po 5 minutách poklici sundáme, zvýšíme teplotu a pečeme další 3 minuty."
+    ]
+  },
+  {
+    "id": "kucharka-p201",
+    "name": "Thajské nudle s kuřecím masem",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "ryze",
+        "grams": 80
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 15
+      },
+      {
+        "key": "sojova_omacka",
+        "grams": 5
+      },
+      {
+        "key": "kureci_prsa",
+        "grams": 120
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Rýžové nudle uvaříme v osolené vodě (přibližně 2-3 minuty).",
+      "Poté je scedíme, důkladně propláchneme studenou vodou a necháme okapat.",
+      "V pánvi s olejem orestujeme na drobno nakrájenou šalotku.",
+      "Přidáme kuřeíc prsa, chilli papričku a česnek a znovu krátce opečeme.",
+      "Ochutíme sójovou i rybí omáčkou, podle potřeby ještě přisolíme.",
+      "Kuřecí kousky smícháme s uvařenými nudlemi a ozdobíme koriandrem."
+    ]
+  },
+  {
+    "id": "kucharka-p206",
+    "name": "Losos s dýňovo-mrkvovým pyré",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "mrkev",
+        "grams": 100
+      },
+      {
+        "key": "paprika",
+        "grams": 50
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 5
+      },
+      {
+        "key": "losos",
+        "grams": 150
+      },
+      {
+        "key": "ryze",
+        "grams": 80
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Připravte suroviny podle gramáží, tepelně upravte a dochuťte dle chuti."
+    ]
+  },
+  {
+    "id": "kucharka-p207",
+    "name": "Krůtí kousky se sladkokyselou",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "kruti_prsa",
+        "grams": 120
+      },
+      {
+        "key": "ryze",
+        "grams": 80
+      },
+      {
+        "key": "paprika",
+        "grams": 50
+      },
+      {
+        "key": "rajcata",
+        "grams": 40
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Připravte suroviny podle gramáží, tepelně upravte a dochuťte dle chuti."
+    ]
+  },
+  {
+    "id": "kucharka-p208",
+    "name": "Kuřecí quesadilla s chedarem ve fajitas stylu",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "paprika",
+        "grams": 35
+      },
+      {
+        "key": "cibule",
+        "grams": 35
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      },
+      {
+        "key": "kureci_prsa",
+        "grams": 100
+      },
+      {
+        "key": "eidam",
+        "grams": 30
+      },
+      {
+        "key": "tortilla",
+        "grams": 120
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Na olivovém oleji si osmahni kuřecí maso s fajita kořením, česnekem a orgánem. Po cca 5 minutách odstav z plotny.",
+      "Na pánvi si znovu rozehřej olivový olej a osmahni na něm nakrájenou cibuli a papriky tří barev. Přisyp fajita koření, osol a prohazuj cca 10 minut.",
+      "Rozpal si další pánev nebo gril, kde na sucho prohřej Wrap a polovinu z něj oblož sýrem, zeleninovou směsí, kuřecím masem a opět sýrem. Přelož na polovinu a opeč z obou stran."
+    ]
+  },
+  {
+    "id": "kucharka-p210",
+    "name": "Kuře na paprice ve fit verzi",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "kureci_prsa",
+        "grams": 150
+      },
+      {
+        "key": "cibule",
+        "grams": 27
+      },
+      {
+        "key": "paprika",
+        "grams": 7
+      },
+      {
+        "key": "cottage",
+        "grams": 33
+      },
+      {
+        "key": "vlocky",
+        "grams": 13
+      },
+      {
+        "key": "tortilla",
+        "grams": 83
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Dopředu si připravíme 500 ml vývaru. Doporučujeme si práci ulehčit a použít Bujónku.",
+      "Kuře omyjeme, osušíme a pořádně osolíme.",
+      "Ve větším hrnci rozpálíme olej a necháme kuře zprudka opéct ze všech stran, aby se zatáhlo a zbytečně nepouštělo šťávu. Potom jej z pánve vyndáme a odložíme bokem.",
+      "Cibuli nakrájíme na drobné kostičky a hodíme do výpeku po mase. Můžeme přidat více oleje, aby se cibule nepřipalovala.",
+      "Jakmile zesklovatí, zaprášíme ji dvěma vrchovatými lžícemi červené papriky.",
+      "Kuřecí stehna vrátíme zpět do hrnce k cibuli a podlijeme připraveným vývarem.",
+      "Vaříme pomalu na mírném plameni asi 45 minut.",
+      "Uvařené maso vytáhneme z hrnce. Jakmile trochu vychladne, obereme jej z kostí."
+    ]
+  },
+  {
+    "id": "kucharka-p212",
+    "name": "Burger s batáty a tzatziky",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "hovezi_mlete",
+        "grams": 100
+      },
+      {
+        "key": "batata",
+        "grams": 200
+      },
+      {
+        "key": "vejce",
+        "grams": 28
+      },
+      {
+        "key": "okurka",
+        "grams": 100
+      },
+      {
+        "key": "skyr",
+        "grams": 100
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 8
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Prvně si připravte tzatziky. Z okurky odkrojte konce, rozkrojte ji na půl a vydlabejte dužinu. Tuhou část okurky nastrouhejte na hrubo a nechte odležet 10 minut. Poté zbavte okurku vody, přidejte jogurt, na jemno nakrájený kopr, sůl, pepř a najemno nastrouhaný stroužek česneku. Vše dobře promíchejte a nechte v lednici odležet minimálně půl hodiny.",
+      "Mleté hovězí maso dejte do mísy a přidejte vejce, sušený česnek, papriku, sůl a pepř. Vše důkladně promíchejte, aby se všechny suroviny spojily. Nechte cca 20 minut odpočinout. Rozehřejte si troubu na 220 ̊ C (430 ̊ F). Batáty si nakrájejte na cca 0,5 cm tlustá kolečka, přidejte lžíci olivového oleje, osolte a opepřete. Batáty vyskládejte na pečící papír a pečte je cca 20 minut.",
+      "Z mletého masa si vytvarujte 100 gramové burgery a opečte je na rozehřáté pánvi s olivovým olejem 3 minutky z každé strany."
+    ]
+  },
+  {
+    "id": "kucharka-p213",
+    "name": "Zapečená kuřecí prsa s mozzarellou a pestem",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "kureci_prsa",
+        "grams": 90
+      },
+      {
+        "key": "pesto",
+        "grams": 20
+      },
+      {
+        "key": "rajcata",
+        "grams": 50
+      },
+      {
+        "key": "eidam",
+        "grams": 40
+      },
+      {
+        "key": "brambory",
+        "grams": 220
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Předehřejte si troubu na 200 ̊ C (390 ̊ F).",
+      "Rajčata a mozzarellu si nakrájejte na tenké plátky.",
+      "Kuřecí prsa si nařízněte na povrchu cca po 1 centimetru, ale dávejte pozor, abyste neprořízli skrz.",
+      "Takto připravené maso si dejte do zapékací mísy. Osolte a opepřete. Do každé dírky postupně dejte lžičkou trochu pesta a plátek mozzarelly a rajčete.",
+      "Jakmile máte maso připravené, přikryjte ho aluminiovou folií a pečte 20 minut. Po 20 minutách zvyšte teplotu na 220 ̊ C (430 ̊ F), odkryjte folii a pečte dalších 10 minut.",
+      "Podáváme s pečenými brambory."
+    ]
+  },
+  {
+    "id": "kucharka-p214",
+    "name": "Pečená batáta s mletým masem a sýrem",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "batata",
+        "grams": 200
+      },
+      {
+        "key": "hovezi_mlete",
+        "grams": 110
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      },
+      {
+        "key": "chleb",
+        "grams": 83
+      },
+      {
+        "key": "eidam",
+        "grams": 20
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Troubu si předehřejte na 200 ̊ C (390 ̊ F).",
+      "Batáty si omyjte, propíchejte dostatečně vidličkou. Potřete lžící olivového oleje a osolte. Dejte péct na 40 minut a v polovině pečení otočte.",
+      "V misce si smíchejte koření. Po lžičce sladkou papriku, mletý kmín, chilli, sušený česnek, sůl a pepř.",
+      "Rozehřejte si pánev a na lžíci olivového oleje opečte na jemno nakrájenou jarní cibulku. Poté přidejte mleté maso a okořeňte. Jakmile máte maso opečené dejte pánev bokem a přimíchejte žervé a většinu cheddaru.",
+      "Po 40 minutách vytáhněte batáty z trouby a rozkrojte je na půl. Na batáty přidejte masovou směs a posypte zbytkem cheddaru a zapečte ještě 20 minut v troubě."
+    ]
+  },
+  {
+    "id": "kucharka-p215",
+    "name": "Hovězí s brokolicí",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "hovezi_mlete",
+        "grams": 110
+      },
+      {
+        "key": "brokolice",
+        "grams": 150
+      },
+      {
+        "key": "tortilla",
+        "grams": 10
+      },
+      {
+        "key": "sojova_omacka",
+        "grams": 63
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 5
+      },
+      {
+        "key": "ryze",
+        "grams": 40
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Maso dejte před přípravou na 30 minut do mrazáku, aby se Vám lépe krájelo. Poté ho vytáhněte z mrazáku, omyjte ho a odstraňte případné blány. Nakrájejte ho na tenké proužky. Obalte v polovině množství kukuřičného škrobu.",
+      "Brokolici omyjte a rozdělejte na malé růžičky. Takto připravenou brokolici zalijte v misce vroucí vodou a nechtě 1 minutu stát. Poté brokolici sceďte a schlaďte studenou vodou.",
+      "V misce si připravte omáčku ze sojové omáčky, vody, zbytku škrobu, cukru, pepře a na jemno nakrájeného zázvoru a česneku.",
+      "Rozpalte si pánev na mírný stupeň a na lžíci sezamového oleje opečte maso, aby se zatáhlo. Poté ho dejte bokem na talíř. Na stejné pánvi trochu opečte brokolici, přidejte připravenou omáčku, maso a vše dobře promích",
+      "Podáváme s uvařenou rýží."
+    ]
+  },
+  {
+    "id": "kucharka-p217",
+    "name": "Chilli con carne",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "hovezi_mlete",
+        "grams": 125
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      },
+      {
+        "key": "cibule",
+        "grams": 20
+      },
+      {
+        "key": "mrkev",
+        "grams": 25
+      },
+      {
+        "key": "rajcata",
+        "grams": 100
+      },
+      {
+        "key": "fazolky",
+        "grams": 100
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Červenou cibuli, česnek a chilli papričku si nakrájejte na malé kousky. Očištěnou mrkev nastrouhejte na hrubo. Ve větším hrnci rozehřejte olivový olej a cibuli, česnek, chilli papričku a mrkev na opečte do zlatova. Poté přidejte hovězí mleté maso a vařečkou ho rozmělněte na malé kousky. Za stálého míchání maso pořádně opečte. Přidejte sůl, pepř, římský kmín, kajenský pepř a protlak a ještě chvíli opečte, aby se koření rozvonělo. Jako další do hrnce přidejte fazole bez nálevu a drcená rajčata. Zalijte vývarem a přiveďte k varu. Vše dobře promíchejte. Poté stáhněte teplotu na minimum a pod pokličkou vařte cca hodinu. Kontrolujte, aby se vám směs nepřichytla. Případně podlijte více vývarem nebo vodou. Po hodině přidejte kostičky čokolády, ochutnejte a případně dochuťe. Vařte pod pokličkou ještě dalších 10 minut. Poté máte hotovo. Podávejte se zakysanou smetanou a čedarem."
+    ]
+  },
+  {
+    "id": "kucharka-p218",
+    "name": "Kuřecí salát s quinoou a mangem",
+    "type": "main",
+    "prepMinutes": 25,
+    "ingredients": [
+      {
+        "key": "quinoa",
+        "grams": 60
+      },
+      {
+        "key": "kureci_prsa",
+        "grams": 150
+      },
+      {
+        "key": "avokado",
+        "grams": 50
+      },
+      {
+        "key": "paprika",
+        "grams": 50
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Prvně si připravte kuřecí maso. Maso osolte, opepřete a potřete lžící olivového oleje.",
+      "Opečte kuřecí prsa v celku na pánvi tak, aby byly hezky šťavnatá a propečená. Poté nechte maso chvíli odležet a teprve pak ho nakrájejte na malé kostičky.",
+      "Quinou si připravte podle návodu a poté propláchněte studenou vodou. Červenou papriku, mango a avokádo nakrájejte také na malé kostičky.",
+      "Ve větší míse smíchejte hotovou quinou, kuřecí maso, papriku, mango, dvě lžíce olivového oleje a šťávu z jedné limetky. Dochuťte solí a přidejte najemno nasekaný koriandr.",
+      "Jako poslední přidejte avokádo a vše dobře a jemně promíchejte"
+    ]
+  },
+  {
+    "id": "kucharka-p115",
+    "name": "Kari pasta z červené čočky",
+    "type": "snack",
+    "prepMinutes": 10,
+    "ingredients": [
+      {
+        "key": "cocka",
+        "grams": 60
+      },
+      {
+        "key": "mrkev",
+        "grams": 50
+      },
+      {
+        "key": "cibule",
+        "grams": 30
+      },
+      {
+        "key": "paprika",
+        "grams": 100
+      },
+      {
+        "key": "sojova_omacka",
+        "grams": 5
+      },
+      {
+        "key": "chleb",
+        "grams": 50
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Červenou čočku namočíme na hodinu do vody.",
+      "Cibuli oloupeme a nakrájíme na kousky.",
+      "Na pánvi s olejem cibuli orestujeme.",
+      "Přidáme nastrouhanou mrkev.",
+      "Přilijeme trošku vody a za občasného míchání několik minut dusíme.",
+      "Pak přisypeme propláchnutou červenou čočku.",
+      "Směs zalijeme horkou vodou a zhruba 10 minut povaříme.",
+      "Jakmile je čočka měkká, prolisujeme do ní česnek."
+    ]
+  },
+  {
+    "id": "kucharka-p121",
+    "name": "Hokaido pomazánka",
+    "type": "snack",
+    "prepMinutes": 10,
+    "ingredients": [
+      {
+        "key": "sojova_omacka",
+        "grams": 5
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 10
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 5
+      },
+      {
+        "key": "chleb",
+        "grams": 80
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Fazole propláchneme a v misce s vodou namáčíme 8 hodin.",
+      "Poté je scedíme a v hrnci s vodou vaříme na mírném plameni 90 minut.",
+      "Mezitím rozkrojíme dýni, vyjmeme z ní vláknitý střed se semínky a nakrájíme na kousky.",
+      "V neosolené vodě vaříme 20 minut.",
+      "Poté dýni scedíme a přesuneme do mixovací nádoby",
+      "Přidáme uvařené fazole, lahůdkové droždí, sójovou omáčku, olej, mletou i pálivou papriku a pepř.",
+      "Směs rozmixujeme do krémové pomazánky.",
+      "Doplníme o nadrobno nasekaná dýňová semínka a lístky rukoly."
+    ]
+  },
+  {
+    "id": "kucharka-p96",
+    "name": "Cottage s rajčaty",
+    "type": "snack",
+    "prepMinutes": 10,
+    "ingredients": [
+      {
+        "key": "cottage",
+        "grams": 150
+      },
+      {
+        "key": "rajcata",
+        "grams": 50
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      },
+      {
+        "key": "chleb",
+        "grams": 60
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Cottage dejte do misky, přidejte nakrájená rajčata, lžíci olivového oleje. Osolte a opepřete."
+    ]
+  },
+  {
+    "id": "kucharka-p97",
+    "name": "Bazalkové těstoviny",
+    "type": "snack",
+    "prepMinutes": 10,
+    "ingredients": [
+      {
+        "key": "eidam",
+        "grams": 50
+      },
+      {
+        "key": "rajcata",
+        "grams": 200
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      },
+      {
+        "key": "tortilla",
+        "grams": 80
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Těstoviny nasypeme do hrnce s osolenou vodou.",
+      "Vaříme je 12 až 14 minut.",
+      "Na pánvi s olejem opečeme větší část cherry rajčátek.",
+      "Rajčátka opékáme do chvíle, kdy jejich slupka začne pozvolna praskat a trošku se „rozevřou“.",
+      "V tu chvíli je podlijeme troškou vody a částečně je rozmačkáme vidličkou.",
+      "Přidáme prolisovaný česnek, nasekané lístky bazalky a nadrobno nakrájenou chilli papričku.",
+      "Směs osolíme, opepříme a pár minut dusíme.",
+      "Poté na pánev přidáme uvařené těstoviny, větší část přichystaného feta sýru a promícháme."
+    ]
+  },
+  {
+    "id": "kucharka-p138",
+    "name": "Toust s tuňákem a avokádem",
+    "type": "snack",
+    "prepMinutes": 10,
+    "ingredients": [
+      {
+        "key": "avokado",
+        "grams": 35
+      },
+      {
+        "key": "eidam",
+        "grams": 40
+      },
+      {
+        "key": "tunak",
+        "grams": 50
+      },
+      {
+        "key": "chleb",
+        "grams": 80
+      },
+      {
+        "key": "pesto",
+        "grams": 10
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Předehřej si kontaktní gril na střední teplotu (anebo si předem nachystej nepřilnavou pánev).",
+      "Avokádo dej do misky a rozmačkej vidličkou.",
+      "Poté k němu na hrubém struhadle nastrouhej mozzarellu, následně do misky přidej scezeného tuňáka a nasekanou bazalku a vše promíchej.",
+      "Není si nachystej plátky chleba a jeden z nich pomaž nejprve bazalkovým pestem a poté připravenou avokádovou směsí.",
+      "Následně vše přiklop druhým plátkem chleba.",
+      "Takto připravený toust polož na předehřátý gril a opékej 3 minuty dokřupava (anebo toust umísti na rozehřátou nepřilnavou pánev a nasucho opékej na středním plameni přibližně 2 minuty z každé strany).",
+      "Opečený toust rozkroj napůl a podávej."
+    ]
+  },
+  {
+    "id": "kucharka-p111",
+    "name": "Slaný cuketový koláč s cottage",
+    "type": "snack",
+    "prepMinutes": 10,
+    "ingredients": [
+      {
+        "key": "cuketa",
+        "grams": 250
+      },
+      {
+        "key": "vejce",
+        "grams": 193
+      },
+      {
+        "key": "vlocky",
+        "grams": 40
+      },
+      {
+        "key": "cottage",
+        "grams": 100
+      },
+      {
+        "key": "cesnek",
+        "grams": 8
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Nastrouhanou cuketu co nejvíce vyždímáme pomocí kuchyňské utěrky.",
+      "Následně ji misce smícháme s vajíčky, kořením, solí, prolisovanými stroužky česneku, nadrobno nasekaným pórkem a s cottage sýrem zbaveným nálevu.",
+      "Těsto nalijeme do pečícím papírem vystlané nebo silikonové dortové formy (o průměru kolem 25 cm)",
+      "Cuketový koláč pečeme 45 minut při 200 stupních dozlatova."
+    ]
+  },
+  {
+    "id": "kucharka-p113",
+    "name": "Sladký cizrnový salát",
+    "type": "snack",
+    "prepMinutes": 10,
+    "ingredients": [
+      {
+        "key": "cizrna",
+        "grams": 60
+      },
+      {
+        "key": "avokado",
+        "grams": 40
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 5
+      },
+      {
+        "key": "skyr",
+        "grams": 30
+      },
+      {
+        "key": "tvaroh",
+        "grams": 30
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Cizrnu předem namočíme na 12 hodin do vody.",
+      "Poté ji propláchneme pod tekoucí vodou a vaříme cca 20-30 minut.",
+      "Pomeranč a avokádo oloupeme a nakrájíme na kostičky, společně s polníčkem smícháme s uvařenou cizrnou.",
+      "Celý pokrm dochutíme solí, pepřem, olivovým olejem a ozdobíme bílým jogurtem a tvrdým tvarohem."
+    ]
+  },
+  {
+    "id": "kucharka-p116",
+    "name": "Avokádový salát s balkánským",
+    "type": "snack",
+    "prepMinutes": 10,
+    "ingredients": [
+      {
+        "key": "avokado",
+        "grams": 40
+      },
+      {
+        "key": "eidam",
+        "grams": 40
+      },
+      {
+        "key": "vlasske_orechy",
+        "grams": 5
+      },
+      {
+        "key": "chleb",
+        "grams": 25
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 5
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Avokádo rozpůlíme, vyjmeme z něj pecku a oloupeme.",
+      "Společně s balkánským sýrem je nakrájíme na plátky.",
+      "Ledový salát nasekáme a vše naservírujeme na talíř.",
+      "Pokrm dozdobíme mletými vlašskými ořechy a dle chuti zakápneme olivovým olejem.",
+      "Podáváme s čerstvou bagetkou."
+    ]
+  },
+  {
+    "id": "kucharka-p119",
+    "name": "Chléb s tvarohem a hummusem",
+    "type": "snack",
+    "prepMinutes": 10,
+    "ingredients": [
+      {
+        "key": "chleb",
+        "grams": 60
+      },
+      {
+        "key": "tvaroh",
+        "grams": 50
+      },
+      {
+        "key": "maslo",
+        "grams": 10
+      },
+      {
+        "key": "paprika",
+        "grams": 5
+      },
+      {
+        "key": "cizrna",
+        "grams": 80
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 10
+      }
+    ],
+    "seasoning": [
+      "sůl",
+      "čerstvě mletý pepř",
+      "bylinky dle chuti"
+    ],
+    "chefTip": "Recept z Kuchařky – automaticky optimalizováno a přepočteno na 1 porci pro plánovač a slevy.",
+    "steps": [
+      "Příprava hummusu: Do mixéru dáme cizrnu spolu s tahini, česnekem a římským kmínem.",
+      "Během mixování přidáváme postupně citronovou šťávu, olivový olej a asi lžíci vody, aby vznikl hladký hustý krém.",
+      "Ten poté dochutíme solí a pepřem a dozdobíme lístky máty.",
+      "Příprava tvarohové pomazánky: Rozmixujeme tvaroh a máslo.",
+      "Tuto směs servírujeme na čerstvý chléb, kde ještě vše dozdobíme nakrájenou pažitkou, ředkvičkami, solí a paprikou.",
+      "Podáváme s humusem."
+    ]
+  }
+]
