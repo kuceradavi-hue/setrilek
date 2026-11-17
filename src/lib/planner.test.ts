@@ -4,7 +4,7 @@ import { SEED_DEALS } from '../data/seedDeals';
 import { INGREDIENTS } from '../data/ingredients';
 import type { UserProfile } from '../types';
 import { DIET_CONFIG, QUICK_BLACKLIST, isBlacklisted, matchIngredient } from './blacklist';
-import { generateMealPlan, isRecipeAllowed, recipeNutrition, swapMeal } from './planner';
+import { generateMealPlan, isRecipeAllowed, recipeNutrition, swapMeal, validatePlan } from './planner';
 import { DEFAULT_PROFILE, GOAL_PRESETS } from './presets';
 import { buildShoppingList, computeRolloverHomeStock } from './shopping';
 import { fromLLMResponse } from './llm/client';
@@ -385,5 +385,56 @@ describe('nákupní seznam & prompt', () => {
     expect(normalized[0].packGrams).toBe(1000);
     expect(normalized[0].originalPrice).toBe(129.9);
     expect(normalized[1].originalPrice).toBeUndefined();
+  });
+
+  it('odhalí NaN nutriční hodnoty v validatePlan a odmítne je v fromLLMResponse', () => {
+    expect(() =>
+      fromLLMResponse(
+        {
+          days: [
+            {
+              day: 1,
+              meals: [
+                {
+                  slot: 'lunch',
+                  name: 'Test',
+                  prepMinutes: 15,
+                  kcal: Number.NaN,
+                  protein: 20,
+                  carbs: 30,
+                  fat: 10,
+                  ingredients: [{ name: 'Kuřecí prsa', grams: 150 }],
+                  steps: ['Uvař.'],
+                },
+              ],
+            },
+          ],
+        },
+        { ...base, days: 1 },
+        SEED_DEALS,
+      ),
+    ).toThrow();
+
+    const plan = generateMealPlan({ ...base, days: 1 }, SEED_DEALS, { seed: 1 });
+    const broken = {
+      ...plan,
+      days: [{ ...plan.days[0], totals: { ...plan.days[0].totals, kcal: Number.NaN } }],
+    };
+    const issues = validatePlan(broken, { ...base, days: 1 });
+    expect(issues.some((i) => i.level === 'error' && i.kind === 'kcal')).toBe(true);
+  });
+
+  it('swapMeal vyčistí spárované Cook-Once odznaky při výměně oběda na 1. dni', () => {
+    const cookOnceProfile: UserProfile = { ...base, days: 2, cookOnceEatTwice: true };
+    const plan = generateMealPlan(cookOnceProfile, SEED_DEALS, { seed: 123 });
+    expect(plan.days[0].meals.find((m) => m.slot === 'lunch')?.zeroWasteBadge).toContain('Cook Once');
+    expect(plan.days[1].meals.find((m) => m.slot === 'lunch')?.isCookOnceChild).toBe(true);
+
+    const swapped = swapMeal(plan, 1, 'lunch', cookOnceProfile, SEED_DEALS, 777);
+    const day1Lunch = swapped.days[0].meals.find((m) => m.slot === 'lunch');
+    const day2Lunch = swapped.days[1].meals.find((m) => m.slot === 'lunch');
+    expect(day1Lunch?.zeroWasteBadge?.includes('Cook Once') ?? false).toBe(false);
+    expect(day2Lunch?.isCookOnceChild).toBe(false);
+    expect(day2Lunch?.zeroWasteBadge?.includes('Ohřátá včerejší porce') ?? false).toBe(false);
   });
 });

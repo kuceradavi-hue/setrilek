@@ -18,7 +18,7 @@ import { startTransition, useEffect, useMemo, useState, type CSSProperties } fro
 import { INGREDIENTS } from '../../data/ingredients';
 import { NUTRITION_DB } from '../../data/nutritionDb';
 import { RECIPES } from '../../data/recipes';
-import type { Deal, PlannedMeal, Recipe, UserProfile } from '../../types';
+import type { Deal, PlannedMeal, UserProfile } from '../../types';
 import { cx, num } from '../../lib/format';
 import { haptic } from '../../lib/motion';
 import { buildDealIndex, recipeNutrition, recipeToPlannedMeal, saleCoverage } from '../../lib/planner';
@@ -45,8 +45,6 @@ export function RecipesView({
   onProfile: (patch: Partial<UserProfile>) => void;
   onToggleFavorite?: (recipeId: string) => void;
   onToggleHide?: (recipeId: string) => void;
-  onAddCustomRecipe?: (recipe: Recipe) => void;
-  onRemoveCustomRecipe?: (recipeId: string) => void;
   onNavigatePlan?: () => void;
 }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -63,11 +61,7 @@ export function RecipesView({
     return () => cancelAnimationFrame(id);
   }, []);
 
-  const dealIndex = useMemo(() => {
-    const allowed =
-      profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
-    return buildDealIndex(allowed);
-  }, [deals, profile.stores]);
+  const dealIndex = useMemo(() => buildDealIndex(deals, profile.stores), [deals, profile.stores]);
 
   const allCatalog = useMemo(() => [...(profile.customRecipes ?? []), ...RECIPES], [profile.customRecipes]);
   const favSet = useMemo(() => new Set(profile.favoriteRecipeIds ?? []), [profile.favoriteRecipeIds]);

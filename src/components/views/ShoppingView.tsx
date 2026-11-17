@@ -289,10 +289,15 @@ export function ShoppingView({
 
   const storeGroups = useMemo(() => groupShoppingByStoreAndDepartment(activeItems), [activeItems]);
 
+  const activeStore = useMemo(
+    () => (selectedStore === 'all' || storeGroups.some((g) => g.store === selectedStore) ? selectedStore : 'all'),
+    [selectedStore, storeGroups],
+  );
+
   const displayedStoreGroups = useMemo(() => {
-    if (selectedStore === 'all') return storeGroups;
-    return storeGroups.filter((g) => g.store === selectedStore);
-  }, [storeGroups, selectedStore]);
+    if (activeStore === 'all') return storeGroups;
+    return storeGroups.filter((g) => g.store === activeStore);
+  }, [storeGroups, activeStore]);
 
   const completedCost = completedItems.reduce((s, i) => s + i.price, 0);
 
@@ -680,7 +685,7 @@ export function ShoppingView({
               isDeal: g.isDealStore,
             })),
           ].map((tab) => {
-            const active = selectedStore === tab.store;
+            const active = activeStore === tab.store;
             return (
               <button
                 key={tab.store}

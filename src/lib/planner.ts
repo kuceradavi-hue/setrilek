@@ -1,5 +1,4 @@
 import { NUTRITION_DB, type ScalingRole } from '../data/nutritionDb';
-import { INGREDIENTS, getIngredient } from '../data/ingredients';
 import { RECIPES } from '../data/recipes';
 import type {
   DayPlan,
@@ -60,7 +59,7 @@ export function roundNutrition(n: Nutrition): Nutrition {
  * Deterministický výpočet nutričních hodnot z referenčního slovníku NUTRITION_DB.
  */
 export function nutritionFor(key: string, grams: number): Nutrition {
-  const item = NUTRITION_DB[key] ?? INGREDIENTS[key];
+  const item = NUTRITION_DB[key];
   if (!item) return { kcal: 0, protein: 0, carbs: 0, fat: 0 };
   const f = grams / 100;
   return {
@@ -80,11 +79,12 @@ const proteinShare = (n: Nutrition): number => (n.kcal > 0 ? (n.protein * 4) / n
 export const slotType = (slot: MealSlot): RecipeType =>
   slot === 'breakfast' ? 'breakfast' : slot.startsWith('snack') ? 'snack' : 'main';
 
-/** Nejlevnější aktivní akce pro každou surovinu (Kč/g), s normalizací obřích pytlů na běžné domácí balení. */
-export function buildDealIndex(deals: Deal[]): Map<string, Deal> {
+/** Nejlevnější aktivní akce pro každou surovinu (Kč/g), volitelně filtrovaná dle vybraných supermarketů. */
+export function buildDealIndex(deals: Deal[], stores?: string[]): Map<string, Deal> {
+  const allowedDeals = stores && stores.length > 0 ? deals.filter((d) => stores.includes(d.store)) : deals;
   const idx = new Map<string, Deal>();
-  for (const rawDeal of deals) {
-    if (!rawDeal.ingredientKey || (!NUTRITION_DB[rawDeal.ingredientKey] && !INGREDIENTS[rawDeal.ingredientKey])) continue;
+  for (const rawDeal of allowedDeals) {
+    if (!rawDeal.ingredientKey || !NUTRITION_DB[rawDeal.ingredientKey]) continue;
     // Pokud leták obsahuje obří 5kg/10kg pytel (např. brambory 10 kg), přepočteme na běžné 2kg balení
     const d: Deal =
       rawDeal.packGrams > 2500
@@ -109,7 +109,10 @@ export function isRecipeAllowed(recipe: Recipe, blacklist: string[]): boolean {
   if (blacklist.length === 0) return true;
   const name = normalize(recipe.name);
   if (blacklist.some((t) => normalize(t) && name.includes(normalize(t)))) return false;
-  return recipe.ingredients.every((ri) => !isBlacklisted(getIngredient(ri.key), blacklist));
+  return recipe.ingredients.every((ri) => {
+    const ing = NUTRITION_DB[ri.key];
+    return !ing || !isBlacklisted(ing, blacklist);
+  });
 }
 
 /** Podíl (vážený běžnou cenou) surovin receptu, které jsou právě v akci. 0–1 */
@@ -117,7 +120,8 @@ export function saleCoverage(recipe: Recipe, dealIndex: Map<string, Deal>): numb
   let total = 0;
   let onSale = 0;
   for (const ri of recipe.ingredients) {
-    const ing = NUTRITION_DB[ri.key] ?? getIngredient(ri.key);
+    const ing = NUTRITION_DB[ri.key];
+    if (!ing) continue;
     const cost = (ri.grams / 1000) * ing.pricePerKg;
     total += cost;
     if (dealIndex.has(ri.key)) onSale += cost;
@@ -174,8 +178,8 @@ export function roundGrams(key: string, grams: number): number {
   const snap = getPackagedSnap(key, grams);
   if (snap) return snap.grams;
 
-  const ing = NUTRITION_DB[key] ?? getIngredient(key);
-  if (ing.pieceGrams) {
+  const ing = NUTRITION_DB[key];
+  if (ing?.pieceGrams) {
     if (key === 'vejce') {
       return Math.max(1, Math.round(grams / ing.pieceGrams)) * ing.pieceGrams;
     }
@@ -191,8 +195,8 @@ export function displayAmount(key: string, grams: number): string {
   const snap = getPackagedSnap(key, grams);
   if (snap) return snap.displayAmount;
 
-  const ing = NUTRITION_DB[key] ?? getIngredient(key);
-  if (ing.pieceGrams) {
+  const ing = NUTRITION_DB[key];
+  if (ing?.pieceGrams) {
     const pcs = Math.round((grams / ing.pieceGrams) * 10) / 10;
     if (pcs === 0.5) return `1/2 ks (${grams} g)`;
     return `${Math.round(pcs)} ks (${grams} g)`;
@@ -321,9 +325,8 @@ export function materializeMeal(
   capMultiplier = 1,
 ): PlannedMeal {
   const ingredients: PlannedIngredient[] = recipe.ingredients.map((ri) => {
-    const legacyIng = INGREDIENTS[ri.key] ?? getIngredient(ri.key);
     const dbItem = NUTRITION_DB[ri.key];
-    const role: ScalingRole = dbItem?.scalingRole ?? (legacyIng.shopCategory === 'prilohy' ? 'carb_side' : 'veg');
+    const role: ScalingRole = dbItem?.scalingRole ?? 'veg';
 
     let specificScale = 1;
     if (role === 'carb_side') specificScale = carbScale;
@@ -342,15 +345,15 @@ export function materializeMeal(
       grams = clamp(grams, cap.min, Math.round(cap.max * capMultiplier));
     }
     const deal = dealIndex.get(ri.key);
-    const pricePerKg = dbItem?.pricePerKg ?? legacyIng.pricePerKg;
+    const pricePerKg = dbItem?.pricePerKg ?? 100;
     const pricePerGram = deal ? deal.price / deal.packGrams : pricePerKg / 1000;
 
     return {
       key: ri.key,
-      name: dbItem?.name ?? legacyIng.name,
+      name: dbItem?.name ?? ri.key,
       grams,
       displayAmount: displayAmount(ri.key, grams),
-      shopCategory: legacyIng.shopCategory,
+      shopCategory: dbItem?.shopCategory ?? 'ostatni',
       cost: Math.round(grams * pricePerGram * 100) / 100,
       isPantryStaple: dbItem?.isPantryStaple ?? false,
       deal: deal
@@ -488,7 +491,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
   ]);
   const isMeatKey = (key: string) => {
     if (key === 'tunak') return false;
-    const cat = INGREDIENTS[key]?.shopCategory;
+    const cat = NUTRITION_DB[key]?.shopCategory;
     return cat === 'maso' || cat === 'ryby';
   };
   const maxMeats = profile.days <= 3 ? 2 : 3;
@@ -498,9 +501,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
       chosenMeats.add(key);
     }
   }
-  const allowedDeals =
-    profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
-  const dealIndex = buildDealIndex(allowedDeals);
+  const dealIndex = buildDealIndex(deals, profile.stores);
   const targets = computeTargets(profile);
   const slots = SLOT_CONFIG[profile.mealsPerDay] ?? SLOT_CONFIG[4];
   const capMultiplier =
@@ -737,118 +738,55 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
     }
 
     // PILÍŘ 1: Finální mikro-doladění příloh nebo bílkovin pro 100% jistotu tolerance ≤ 3 %
+    const microTuneSteps: {
+      matches: (dbItem: (typeof NUTRITION_DB)[string] | undefined) => boolean;
+      fallbackCap: { min: number; max: number };
+    }[] = [
+      { matches: (d) => d?.scalingRole === 'carb_side' && !d.pieceGrams, fallbackCap: { min: 20, max: 280 } },
+      {
+        matches: (d) => (d?.scalingRole === 'protein_source' || d?.scalingRole === 'carb_side') && !d.pieceGrams,
+        fallbackCap: { min: 25, max: 200 },
+      },
+      { matches: (d) => !!d && d.per100.kcal >= 40 && !d.pieceGrams, fallbackCap: { min: 15, max: 220 } },
+    ];
+
     for (let pass = 0; pass < 6; pass++) {
       const currentDayKcal = sumNutrition(meals.map((m) => m.nutrition)).kcal;
       const residual = targets.kcal - currentDayKcal;
       if (Math.abs(residual) <= targets.kcal * 0.02) break;
 
-      const effectiveCap = (key: string, fallbackCap: { min: number; max: number }) => {
-        const cap = PORTION_CAPS[key] ?? fallbackCap;
-        return { min: cap.min, max: Math.round(cap.max * capMultiplier) };
-      };
-
-      const canAdjust = (key: string, currentGrams: number, fallbackCap: { min: number; max: number }) => {
-        const cap = effectiveCap(key, fallbackCap);
-        return residual > 0 ? currentGrams < cap.max : currentGrams > cap.min;
-      };
-
       let adjusted = false;
-      // 1. Zkusíme upravit sypkou/škálovatelnou přílohu
-      for (let mIdx = 0; mIdx < meals.length; mIdx++) {
-        if (slots[mIdx].slot === 'lunch' && isCookOnceDay) continue;
-        const m = meals[mIdx];
-        const carbIng = m.ingredients.find((ing) => {
-          const dbItem = NUTRITION_DB[ing.key];
-          return (
-            dbItem?.scalingRole === 'carb_side' &&
-            !dbItem?.pieceGrams &&
-            canAdjust(ing.key, ing.grams, { min: 20, max: 280 })
-          );
-        });
-        if (carbIng) {
-          const dbItem = NUTRITION_DB[carbIng.key]!;
-          const cap = effectiveCap(carbIng.key, { min: 20, max: 280 });
-          const kcalPerGram = dbItem.per100.kcal / 100;
+      for (const step of microTuneSteps) {
+        for (let mIdx = 0; mIdx < meals.length; mIdx++) {
+          if (slots[mIdx].slot === 'lunch' && isCookOnceDay) continue;
+          const m = meals[mIdx];
+          const ing = m.ingredients.find((candidate) => {
+            const dbItem = NUTRITION_DB[candidate.key];
+            if (!step.matches(dbItem)) return false;
+            const rawCap = PORTION_CAPS[candidate.key] ?? step.fallbackCap;
+            const max = Math.round(rawCap.max * capMultiplier);
+            return residual > 0 ? candidate.grams < max : candidate.grams > rawCap.min;
+          });
+          if (!ing) continue;
+
+          const dbItem = NUTRITION_DB[ing.key]!;
+          const rawCap = PORTION_CAPS[ing.key] ?? step.fallbackCap;
+          const cap = { min: rawCap.min, max: Math.round(rawCap.max * capMultiplier) };
+          const kcalPerGram = (dbItem.per100.kcal || 100) / 100;
           const deltaGrams = Math.round(residual / kcalPerGram / 5) * 5;
-          const newGrams = clamp(carbIng.grams + deltaGrams, cap.min, cap.max);
-          if (newGrams !== carbIng.grams) {
-            carbIng.grams = newGrams;
-            carbIng.displayAmount = displayAmount(carbIng.key, newGrams);
-            const pricePerGram = carbIng.deal ? carbIng.deal.price / carbIng.deal.packGrams : dbItem.pricePerKg / 1000;
-            carbIng.cost = Math.round(newGrams * pricePerGram * 100) / 100;
+          const newGrams = clamp(ing.grams + deltaGrams, cap.min, cap.max);
+          if (newGrams !== ing.grams) {
+            ing.grams = newGrams;
+            ing.displayAmount = displayAmount(ing.key, newGrams);
+            const pricePerGram = ing.deal ? ing.deal.price / ing.deal.packGrams : dbItem.pricePerKg / 1000;
+            ing.cost = Math.round(newGrams * pricePerGram * 100) / 100;
             m.nutrition = roundNutrition(sumNutrition(m.ingredients.map((i) => nutritionFor(i.key, i.grams))));
             m.cost = Math.round(m.ingredients.reduce((s, i) => s + i.cost, 0) * 100) / 100;
             adjusted = true;
             break;
           }
         }
-      }
-
-      // 2. Pokud den nemá volnou přílohu, upravíme maso/jogurt/tvaroh/bílkovinu
-      if (!adjusted) {
-        for (let mIdx = 0; mIdx < meals.length; mIdx++) {
-          if (slots[mIdx].slot === 'lunch' && isCookOnceDay) continue;
-          const m = meals[mIdx];
-          const flexIng = m.ingredients.find((ing) => {
-            const dbItem = NUTRITION_DB[ing.key];
-            return (
-              (dbItem?.scalingRole === 'protein_source' || dbItem?.scalingRole === 'carb_side') &&
-              !dbItem?.pieceGrams &&
-              canAdjust(ing.key, ing.grams, { min: 25, max: 200 })
-            );
-          });
-          if (flexIng) {
-            const dbItem = NUTRITION_DB[flexIng.key]!;
-            const cap = effectiveCap(flexIng.key, { min: 25, max: 200 });
-            const kcalPerGram = (dbItem.per100.kcal || 100) / 100;
-            const deltaGrams = Math.round(residual / kcalPerGram / 5) * 5;
-            const newGrams = clamp(flexIng.grams + deltaGrams, cap.min, cap.max);
-            if (newGrams !== flexIng.grams) {
-              flexIng.grams = newGrams;
-              flexIng.displayAmount = displayAmount(flexIng.key, newGrams);
-              const pricePerGram = flexIng.deal ? flexIng.deal.price / flexIng.deal.packGrams : dbItem.pricePerKg / 1000;
-              flexIng.cost = Math.round(newGrams * pricePerGram * 100) / 100;
-              m.nutrition = roundNutrition(sumNutrition(m.ingredients.map((i) => nutritionFor(i.key, i.grams))));
-              m.cost = Math.round(m.ingredients.reduce((s, i) => s + i.cost, 0) * 100) / 100;
-              adjusted = true;
-              break;
-            }
-          }
-        }
-      }
-
-      // 3. Poslední záchranné doladění – jakákoliv volná sypká/škálovatelná surovina
-      if (!adjusted) {
-        for (let mIdx = 0; mIdx < meals.length; mIdx++) {
-          if (slots[mIdx].slot === 'lunch' && isCookOnceDay) continue;
-          const m = meals[mIdx];
-          const anyIng = m.ingredients.find((ing) => {
-            const dbItem = NUTRITION_DB[ing.key];
-            return (
-              dbItem &&
-              dbItem.per100.kcal >= 40 &&
-              !dbItem.pieceGrams &&
-              canAdjust(ing.key, ing.grams, { min: 15, max: 220 })
-            );
-          });
-          if (anyIng) {
-            const dbItem = NUTRITION_DB[anyIng.key]!;
-            const cap = effectiveCap(anyIng.key, { min: 15, max: 220 });
-            const kcalPerGram = (dbItem.per100.kcal || 100) / 100;
-            const deltaGrams = Math.round(residual / kcalPerGram / 5) * 5;
-            const newGrams = clamp(anyIng.grams + deltaGrams, cap.min, cap.max);
-            if (newGrams !== anyIng.grams) {
-              anyIng.grams = newGrams;
-              anyIng.displayAmount = displayAmount(anyIng.key, newGrams);
-              const pricePerGram = anyIng.deal ? anyIng.deal.price / anyIng.deal.packGrams : dbItem.pricePerKg / 1000;
-              anyIng.cost = Math.round(newGrams * pricePerGram * 100) / 100;
-              m.nutrition = roundNutrition(sumNutrition(m.ingredients.map((i) => nutritionFor(i.key, i.grams))));
-              m.cost = Math.round(m.ingredients.reduce((s, i) => s + i.cost, 0) * 100) / 100;
-              adjusted = true;
-              break;
-            }
-          }
-        }
+        if (adjusted) break;
       }
 
       if (!adjusted) break;
@@ -929,9 +867,7 @@ export function swapMeal(
   const effectiveBlacklist = getEffectiveBlacklist(profile.diet, profile.blacklist);
   const targetType = slotType(slot);
 
-  const allowedDeals =
-    profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
-  const dealIndex = buildDealIndex(allowedDeals);
+  const dealIndex = buildDealIndex(deals, profile.stores);
 
   // Všechny vhodné recepty kromě stávajícího (včetně vlastních receptů uživatele, kromě skrytých/smazaných)
   const allCatalog = [...(profile.customRecipes ?? []), ...RECIPES];
@@ -962,6 +898,7 @@ export function swapMeal(
   const baseKcal = recipeNutrition(nextRecipe).kcal;
   let factor = clamp(currentMeal.nutrition.kcal / (baseKcal || 1), 0.4, 3.0);
 
+  // Vyměněný chod už není původní Cook Once porcí
   let newMeal = materializeMeal(
     nextRecipe,
     factor,
@@ -969,8 +906,8 @@ export function swapMeal(
     dealIndex,
     1,
     1,
-    currentMeal.zeroWasteBadge,
-    currentMeal.isCookOnceChild,
+    undefined,
+    false,
     isFav,
   );
 
@@ -987,8 +924,8 @@ export function swapMeal(
         dealIndex,
         1,
         1,
-        currentMeal.zeroWasteBadge,
-        currentMeal.isCookOnceChild,
+        undefined,
+        false,
         isFav,
       );
     }
@@ -1015,14 +952,36 @@ export function swapMeal(
     }
   }
 
-  // Vytvoříme kopii dnů a nahradíme jídlo
+  // Vytvoříme kopii dnů, nahradíme jídlo a vyčistíme případné spárované Cook-Once odznaky sousedního dne
   const updatedDays = plan.days.map((d, dIdx) => {
-    if (dIdx !== dayIndex) return d;
-    const newMeals = [...d.meals];
-    newMeals[mealIndex] = newMeal;
-    const totals = roundNutrition(sumNutrition(newMeals.map((m) => m.nutrition)));
-    const cost = Math.round(newMeals.reduce((s, m) => s + m.cost, 0) * 100) / 100;
-    return { ...d, meals: newMeals, totals, cost };
+    if (dIdx === dayIndex) {
+      const newMeals = [...d.meals];
+      newMeals[mealIndex] = newMeal;
+      const totals = roundNutrition(sumNutrition(newMeals.map((m) => m.nutrition)));
+      const cost = Math.round(newMeals.reduce((s, m) => s + m.cost, 0) * 100) / 100;
+      return { ...d, meals: newMeals, totals, cost };
+    }
+    if (slot === 'lunch' && currentMeal.isCookOnceChild && dIdx === dayIndex - 1) {
+      return {
+        ...d,
+        meals: d.meals.map((m) =>
+          m.slot === 'lunch' && m.zeroWasteBadge?.includes('Cook Once')
+            ? { ...m, zeroWasteBadge: undefined }
+            : m,
+        ),
+      };
+    }
+    if (slot === 'lunch' && currentMeal.zeroWasteBadge?.includes('Cook Once') && dIdx === dayIndex + 1) {
+      return {
+        ...d,
+        meals: d.meals.map((m) =>
+          m.slot === 'lunch' && m.isCookOnceChild
+            ? { ...m, isCookOnceChild: false, zeroWasteBadge: undefined }
+            : m,
+        ),
+      };
+    }
+    return d;
   });
 
   // Znovu ověříme křížové badge
@@ -1063,13 +1022,15 @@ export function validatePlan(
   }
 
   for (const day of plan.days) {
-    const dev = (day.totals.kcal - targets.kcal) / targets.kcal;
-    if (Math.abs(dev) > KCAL_TOLERANCE.max) {
+    const dev = targets.kcal > 0 ? (day.totals.kcal - targets.kcal) / targets.kcal : Infinity;
+    if (!Number.isFinite(day.totals.kcal) || !Number.isFinite(dev) || Math.abs(dev) > KCAL_TOLERANCE.max) {
       issues.push({
         level: 'error',
         kind: 'kcal',
         day: day.day,
-        message: `Den ${day.day}: ${Math.round(day.totals.kcal)} kcal je mimo toleranci ±10 % (${dev > 0 ? '+' : ''}${Math.round(dev * 100)} %).`,
+        message: Number.isFinite(day.totals.kcal)
+          ? `Den ${day.day}: ${Math.round(day.totals.kcal)} kcal je mimo toleranci ±10 % (${dev > 0 ? '+' : ''}${Math.round(dev * 100)} %).`
+          : `Den ${day.day}: neplatná hodnota kalorií (NaN).`,
       });
     } else if (Math.abs(dev) > KCAL_TOLERANCE.ideal) {
       issues.push({
@@ -1079,17 +1040,17 @@ export function validatePlan(
         message: `Den ${day.day}: odchylka ${Math.round(dev * 100)} % – v toleranci ±10 %.`,
       });
     }
-    if (day.totals.protein < targets.protein * 0.9) {
+    if (!Number.isFinite(day.totals.protein) || day.totals.protein < targets.protein * 0.9) {
       issues.push({
         level: 'warning',
         kind: 'protein',
         day: day.day,
-        message: `Den ${day.day}: bílkoviny ${Math.round(day.totals.protein)} g < 90 % cíle (${targets.protein} g).`,
+        message: `Den ${day.day}: bílkoviny ${Number.isFinite(day.totals.protein) ? Math.round(day.totals.protein) : 0} g < 90 % cíle (${targets.protein} g).`,
       });
     }
     for (const meal of day.meals) {
       for (const ing of meal.ingredients) {
-        const known = NUTRITION_DB[ing.key] ?? INGREDIENTS[ing.key];
+        const known = NUTRITION_DB[ing.key];
         const term = blockingTerm(known ?? { name: ing.name }, effectiveBlacklist);
         if (term) {
           issues.push({

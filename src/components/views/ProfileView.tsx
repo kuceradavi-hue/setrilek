@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { NUTRITION_DB, NUTRITION_DB_LIST } from '../../data/nutritionDb';
 import { RECIPES } from '../../data/recipes';
 import type { Deal, GoalPreset, Recipe, RecipeIngredient, UserProfile } from '../../types';
@@ -101,11 +101,25 @@ export function ProfileView({
   generating?: boolean;
   onOpenOnboarding?: () => void;
 }) {
-  const dealIndex = useMemo(() => {
-    const allowed =
-      profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
-    return buildDealIndex(allowed);
-  }, [deals, profile.stores]);
+  const dealIndex = useMemo(() => buildDealIndex(deals, profile.stores), [deals, profile.stores]);
+
+  const [kcalDraft, setKcalDraft] = useState(() => String(profile.dailyKcal));
+  useEffect(() => {
+    setKcalDraft(String(profile.dailyKcal));
+  }, [profile.dailyKcal]);
+
+  const commitKcalDraft = () => {
+    const parsed = Number(kcalDraft.trim());
+    if (kcalDraft.trim() === '' || !Number.isFinite(parsed) || parsed <= 0) {
+      setKcalDraft(String(profile.dailyKcal));
+      return;
+    }
+    const clamped = Math.min(5000, Math.max(1200, Math.round(parsed)));
+    setKcalDraft(String(clamped));
+    if (clamped !== profile.dailyKcal) {
+      onProfile({ dailyKcal: clamped });
+    }
+  };
 
   const favSet = useMemo(() => new Set(profile.favoriteRecipeIds ?? []), [profile.favoriteRecipeIds]);
   const hiddenSet = useMemo(() => new Set(profile.hiddenRecipeIds ?? []), [profile.hiddenRecipeIds]);
@@ -370,8 +384,15 @@ export function ProfileView({
                   min={1200}
                   max={5000}
                   step={50}
-                  value={profile.dailyKcal}
-                  onChange={(e) => onProfile({ dailyKcal: Number(e.target.value) || 2000 })}
+                  value={kcalDraft}
+                  onChange={(e) => setKcalDraft(e.target.value)}
+                  onBlur={commitKcalDraft}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitKcalDraft();
+                    }
+                  }}
                   className="input rounded-2xl pr-11 font-semibold tabular-nums text-sm"
                 />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[var(--text-faint)]">

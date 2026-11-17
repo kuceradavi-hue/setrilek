@@ -19,7 +19,7 @@ import { cx, czk, num } from '../../lib/format';
 import { springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { exportPlanToPDF } from '../../lib/pdfExport';
 import { planSaleShare } from '../../lib/planner';
-import { buildShoppingList, type ShoppingSummary } from '../../lib/shopping';
+import type { ShoppingSummary } from '../../lib/shopping';
 import { AnimatedNumber } from '../AnimatedNumber';
 import { DaySummary } from '../DaySummary';
 import { SetrilekMascot } from '../DishMedallion';
@@ -40,8 +40,6 @@ export function PlanView({
   onNavigateShopping,
   onNavigateProfile,
   shopSummary,
-  hidePantryStaples = false,
-  boughtOverrides,
   generating,
 }: {
   plan: MealPlan;
@@ -54,9 +52,7 @@ export function PlanView({
   onResetFilters?: () => void;
   onNavigateShopping?: () => void;
   onNavigateProfile?: () => void;
-  shopSummary?: ShoppingSummary;
-  hidePantryStaples?: boolean;
-  boughtOverrides?: Record<string, number>;
+  shopSummary: ShoppingSummary;
   generating: boolean;
 }) {
   const [activeDay, setActiveDay] = useState(1);
@@ -68,17 +64,7 @@ export function PlanView({
   const safeDay = Math.min(activeDay, plan.days.length || 1);
   const currentDay = plan.days.find((d) => d.day === safeDay) ?? plan.days[0];
   const saleShare = useMemo(() => planSaleShare(plan), [plan]);
-  const shopPreview = useMemo(
-    () =>
-      shopSummary ??
-      buildShoppingList(plan, profile.persons, {
-        hidePantryStaples,
-        homeIngredients: profile.homeIngredients,
-        homeStock: profile.homeStock,
-        boughtOverrides,
-      }),
-    [shopSummary, plan, profile.persons, hidePantryStaples, profile.homeIngredients, profile.homeStock, boughtOverrides],
-  );
+  const shopPreview = shopSummary;
 
   const favIds = useMemo(() => new Set(profile.favoriteRecipeIds ?? []), [profile.favoriteRecipeIds]);
   const hiddenIds = useMemo(() => new Set(profile.hiddenRecipeIds ?? []), [profile.hiddenRecipeIds]);
@@ -202,7 +188,7 @@ export function PlanView({
           <button
             type="button"
             className="btn-ghost h-10 min-h-[40px] w-10 px-0 sm:w-auto sm:px-3.5 text-xs"
-            onClick={() => exportPlanToPDF(plan, profile, { hidePantryStaples, boughtOverrides })}
+            onClick={() => exportPlanToPDF(plan, profile, { shopSummary })}
             aria-label="Exportovat recepty do PDF"
             title="Exportovat recepty do PDF"
           >

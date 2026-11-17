@@ -86,10 +86,21 @@ export function fromLLMResponse(json: LLMMealPlanResponse, profile: UserProfile,
   const allowedDeals =
     profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
   const dealById = new Map(allowedDeals.map((d) => [d.id, d]));
-  const dealIndex = buildDealIndex(allowedDeals);
+  const dealIndex = buildDealIndex(deals, profile.stores);
   const days: DayPlan[] = json.days.map((d) => {
     const meals: PlannedMeal[] = (Array.isArray(d.meals) ? d.meals : []).map((m) => {
+      if (
+        !Number.isFinite(m.kcal) ||
+        !Number.isFinite(m.protein) ||
+        !Number.isFinite(m.carbs) ||
+        !Number.isFinite(m.fat)
+      ) {
+        throw new Error(`Neplatné nutriční hodnoty u chodu „${m.name ?? m.slot}“ v odpovědi LLM.`);
+      }
       const ingredients = (Array.isArray(m.ingredients) ? m.ingredients : []).map((ri) => {
+        if (!Number.isFinite(ri.grams) || ri.grams <= 0) {
+          throw new Error(`Neplatná gramáž suroviny „${ri.name ?? ''}“ v odpovědi LLM.`);
+        }
         const known = matchIngredient(ri.name);
         const deal = (ri.dealId && dealById.get(ri.dealId)) || (known ? dealIndex.get(known.key) : undefined);
         const ppg = deal ? deal.price / deal.packGrams : (known?.pricePerKg ?? 150) / 1000;

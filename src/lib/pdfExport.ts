@@ -1,6 +1,12 @@
 import type { MealPlan, UserProfile } from '../types';
 import { czk, num } from './format';
-import { buildShoppingList, CATEGORY_LABEL, CATEGORY_ORDER, groupShoppingByStoreAndDepartment } from './shopping';
+import {
+  type ShoppingSummary,
+  buildShoppingList,
+  CATEGORY_LABEL,
+  CATEGORY_ORDER,
+  groupShoppingByStoreAndDepartment,
+} from './shopping';
 
 const ESCAPE_HTML_MAP: Record<string, string> = {
   '&': '&amp;',
@@ -17,14 +23,16 @@ function escapeHtml(text: unknown): string {
 export function exportPlanToPDF(
   plan: MealPlan,
   profile: UserProfile,
-  options?: { hidePantryStaples?: boolean; boughtOverrides?: Record<string, number> },
+  options?: { shopSummary?: ShoppingSummary; hidePantryStaples?: boolean; boughtOverrides?: Record<string, number> },
 ) {
-  const shopping = buildShoppingList(plan, profile.persons, {
-    hidePantryStaples: options?.hidePantryStaples,
-    homeIngredients: profile.homeIngredients,
-    homeStock: profile.homeStock,
-    boughtOverrides: options?.boughtOverrides,
-  });
+  const shopping =
+    options?.shopSummary ??
+    buildShoppingList(plan, profile.persons, {
+      hidePantryStaples: options?.hidePantryStaples,
+      homeIngredients: profile.homeIngredients,
+      homeStock: profile.homeStock,
+      boughtOverrides: options?.boughtOverrides,
+    });
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
     alert('Povolte vyskakovací okna pro export receptů do PDF.');

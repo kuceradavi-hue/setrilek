@@ -206,7 +206,7 @@ export default function App() {
     setBoughtOverrides({});
   };
 
-  const handleGenerate = async () => {
+  const handleGenerate = async (options?: { rollover?: boolean }) => {
     if (generatingRef.current) return;
     generatingRef.current = true;
     const nextSeed = seed + 1;
@@ -214,7 +214,7 @@ export default function App() {
     setGenerating(true);
 
     let effectiveProfile = profile;
-    if (checkedKeys.length > 0) {
+    if (options?.rollover && checkedKeys.length > 0) {
       const rollover = computeRolloverHomeStock(plan, profile, shopSummary, checkedKeys);
       const nextProfile: UserProfile = {
         ...profile,
@@ -235,6 +235,10 @@ export default function App() {
 
     try {
       const nextPlan = await requestMealPlan(effectiveProfile, deals, nextSeed);
+      if (!options?.rollover) {
+        setCheckedKeys([]);
+        setBoughtOverrides({});
+      }
       setPlan(nextPlan);
       setPage('plan');
     } finally {
@@ -286,7 +290,7 @@ export default function App() {
   );
 
   return (
-    <MotionConfig reducedMotion={reduceMotion ? 'always' : 'never'}>
+    <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
       <div className="min-h-dvh text-[var(--text-main)] md:grid md:grid-cols-[248px_1fr]">
         {/* Mobilní Liquid Glass hlavička */}
         <header className="glass-bar sticky top-0 z-30 flex items-center justify-between gap-2 border-b px-3 py-2.5 md:hidden">
@@ -318,7 +322,7 @@ export default function App() {
             <ThemeQuickToggle resolvedTheme={resolvedTheme} onToggle={toggleComfort} />
             <button
               type="button"
-              onClick={handleGenerate}
+              onClick={() => void handleGenerate()}
               disabled={generating}
               aria-label="Přegenerovat jídelníček"
               title="Přegenerovat jídelníček"
@@ -349,7 +353,7 @@ export default function App() {
               <PlanView
                 plan={plan}
                 profile={profile}
-                onRegenerate={handleGenerate}
+                onRegenerate={() => void handleGenerate()}
                 onSwapMeal={handleSwapMeal}
                 onToggleFavorite={handleToggleFavorite}
                 onToggleHide={handleToggleHideRecipe}
@@ -358,8 +362,6 @@ export default function App() {
                 onNavigateShopping={() => setPage('shopping')}
                 onNavigateProfile={() => setPage('profile')}
                 shopSummary={shopSummary}
-                hidePantryStaples={hidePantryStaples}
-                boughtOverrides={boughtOverrides}
                 generating={generating}
               />
             </div>
@@ -372,8 +374,6 @@ export default function App() {
                 onProfile={updateProfile}
                 onToggleFavorite={handleToggleFavorite}
                 onToggleHide={handleToggleHideRecipe}
-                onAddCustomRecipe={handleAddCustomRecipe}
-                onRemoveCustomRecipe={handleRemoveCustomRecipe}
                 onNavigatePlan={() => setPage('plan')}
               />
             </div>
@@ -391,7 +391,7 @@ export default function App() {
                 homeStock={profile.homeStock ?? {}}
                 boughtOverrides={boughtOverrides}
                 onSetBoughtOverride={handleSetBoughtOverride}
-                onApplyLeftoversAndNextPlan={() => void handleGenerate()}
+                onApplyLeftoversAndNextPlan={() => void handleGenerate({ rollover: true })}
                 onApplyLeftoversOnly={handleApplyPendingLeftovers}
                 onOpenProfile={() => setPage('profile')}
               />
@@ -420,7 +420,7 @@ export default function App() {
                 onAddCustomRecipe={handleAddCustomRecipe}
                 onRemoveCustomRecipe={handleRemoveCustomRecipe}
                 onNavigateRecipes={() => setPage('recipes')}
-                onGenerate={handleGenerate}
+                onGenerate={() => void handleGenerate()}
                 themeMode={themeMode}
                 onThemeMode={setThemeMode}
                 reduceMotion={reduceMotion}
