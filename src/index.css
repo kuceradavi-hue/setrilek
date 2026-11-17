@@ -69,8 +69,8 @@
   --hero-warn-fg-d: #fde68a;
   --hero-flame-fg-l: #fdba74;
   --hero-flame-fg-d: #fdba74;
-  --dock-bg-l: rgba(22, 25, 23, 0.96);
-  --dock-bg-d: rgba(30, 35, 31, 0.96);
+  --dock-bg-l: rgba(22, 25, 23, 0.98);
+  --dock-bg-d: rgba(28, 33, 29, 0.98);
   --dock-pill-l: #3d7b5a;
   --dock-pill-d: #4f8f6c;
   --badge-alert-l: #ea580c;

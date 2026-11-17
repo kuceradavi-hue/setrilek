@@ -1,5 +1,5 @@
 import { RotateCcw } from 'lucide-react';
-import { MotionConfig, motion } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { SEED_DEALS } from './data/seedDeals';
 import type { Deal, MealPlan, MealSlot, Recipe, UserProfile } from './types';
@@ -17,8 +17,6 @@ import { generateMealPlan, swapMeal } from './lib/planner';
 import { ALL_STORES, DEFAULT_PROFILE } from './lib/presets';
 import { buildShoppingList, computeRolloverHomeStock, getCheckedLeftovers } from './lib/shopping';
 
-const PAGE_ORDER: Page[] = ['plan', 'shopping', 'recipes', 'deals', 'profile'];
-
 function getInitialPage(): Page {
   try {
     return window.localStorage.getItem('setrilek:profile:v8') !== null ? 'plan' : 'profile';
@@ -29,16 +27,20 @@ function getInitialPage(): Page {
 
 export default function App() {
   const [page, setPageState] = useState<Page>(getInitialPage);
-  const [navDir, setNavDir] = useState<number>(1);
+  const [mountedPages, setMountedPages] = useState<Set<Page>>(() => new Set([page]));
   const { mode: themeMode, setMode: setThemeMode, resolvedTheme, toggleComfort } = useTheme();
 
   const setPage = (nextPage: Page) => {
+    setMountedPages((prev) => {
+      if (prev.has(nextPage)) return prev;
+      const next = new Set(prev);
+      next.add(nextPage);
+      return next;
+    });
     setPageState((prev) => {
       if (prev === nextPage) return prev;
-      const prevIdx = PAGE_ORDER.indexOf(prev);
-      const nextIdx = PAGE_ORDER.indexOf(nextPage);
-      setNavDir(nextIdx >= prevIdx ? 1 : -1);
       haptic(6);
+      window.scrollTo({ top: 0, behavior: 'auto' });
       return nextPage;
     });
   };
@@ -329,100 +331,103 @@ export default function App() {
           />
         </div>
 
-        {/* Hlavní obsah se směrovým GPU přechodem */}
+        {/* Hlavní obsah s okamžitým přepínáním bez znovuvytváření (keep-alive přes CSS hidden) */}
         <main className="mx-auto w-full min-w-0 max-w-6xl overflow-x-clip p-4 pb-28 sm:p-6 sm:pb-28 md:p-8 md:pb-10">
-          <motion.div
-            key={page}
-            initial={{ opacity: 0, x: navDir * 10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-          >
-              {page === 'plan' && (
-                <PlanView
-                  plan={plan}
-                  profile={profile}
-                  onRegenerate={handleGenerate}
-                  onSwapMeal={handleSwapMeal}
-                  onToggleFavorite={handleToggleFavorite}
-                  onToggleHide={handleToggleHideRecipe}
-                  onProfile={updateProfile}
-                  onResetFilters={handleResetFilters}
-                  onNavigateShopping={() => setPage('shopping')}
-                  onNavigateProfile={() => setPage('profile')}
-                  shopSummary={shopSummary}
-                  hidePantryStaples={hidePantryStaples}
-                  boughtOverrides={boughtOverrides}
-                  generating={generating}
-                />
-              )}
-              {page === 'recipes' && (
-                <RecipesView
-                  profile={profile}
-                  deals={deals}
-                  onProfile={updateProfile}
-                  onToggleFavorite={handleToggleFavorite}
-                  onToggleHide={handleToggleHideRecipe}
-                  onAddCustomRecipe={handleAddCustomRecipe}
-                  onRemoveCustomRecipe={handleRemoveCustomRecipe}
-                  onNavigatePlan={() => setPage('plan')}
-                />
-              )}
-              {page === 'shopping' && (
-                <ShoppingView
-                  plan={plan}
-                  persons={profile.persons}
-                  checkedKeys={checkedKeys}
-                  onToggleKey={handleToggleShoppingKey}
-                  hidePantryStaples={hidePantryStaples}
-                  onTogglePantryStaples={setHidePantryStaples}
-                  homeIngredients={profile.homeIngredients ?? []}
-                  homeStock={profile.homeStock ?? {}}
-                  boughtOverrides={boughtOverrides}
-                  onSetBoughtOverride={handleSetBoughtOverride}
-                  onApplyLeftoversAndNextPlan={() => void handleGenerate()}
-                  onApplyLeftoversOnly={handleApplyPendingLeftovers}
-                  onOpenProfile={() => setPage('profile')}
-                />
-              )}
-              {page === 'deals' && (
-                <DealsView
-                  deals={deals}
-                  profile={profile}
-                  onProfile={updateProfile}
-                  onAddDeals={handleAddDeals}
-                  onRemoveDeal={handleRemoveDeal}
-                  onResetDeals={resetDeals}
-                />
-              )}
-              {page === 'profile' && (
-                <ProfileView
-                  profile={profile}
-                  deals={deals}
-                  onProfile={updateProfile}
-                  onToggleFavorite={handleToggleFavorite}
-                  onToggleHide={handleToggleHideRecipe}
-                  onAddCustomRecipe={handleAddCustomRecipe}
-                  onRemoveCustomRecipe={handleRemoveCustomRecipe}
-                  onNavigateRecipes={() => setPage('recipes')}
-                  onGenerate={handleGenerate}
-                  themeMode={themeMode}
-                  onThemeMode={setThemeMode}
-                  reduceMotion={reduceMotion}
-                  onReduceMotion={setReduceMotion}
-                  pendingLeftovers={pendingLeftovers}
-                  onApplyPendingLeftovers={handleApplyPendingLeftovers}
-                  generating={generating}
-                />
-              )}
-            </motion.div>
+          {mountedPages.has('plan') && (
+            <div className={page === 'plan' ? 'block' : 'hidden'}>
+              <PlanView
+                plan={plan}
+                profile={profile}
+                onRegenerate={handleGenerate}
+                onSwapMeal={handleSwapMeal}
+                onToggleFavorite={handleToggleFavorite}
+                onToggleHide={handleToggleHideRecipe}
+                onProfile={updateProfile}
+                onResetFilters={handleResetFilters}
+                onNavigateShopping={() => setPage('shopping')}
+                onNavigateProfile={() => setPage('profile')}
+                shopSummary={shopSummary}
+                hidePantryStaples={hidePantryStaples}
+                boughtOverrides={boughtOverrides}
+                generating={generating}
+              />
+            </div>
+          )}
+          {mountedPages.has('recipes') && (
+            <div className={page === 'recipes' ? 'block' : 'hidden'}>
+              <RecipesView
+                profile={profile}
+                deals={deals}
+                onProfile={updateProfile}
+                onToggleFavorite={handleToggleFavorite}
+                onToggleHide={handleToggleHideRecipe}
+                onAddCustomRecipe={handleAddCustomRecipe}
+                onRemoveCustomRecipe={handleRemoveCustomRecipe}
+                onNavigatePlan={() => setPage('plan')}
+              />
+            </div>
+          )}
+          {mountedPages.has('shopping') && (
+            <div className={page === 'shopping' ? 'block' : 'hidden'}>
+              <ShoppingView
+                plan={plan}
+                persons={profile.persons}
+                checkedKeys={checkedKeys}
+                onToggleKey={handleToggleShoppingKey}
+                hidePantryStaples={hidePantryStaples}
+                onTogglePantryStaples={setHidePantryStaples}
+                homeIngredients={profile.homeIngredients ?? []}
+                homeStock={profile.homeStock ?? {}}
+                boughtOverrides={boughtOverrides}
+                onSetBoughtOverride={handleSetBoughtOverride}
+                onApplyLeftoversAndNextPlan={() => void handleGenerate()}
+                onApplyLeftoversOnly={handleApplyPendingLeftovers}
+                onOpenProfile={() => setPage('profile')}
+              />
+            </div>
+          )}
+          {mountedPages.has('deals') && (
+            <div className={page === 'deals' ? 'block' : 'hidden'}>
+              <DealsView
+                deals={deals}
+                profile={profile}
+                onProfile={updateProfile}
+                onAddDeals={handleAddDeals}
+                onRemoveDeal={handleRemoveDeal}
+                onResetDeals={resetDeals}
+              />
+            </div>
+          )}
+          {mountedPages.has('profile') && (
+            <div className={page === 'profile' ? 'block' : 'hidden'}>
+              <ProfileView
+                profile={profile}
+                deals={deals}
+                onProfile={updateProfile}
+                onToggleFavorite={handleToggleFavorite}
+                onToggleHide={handleToggleHideRecipe}
+                onAddCustomRecipe={handleAddCustomRecipe}
+                onRemoveCustomRecipe={handleRemoveCustomRecipe}
+                onNavigateRecipes={() => setPage('recipes')}
+                onGenerate={handleGenerate}
+                themeMode={themeMode}
+                onThemeMode={setThemeMode}
+                reduceMotion={reduceMotion}
+                onReduceMotion={setReduceMotion}
+                pendingLeftovers={pendingLeftovers}
+                onApplyPendingLeftovers={handleApplyPendingLeftovers}
+                generating={generating}
+              />
+            </div>
+          )}
         </main>
 
-        {/* Mobilní plovoucí tmavá kapsle spodní navigace bez layoutId měření */}
+        {/* Mobilní spodní navigace: 98% krytí bez blur, velká dotyková plocha a okamžitá odezva */}
         <nav
           aria-label="Mobilní navigace"
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-30 overflow-x-clip px-3 pb-safe md:hidden"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-30 overflow-x-clip px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
         >
-          <div className="dock-capsule pointer-events-auto mx-auto mb-3 grid max-w-md grid-cols-5 overflow-hidden rounded-full p-1.5">
+          <div className="dock-capsule pointer-events-auto mx-auto flex max-w-md items-center overflow-hidden rounded-full p-1">
             {NAV_ITEMS.map(({ id, shortLabel, icon: Icon }) => {
               const active = page === id;
               const badge = id === 'shopping' && remainingShoppingCount > 0 ? remainingShoppingCount : null;
@@ -433,13 +438,13 @@ export default function App() {
                   onClick={() => setPage(id)}
                   aria-current={active ? 'page' : undefined}
                   className={cx(
-                    'relative flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.94]',
-                    active ? 'bg-[var(--dock-pill)] text-white shadow-sm' : 'text-white/65 hover:text-white',
+                    'relative flex flex-1 min-h-[56px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-semibold touch-manipulation select-none transition-[colors,transform] duration-100 active:scale-95 active:duration-75',
+                    active ? 'bg-[var(--dock-pill)] text-white shadow-sm' : 'text-white/70 hover:text-white',
                   )}
                 >
                   <span className="relative flex items-center justify-center">
                     <Icon
-                      className={cx('h-4 w-4 transition-transform duration-150', active && 'scale-110')}
+                      className={cx('h-4 w-4 transition-transform duration-100', active && 'scale-110')}
                       aria-hidden="true"
                     />
                     {badge !== null && (

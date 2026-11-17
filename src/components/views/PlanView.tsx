@@ -125,6 +125,10 @@ export function PlanView({
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       ([entry]) => {
+        if (entry.boundingClientRect.height === 0) {
+          setCompactSummary(false);
+          return;
+        }
         const scrolledPastTop = !entry.isIntersecting && entry.boundingClientRect.bottom < 72;
         setCompactSummary(scrolledPastTop);
       },
