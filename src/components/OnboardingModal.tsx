@@ -1,20 +1,15 @@
 import {
-  ArrowDown,
+  Check,
   ChevronLeft,
   ChevronRight,
-  Home,
   RefreshCw,
-  ShoppingCart,
-  SlidersHorizontal,
-  Store,
   Tag,
-  UserRound,
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { Page } from './Sidebar';
-import { SetrilekMascot } from './DishMedallion';
+import { BrandMark, DishMedallion } from './DishMedallion';
 import { Sheet } from './Sheet';
 import { cx } from '../lib/format';
 import { haptic, useAppReducedMotion } from '../lib/motion';
@@ -56,32 +51,28 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
       onClose={() => finish()}
       labelledBy="onboarding-title"
       maxWidthClass="md:max-w-lg"
+      bodyClassName="px-6 pt-2 pb-5 sm:px-8 sm:pt-3 sm:pb-6"
       header={
-        <header className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-5 py-3.5">
-          <div className="flex min-w-0 items-center gap-3">
-            <SetrilekMascot size="sm" />
-            <div className="min-w-0">
-              <h2 id="onboarding-title" className="text-base font-bold text-[var(--text-main)] sm:text-lg">
-                Jak Šetřílek funguje
-              </h2>
-              <p className="text-xs font-medium text-[var(--text-muted)] tabular-nums">
-                Krok {step + 1} z {TOTAL_STEPS}
-              </p>
-            </div>
+        <header className="flex items-center justify-between gap-3 px-6 pt-3 pb-1 sm:px-8 sm:pt-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BrandMark size="sm" />
+            <span className="truncate text-sm font-semibold text-[var(--text-muted)]">
+              Jak Šetřílek funguje
+            </span>
           </div>
           <button
             type="button"
             onClick={() => finish()}
             aria-label="Zavřít návod"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[var(--text-muted)] touch-manipulation transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]"
+            className="grid h-11 w-11 -mr-2 shrink-0 place-items-center rounded-full text-[var(--text-muted)] touch-manipulation transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]"
           >
             <X className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
         </header>
       }
       footer={
-        <footer className="border-t border-[var(--border-hairline)] px-5 py-3.5">
-          <div className="mb-3 flex items-center justify-center gap-1" role="tablist" aria-label="Kroky průvodce">
+        <footer className="px-6 pb-6 pt-2 sm:px-8 sm:pb-7">
+          <div className="mb-4 flex items-center justify-center gap-1" role="tablist" aria-label="Kroky průvodce">
             {[0, 1, 2].map((idx) => {
               const active = idx === step;
               return (
@@ -92,7 +83,7 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
                   aria-selected={active}
                   aria-label={`Krok ${idx + 1} z ${TOTAL_STEPS}`}
                   onClick={() => goTo(idx)}
-                  className="grid min-h-[36px] min-w-[36px] place-items-center rounded-full touch-manipulation"
+                  className="grid min-h-[36px] min-w-[32px] place-items-center rounded-full touch-manipulation"
                 >
                   <span
                     className={cx(
@@ -106,12 +97,12 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
           </div>
 
           {step < TOTAL_STEPS - 1 ? (
-            <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center justify-between gap-3">
               {step === 0 ? (
                 <button
                   type="button"
                   onClick={() => finish()}
-                  className="btn-ghost min-h-[44px] px-4 text-sm font-medium touch-manipulation"
+                  className="inline-flex min-h-[44px] items-center rounded-full px-3.5 text-sm font-medium text-[var(--text-muted)] touch-manipulation transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]"
                 >
                   Přeskočit
                 </button>
@@ -119,7 +110,7 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
                 <button
                   type="button"
                   onClick={() => goTo(step - 1)}
-                  className="btn-ghost inline-flex min-h-[44px] items-center gap-1.5 px-4 text-sm font-medium touch-manipulation"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full px-3.5 text-sm font-medium text-[var(--text-muted)] touch-manipulation transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   <span>Zpět</span>
@@ -128,33 +119,33 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
               <button
                 type="button"
                 onClick={() => goTo(step + 1)}
-                className="btn-primary inline-flex min-h-[44px] items-center gap-1.5 px-5 text-sm font-semibold touch-manipulation"
+                className="btn-primary inline-flex min-h-[46px] items-center gap-1.5 rounded-full px-6 text-sm font-semibold touch-manipulation"
               >
                 <span>Další</span>
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => goTo(step - 1)}
                 aria-label="Zpět na předchozí krok"
-                className="btn-ghost grid min-h-[44px] w-11 shrink-0 place-items-center p-0 touch-manipulation"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[var(--text-muted)] touch-manipulation transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]"
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                <ChevronLeft className="h-4.5 w-4.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => finish('plan')}
-                className="btn-ghost min-h-[44px] flex-1 px-3 text-sm font-medium touch-manipulation"
+                className="btn-ghost min-h-[46px] flex-1 rounded-full px-4 text-sm font-medium touch-manipulation"
               >
                 Jídelníček
               </button>
               <button
                 type="button"
                 onClick={() => finish('profile')}
-                className="btn-primary min-h-[44px] flex-[1.35] px-4 text-sm font-semibold touch-manipulation"
+                className="btn-primary min-h-[46px] flex-[1.35] rounded-full px-5 text-sm font-semibold touch-manipulation"
               >
                 Nastavit profil
               </button>
@@ -168,143 +159,154 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
         initial={reduced ? false : { opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduced ? 0 : 0.16, ease: 'easeOut' }}
-        className="space-y-4"
       >
         {step === 0 && (
-          <>
-            <div className="card-subtle p-3.5 space-y-2">
-              <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--bg-card)] px-3 py-2.5 border border-[var(--border-hairline)]">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--brand-50)] text-[var(--brand-700)]">
-                    <Tag className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-[var(--text-main)]">Kuřecí prsa 500 g</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">Lidl leták · sleva 31 %</p>
+          <div>
+            <div className="rounded-[26px] bg-[var(--bg-subtle)] p-5 sm:p-6 space-y-3">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-2xl bg-[var(--bg-card)] px-3.5 py-3 shadow-xs ring-1 ring-[var(--border-hairline)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--brand-700)]">
+                      <Tag className="h-3 w-3" aria-hidden="true" />
+                      Lidl
+                    </span>
+                    <span className="text-[11px] font-bold text-[var(--brand-700)] tabular-nums">−31 %</span>
                   </div>
+                  <p className="mt-1 truncate text-xs font-semibold text-[var(--text-main)]">Kuřecí prsa 500 g</p>
+                  <p className="mt-0.5 text-xs font-bold text-[var(--text-muted)] tabular-nums">69 Kč</p>
                 </div>
-                <span className="shrink-0 text-sm font-bold text-[var(--brand-700)] tabular-nums">69 Kč</span>
+
+                <div className="rounded-2xl bg-[var(--bg-card)] px-3.5 py-3 shadow-xs ring-1 ring-[var(--border-hairline)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--brand-700)]">
+                      <Tag className="h-3 w-3" aria-hidden="true" />
+                      Albert
+                    </span>
+                    <span className="text-[11px] font-bold text-[var(--brand-700)] tabular-nums">−24 %</span>
+                  </div>
+                  <p className="mt-1 truncate text-xs font-semibold text-[var(--text-main)]">Jasmínová rýže</p>
+                  <p className="mt-0.5 text-xs font-bold text-[var(--text-muted)] tabular-nums">34 Kč</p>
+                </div>
               </div>
 
-              <div className="flex justify-center text-[var(--text-faint)]" aria-hidden="true">
-                <ArrowDown className="h-4 w-4" />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--brand-50)] px-3 py-2.5 border border-[var(--brand-200)]">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--brand-700)]">
-                    Navržený oběd
-                  </p>
-                  <p className="truncate text-sm font-semibold text-[var(--text-main)]">
-                    Kuře na paprice s rýží
-                  </p>
+              <div className="flex items-center gap-3.5 rounded-2xl bg-[var(--bg-card)] px-4 py-3.5 shadow-sm ring-1 ring-[var(--border-hairline)]">
+                <DishMedallion name="Kuře na paprice" slot="lunch" size="md" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">Oběd v jídelníčku</p>
+                  <p className="truncate text-sm font-bold text-[var(--text-main)]">Kuře na paprice s rýží</p>
                 </div>
-                <span className="shrink-0 rounded-full bg-[var(--bg-card)] px-2.5 py-1 text-xs font-bold text-[var(--text-main)] tabular-nums">
-                  62 Kč / porce
+                <span className="shrink-0 rounded-full bg-[var(--brand-50)] px-3 py-1 text-xs font-bold text-[var(--brand-700)] tabular-nums">
+                  62 Kč
                 </span>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <h3 className="text-base font-bold text-[var(--text-main)]">
-                Recepty podle aktuálních slev
-              </h3>
-              <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-                Šetřílek projde slevy ve vybraných obchodech a navrhne jídelníček na celý týden tak, aby akční suroviny
-                pokryly co nejvíc vaření. U každého jídla hned vidíte orientační cenu jedné porce i ušetřenou částku.
+            <div className="mt-6 space-y-2">
+              <p className="text-xs font-semibold text-[var(--brand-700)] tabular-nums">
+                Krok 1 z 3 · Akční letáky
+              </p>
+              <h2 id="onboarding-title" className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-[22px]">
+                Jídelníček poskládaný ze slev
+              </h2>
+              <p className="text-[15px] leading-[1.6] text-[var(--text-muted)]">
+                Šetřílek vybere z letáků zlevněné suroviny a navrhne podle nich jídla na celý týden. U každého
+                receptu hned vidíte orientační cenu porce i úsporu.
               </p>
             </div>
-          </>
+          </div>
         )}
 
         {step === 1 && (
-          <>
-            <div className="card-subtle p-3.5">
-              <div className="divide-y divide-[var(--border-hairline)] rounded-xl bg-[var(--bg-card)] border border-[var(--border-hairline)]">
-                <div className="flex items-center gap-3 px-3 py-2.5">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                    <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-[var(--text-main)]">Počet osob, dny a jídla denně</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">Například 2 osoby, 5 dní, 4 jídla</p>
-                  </div>
+          <div>
+            <div className="rounded-[26px] bg-[var(--bg-subtle)] p-5 sm:p-6 space-y-3.5">
+              <div className="rounded-2xl bg-[var(--bg-card)] px-4 py-3.5 shadow-xs ring-1 ring-[var(--border-hairline)] space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-[var(--text-muted)]">Délka plánu a počet jídel</span>
+                  <span className="font-bold text-[var(--brand-700)] tabular-nums">5 dní · 4 jídla</span>
                 </div>
-                <div className="flex items-center gap-3 px-3 py-2.5">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                    <UserRound className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-[var(--text-main)]">Kalorie, cíl a typ stravy</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">Hubnutí, udržování nebo bez masa</p>
-                  </div>
+                <div className="relative h-2 rounded-full bg-[var(--bg-subtle)]" aria-hidden="true">
+                  <div className="h-full w-[68%] rounded-full bg-[var(--brand-600)]" />
+                  <span className="absolute top-1/2 left-[68%] h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--brand-600)] shadow-sm" />
                 </div>
-                <div className="flex items-center gap-3 px-3 py-2.5">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                    <Store className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-[var(--text-main)]">Obchody a vyloučené suroviny</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">Lidl, Kaufland, Albert a vlastní seznam</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 px-3 py-2.5">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--brand-50)] text-[var(--brand-700)]">
-                    <Home className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-[var(--text-main)]">Co už máte doma ve spíži</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">Do nákupu se znovu nezapočítá</p>
-                  </div>
-                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <span className="rounded-full bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[var(--text-main)] shadow-xs ring-1 ring-[var(--border-hairline)] tabular-nums">
+                  2 osoby
+                </span>
+                <span className="rounded-full bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[var(--text-main)] shadow-xs ring-1 ring-[var(--border-hairline)] tabular-nums">
+                  2 100 kcal
+                </span>
+                <span className="rounded-full bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[var(--text-main)] shadow-xs ring-1 ring-[var(--border-hairline)]">
+                  Bez ořechů
+                </span>
+                <span className="rounded-full bg-[var(--brand-50)] px-3.5 py-2 text-xs font-semibold text-[var(--brand-700)]">
+                  Spíž: rýže, vejce
+                </span>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <h3 className="text-base font-bold text-[var(--text-main)]">
-                Vše si nastavíte v Osobním profilu
-              </h3>
-              <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-                V záložce Profil si vyberete počet strávníků, posuvníky pro dny i chody, denní kalorie, oblíbené
-                obchody a suroviny, kterým se chcete vyhnout. Nastavení zůstává jen ve vašem prohlížeči.
+            <div className="mt-6 space-y-2">
+              <p className="text-xs font-semibold text-[var(--brand-700)] tabular-nums">
+                Krok 2 z 3 · Osobní profil
+              </p>
+              <h2 id="onboarding-title" className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-[22px]">
+                Vše si nastavíte podle sebe
+              </h2>
+              <p className="text-[15px] leading-[1.6] text-[var(--text-muted)]">
+                V záložce Profil si vyberete počet osob, posuvníky dnů a chodů, denní kalorie i obchody. Můžete
+                vyloučit suroviny, které nejíte, a označit zásoby ze spíže.
               </p>
             </div>
-          </>
+          </div>
         )}
 
         {step === 2 && (
-          <>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="card-subtle p-3.5 space-y-2">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--brand-50)] text-[var(--brand-700)]">
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          <div>
+            <div className="rounded-[26px] bg-[var(--bg-subtle)] p-5 sm:p-6 space-y-3">
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-card)] px-4 py-3.5 shadow-xs ring-1 ring-[var(--border-hairline)]">
+                <div className="flex min-w-0 items-center gap-3">
+                  <DishMedallion name="Těstoviny s pestem" slot="dinner" size="sm" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-[var(--text-muted)]">Večeře</p>
+                    <p className="truncate text-sm font-semibold text-[var(--text-main)]">Těstoviny s pestem</p>
+                  </div>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-main)]">
+                  <RefreshCw className="h-3 w-3 text-[var(--brand-700)]" aria-hidden="true" />
+                  Vyměnit
                 </span>
-                <p className="text-xs font-semibold text-[var(--text-main)]">Výměna jedním klepnutím</p>
-                <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-                  Chod, na který nemáte chuť, vyměníte za jiný s podobnou cenou a kaloriemi.
-                </p>
               </div>
-              <div className="card-subtle p-3.5 space-y-2">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--brand-50)] text-[var(--brand-700)]">
-                  <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <p className="text-xs font-semibold text-[var(--text-main)]">Nákup podle obchodů</p>
-                <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-                  Položky si odškrtáte v obchodě, zbytky balení se uloží do spíže a seznam snadno nasdílíte.
-                </p>
+
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-card)] px-4 py-3.5 shadow-xs ring-1 ring-[var(--border-hairline)]">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--brand-600)] text-white">
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[var(--text-main)] line-through decoration-[var(--border-strong)]">
+                      Kuřecí prsa 500 g
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)]">Lidl · zbytek se uloží do spíže</p>
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs font-bold text-[var(--text-muted)] tabular-nums">69 Kč</span>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <h3 className="text-base font-bold text-[var(--text-main)]">
-                Úpravy jídelníčku a hotový nákup
-              </h3>
-              <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-                Hotový plán si projdete den po dni v záložce Jídelníček a nákupní seznam najdete v záložce Nákup.
-                Tento návod si kdykoli znovu otevřete dole v Profilu.
+            <div className="mt-6 space-y-2">
+              <p className="text-xs font-semibold text-[var(--brand-700)] tabular-nums">
+                Krok 3 z 3 · Úpravy a nákup
+              </p>
+              <h2 id="onboarding-title" className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-[22px]">
+                Snadná výměna i hotový nákup
+              </h2>
+              <p className="text-[15px] leading-[1.6] text-[var(--text-muted)]">
+                Jídlo, na které nemáte chuť, jedním klepnutím vyměníte za jiné. Nákupní seznam je rozdělený podle
+                obchodů a snadno ho nasdílíte nebo vytisknete.
               </p>
             </div>
-          </>
+          </div>
         )}
       </motion.div>
     </Sheet>
