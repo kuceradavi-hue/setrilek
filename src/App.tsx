@@ -1,10 +1,11 @@
 import { RotateCcw } from 'lucide-react';
-import { MotionConfig } from 'motion/react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { SEED_DEALS } from './data/seedDeals';
 import type { Deal, MealPlan, MealSlot, Recipe, UserProfile } from './types';
 import { AnimatedNumber } from './components/AnimatedNumber';
 import { BrandMark } from './components/DishMedallion';
+import { OnboardingModal } from './components/OnboardingModal';
 import { NAV_ITEMS, Sidebar, type Page } from './components/Sidebar';
 import { ThemeQuickToggle } from './components/ThemeSwitch';
 import { DealsView, PlanView, ProfileView, RecipesView, ShoppingView } from './components/Views';
@@ -51,6 +52,16 @@ export default function App() {
   const [boughtOverrides, setBoughtOverrides] = useLocalStorage<Record<string, number>>('setrilek:bought_overrides:v1', {});
   const [hidePantryStaples, setHidePantryStaples] = useLocalStorage<boolean>('setrilek:hide_pantry:v8', false);
   const [reduceMotion, setReduceMotion] = useLocalStorage<boolean>('setrilek:reduce_motion:v1', false);
+  const [onboardingSeen, setOnboardingSeen] = useLocalStorage<boolean>('setrilek:onboarding_seen:v1', false);
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => !onboardingSeen);
+
+  const handleCloseOnboarding = (targetPage?: Page) => {
+    setOnboardingSeen(true);
+    setShowOnboarding(false);
+    if (targetPage) {
+      setPage(targetPage);
+    }
+  };
 
   useEffect(() => {
     document.documentElement.dataset.reduceMotion = reduceMotion ? 'true' : 'false';
@@ -417,10 +428,15 @@ export default function App() {
                 pendingLeftovers={pendingLeftovers}
                 onApplyPendingLeftovers={handleApplyPendingLeftovers}
                 generating={generating}
+                onOpenOnboarding={() => setShowOnboarding(true)}
               />
             </div>
           )}
         </main>
+
+        <AnimatePresence>
+          {showOnboarding && <OnboardingModal onFinish={handleCloseOnboarding} />}
+        </AnimatePresence>
 
         {/* Mobilní spodní navigace: 98% krytí bez blur, velká dotyková plocha a okamžitá odezva */}
         <nav

@@ -81,6 +81,7 @@ export function ProfileView({
   pendingLeftovers = [],
   onApplyPendingLeftovers,
   generating = false,
+  onOpenOnboarding,
 }: {
   profile: UserProfile;
   deals: Deal[];
@@ -98,6 +99,7 @@ export function ProfileView({
   pendingLeftovers?: { key: string; name: string; leftoverGrams: number }[];
   onApplyPendingLeftovers?: () => void;
   generating?: boolean;
+  onOpenOnboarding?: () => void;
 }) {
   const dealIndex = useMemo(() => {
     const allowed =
@@ -1294,12 +1296,24 @@ export function ProfileView({
         </button>
       </div>
 
-      {/* Právní minimum a verze aplikace */}
-      <div className="pt-1 pb-2 text-center">
+      {/* Právní minimum, návod a verze aplikace */}
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-1 pb-2 text-center">
+        {onOpenOnboarding && (
+          <button
+            type="button"
+            onClick={onOpenOnboarding}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-[var(--text-faint)] touch-manipulation transition hover:text-[var(--text-muted)]"
+          >
+            <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="underline decoration-[var(--border-strong)] underline-offset-4">
+              Jak Šetřílek funguje
+            </span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setShowLegal(true)}
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-[var(--text-faint)] transition hover:text-[var(--text-muted)]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-[var(--text-faint)] touch-manipulation transition hover:text-[var(--text-muted)]"
         >
           <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="underline decoration-[var(--border-strong)] underline-offset-4">
