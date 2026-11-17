@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, ShoppingCart } from 'lucide-react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { SEED_DEALS } from './data/seedDeals';
@@ -291,31 +291,35 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
-      <div className="min-h-dvh text-[var(--text-main)] md:grid md:grid-cols-[248px_1fr]">
-        {/* Mobilní Liquid Glass hlavička */}
-        <header className="glass-bar sticky top-0 z-30 flex items-center justify-between gap-2 border-b px-3 py-2.5 md:hidden">
+      <div className="min-h-dvh w-full max-w-full overflow-x-clip text-[var(--text-main)] md:grid md:grid-cols-[248px_1fr]">
+        {/* Mobilní kompaktní hlavička navržená i pro 360px Android displeje */}
+        <header className="glass-bar sticky top-0 z-30 flex w-full max-w-full items-center justify-between gap-2 overflow-x-clip border-b px-3 py-2 sm:px-4 md:hidden">
           <button
             type="button"
             onClick={() => setPage('plan')}
-            className="flex shrink-0 items-center gap-2 text-left"
+            className="flex min-w-0 shrink-0 items-center gap-2 text-left"
           >
             <BrandMark size="sm" />
             <span className="text-[15px] font-semibold tracking-tight text-[var(--text-main)]">Šetřílek</span>
           </button>
 
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => setPage('shopping')}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] pl-2.5 pr-1 py-1 text-[11px] font-semibold text-[var(--text-main)] transition active:scale-95 tabular-nums whitespace-nowrap"
+              aria-label={`Nákupní seznam: ${czk(shopSummary.total)}${shopSummary.savings > 0 ? `, úspora ${czk(shopSummary.savings)}` : ''}`}
+              className="inline-flex min-h-[36px] min-w-0 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] pl-2.5 pr-1 py-1 text-xs font-semibold text-[var(--text-main)] transition active:scale-95 tabular-nums whitespace-nowrap"
               title="Přejít na nákupní seznam"
             >
+              <ShoppingCart className="h-3.5 w-3.5 shrink-0 text-[var(--brand-700)]" aria-hidden="true" />
               <span>
-                Nákup <AnimatedNumber value={shopSummary.total} duration={0.25} format={(v) => czk(v)} />
+                <AnimatedNumber value={shopSummary.total} duration={0.25} format={(v) => czk(v)} />
               </span>
               {shopSummary.savings > 0 && (
                 <span className="rounded-full bg-[var(--brand-600)] px-2 py-0.5 text-[11px] font-semibold text-white">
-                  Úspora <AnimatedNumber value={shopSummary.savings} duration={0.25} format={(v) => czk(v)} />
+                  <span className="hidden sm:inline">Úspora </span>
+                  <span className="sm:hidden">−</span>
+                  <AnimatedNumber value={shopSummary.savings} duration={0.25} format={(v) => czk(v)} />
                 </span>
               )}
             </button>
@@ -438,12 +442,12 @@ export default function App() {
           {showOnboarding && <OnboardingModal onFinish={handleCloseOnboarding} />}
         </AnimatePresence>
 
-        {/* Mobilní spodní navigace: 98% krytí bez blur, velká dotyková plocha a okamžitá odezva */}
+        {/* Mobilní spodní navigace: 98% krytí bez blur, centrovaná na 100% šířky displeje */}
         <nav
           aria-label="Mobilní navigace"
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-30 overflow-x-clip px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center overflow-x-clip px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
         >
-          <div className="dock-capsule pointer-events-auto mx-auto flex max-w-md items-center overflow-hidden rounded-full p-1">
+          <div className="dock-capsule pointer-events-auto flex w-full max-w-md items-center overflow-hidden rounded-full p-1">
             {NAV_ITEMS.map(({ id, shortLabel, icon: Icon }) => {
               const active = page === id;
               const badge = id === 'shopping' && remainingShoppingCount > 0 ? remainingShoppingCount : null;

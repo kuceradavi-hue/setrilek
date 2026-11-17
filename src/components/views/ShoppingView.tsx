@@ -444,38 +444,40 @@ export function ShoppingView({
         )}
       </AnimatePresence>
 
-      {/* Zaoblený botanický cenový hero přehled (sladěný s DaySummary) */}
-      <section className="hero-surface p-4 sm:p-5">
+      {/* Zaoblený botanický cenový hero přehled (sladěný s DaySummary, optimalizovaný i pro 360px Android) */}
+      <section className="hero-surface p-3.5 sm:p-5">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-14 -right-12 h-44 w-44 rounded-full bg-white/10 blur-2xl"
+          className="pointer-events-none hidden sm:block absolute -top-12 right-0 h-36 w-36 rounded-full bg-white/10 blur-2xl"
         />
-        <div className="relative grid grid-cols-3 gap-2.5 sm:gap-3.5">
-          <div className="rounded-[20px] bg-white/14 px-3 py-3 sm:px-4 sm:py-3.5">
+        <div className="relative grid grid-cols-3 gap-2 sm:gap-3.5">
+          <div className="rounded-[18px] sm:rounded-[20px] bg-white/14 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-xs">
-              Celkem nákup
+              <span className="sm:hidden">Celkem</span>
+              <span className="hidden sm:inline">Celkem nákup</span>
             </p>
-            <p className="mt-1 text-lg font-extrabold tabular-nums text-white sm:text-2xl">
+            <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-white sm:text-2xl">
               <AnimatedNumber value={summary.total} duration={0.25} format={(v) => czk(v)} />
             </p>
             <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">
               {activeHidePantry ? 'Bez spížních základů' : 'Celá akční balení'}
             </p>
           </div>
-          <div className="rounded-[20px] bg-white/14 px-3 py-3 sm:px-4 sm:py-3.5">
+          <div className="rounded-[18px] sm:rounded-[20px] bg-white/14 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-xs">
               Osoba / den
             </p>
-            <p className="mt-1 text-lg font-extrabold tabular-nums text-white sm:text-2xl">
+            <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-white sm:text-2xl">
               <AnimatedNumber value={summary.perPersonPerDay} duration={0.25} format={(v) => czk(v)} />
             </p>
             <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">Dle spotřeby</p>
           </div>
-          <div className="rounded-[20px] bg-white/18 px-3 py-3 sm:px-4 sm:py-3.5">
+          <div className="rounded-[18px] sm:rounded-[20px] bg-white/18 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80 sm:text-xs">
-              Úspora v akcích
+              <span className="sm:hidden">Úspora</span>
+              <span className="hidden sm:inline">Úspora v akcích</span>
             </p>
-            <p className="mt-1 text-lg font-extrabold tabular-nums text-[#B4F5C8] sm:text-2xl">
+            <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-[#B4F5C8] sm:text-2xl">
               <AnimatedNumber value={summary.savings} duration={0.25} format={(v) => czk(v)} />
             </p>
             <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">Oproti regálovým cenám</p>

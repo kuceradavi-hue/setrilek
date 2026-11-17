@@ -189,13 +189,15 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3.5 rounded-2xl bg-[var(--bg-card)] px-4 py-3.5 shadow-sm ring-1 ring-[var(--border-hairline)]">
-                <DishMedallion name="Kuře na paprice" slot="lunch" size="md" />
+              <div className="flex items-center gap-3 rounded-2xl bg-[var(--bg-card)] px-3.5 py-3 shadow-sm ring-1 ring-[var(--border-hairline)]">
+                <DishMedallion name="Kuře na paprice" slot="lunch" size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-medium text-[var(--text-muted)]">Oběd v jídelníčku</p>
-                  <p className="truncate text-sm font-bold text-[var(--text-main)]">Kuře na paprice s rýží</p>
+                  <p className="truncate text-[13px] font-bold text-[var(--text-main)] sm:text-sm">
+                    Kuře na paprice s rýží
+                  </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-[var(--brand-50)] px-3 py-1 text-xs font-bold text-[var(--brand-700)] tabular-nums">
+                <span className="shrink-0 rounded-full bg-[var(--brand-50)] px-2.5 py-1 text-xs font-bold text-[var(--brand-700)] tabular-nums">
                   62 Kč
                 </span>
               </div>

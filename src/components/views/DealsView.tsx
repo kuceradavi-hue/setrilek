@@ -149,29 +149,31 @@ export function DealsView({
       </AnimatePresence>
 
       {/* Zaoblený souhrn akcí v letácích */}
-      <div className="hero-surface p-4 sm:p-5">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-[20px] bg-white/14 px-4 py-3.5">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75">
-              Akční položky
+      <div className="hero-surface p-3.5 sm:p-5">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="rounded-[18px] sm:rounded-[20px] bg-white/14 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-[11px]">
+              <span className="sm:hidden">Položky</span>
+              <span className="hidden sm:inline">Akční položky</span>
             </span>
-            <p className="mt-1 text-2xl font-extrabold text-white tabular-nums">
+            <p className="mt-1 text-lg font-extrabold text-white tabular-nums sm:text-2xl">
               {deals.length}
             </p>
           </div>
-          <div className="rounded-[20px] bg-white/14 px-4 py-3.5">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75">
-              Zapojené obchody
+          <div className="rounded-[18px] sm:rounded-[20px] bg-white/14 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-[11px]">
+              Obchody
             </span>
-            <p className="mt-1 text-2xl font-extrabold text-white tabular-nums">
+            <p className="mt-1 text-lg font-extrabold text-white tabular-nums sm:text-2xl">
               {Math.max(0, stores.length - 1)}
             </p>
           </div>
-          <div className="rounded-[20px] bg-white/14 px-4 py-3.5">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75">
-              Průměrná sleva
+          <div className="rounded-[18px] sm:rounded-[20px] bg-white/14 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-[11px]">
+              <span className="sm:hidden">Ø Sleva</span>
+              <span className="hidden sm:inline">Průměrná sleva</span>
             </span>
-            <p className="mt-1 text-2xl font-extrabold text-[#fde08d] tabular-nums">
+            <p className="mt-1 text-lg font-extrabold text-[#fde08d] tabular-nums whitespace-nowrap sm:text-2xl">
               −{avgDiscount} %
             </p>
           </div>

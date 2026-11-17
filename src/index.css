@@ -263,6 +263,9 @@
 
 @layer base {
   html {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -274,12 +277,21 @@
   }
 
   body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
     min-height: 100dvh;
     background-color: var(--bg-app);
     background-image: radial-gradient(ellipse 95% 40% at 50% -6%, color-mix(in srgb, var(--brand-500) 11%, transparent), transparent);
     color: var(--text-main);
     overflow-wrap: anywhere;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   h1, h2, h3 {
