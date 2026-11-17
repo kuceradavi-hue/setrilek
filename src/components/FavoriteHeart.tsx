@@ -91,15 +91,21 @@ export function FavoriteHeart({
           ))}
         </span>
       )}
-      <motion.span
-        key={`icon-${pulse}`}
-        className="relative inline-flex"
-        initial={pulse === 0 ? false : active ? { scale: 0.35 } : { scale: 0.7 }}
-        animate={{ scale: 1 }}
-        transition={springBouncy}
-      >
-        <Heart className={cx(iconClassName, active && 'fill-current')} aria-hidden="true" />
-      </motion.span>
+      {pulse === 0 ? (
+        <span className="relative inline-flex">
+          <Heart className={cx(iconClassName, active && 'fill-current')} aria-hidden="true" />
+        </span>
+      ) : (
+        <motion.span
+          key={`icon-${pulse}`}
+          className="relative inline-flex"
+          initial={active ? { scale: 0.35 } : { scale: 0.7 }}
+          animate={{ scale: 1 }}
+          transition={springBouncy}
+        >
+          <Heart className={cx(iconClassName, active && 'fill-current')} aria-hidden="true" />
+        </motion.span>
+      )}
     </button>
   );
 }

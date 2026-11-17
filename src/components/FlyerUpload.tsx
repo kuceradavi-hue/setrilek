@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, FileText, Loader2, UploadCloud, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, FileText, UploadCloud, X } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { Deal } from '../types';
 import { cx, czk, discountPct } from '../lib/format';
@@ -149,11 +149,11 @@ export function FlyerUpload({ onAdd }: { onAdd: (deals: Deal[]) => void }) {
           </div>
 
           {state.kind === 'parsing' && (
-            <div aria-live="polite">
-              <div className="mb-4 h-2.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+            <div aria-live="polite" className="space-y-4 fade-in-panel">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                 <div
-                  className="progress-stripes h-full rounded-full bg-[var(--brand-600)] transition-all duration-300"
-                  style={{ width: `${state.progress.percent}%` }}
+                  className="h-full w-full origin-left rounded-full bg-[var(--brand-600)] transition-transform duration-300 ease-out"
+                  style={{ transform: `scaleX(${Math.max(0.05, state.progress.percent / 100)})` }}
                 />
               </div>
               <ol className="space-y-2.5">
@@ -169,9 +169,12 @@ export function FlyerUpload({ onAdd }: { onAdd: (deals: Deal[]) => void }) {
                       )}
                     >
                       {done ? (
-                        <CheckCircle2 className="h-4 w-4" />
+                        <CheckCircle2 className="h-4 w-4 text-[var(--brand-600)]" />
                       ) : active ? (
-                        <Loader2 className="h-4 w-4 animate-spin text-[var(--brand-600)]" />
+                        <span className="relative flex h-4 w-4 items-center justify-center">
+                          <span className="absolute h-3 w-3 animate-ping rounded-full bg-[var(--brand-500)]/45" />
+                          <span className="h-2 w-2 rounded-full bg-[var(--brand-600)]" />
+                        </span>
                       ) : (
                         <span className="h-4 w-4 rounded-full border-2 border-[var(--border-strong)]" />
                       )}
@@ -180,12 +183,27 @@ export function FlyerUpload({ onAdd }: { onAdd: (deals: Deal[]) => void }) {
                   );
                 })}
               </ol>
-              <p className="mt-4 text-xs text-[var(--text-faint)] tabular-nums">{state.progress.percent} %</p>
+              <div className="space-y-2 pt-1" aria-hidden="true">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    style={{ '--stagger-idx': i } as React.CSSProperties}
+                    className="card-stagger flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] p-3"
+                  >
+                    <div className="flex-1 space-y-1.5">
+                      <div className="h-3.5 w-3/5 rounded-full skeleton-box" />
+                      <div className="h-2.5 w-2/5 rounded-full skeleton-box" />
+                    </div>
+                    <div className="h-5 w-14 rounded-full skeleton-box" />
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-[var(--text-faint)] tabular-nums">{state.progress.percent} %</p>
             </div>
           )}
 
           {state.kind === 'done' && (
-            <div className="space-y-3">
+            <div className="space-y-3 fade-in-panel">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold text-[var(--text-main)]">

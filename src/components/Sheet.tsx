@@ -6,7 +6,6 @@ interface SheetProps {
   onClose: () => void;
   labelledBy?: string;
   ariaLabel?: string;
-  layoutId?: string;
   maxWidthClass?: string;
   children: ReactNode;
   header?: ReactNode;
@@ -16,16 +15,15 @@ interface SheetProps {
 }
 
 /**
- * Univerzální iOS/macOS Sheet & Morphing Modal:
+ * Univerzální iOS/macOS Sheet:
  * - Na mobilu bottom sheet s nativním tažením prstem dolů pouze z madla/hlavičky (neblokuje scroll obsahu)
- * - Na desktopu centrovaný dialog s volitelným layoutId přechodem z karty
+ * - Na desktopu centrovaný dialog
  * - Esc, klik mimo panel (pointerdown + pointerup mimo) i tlačítko zavření
  */
 export function Sheet({
   onClose,
   labelledBy,
   ariaLabel,
-  layoutId,
   maxWidthClass = 'md:max-w-2xl',
   children,
   header,
@@ -72,7 +70,7 @@ export function Sheet({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.18 }}
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       onPointerDown={(e) => {
         pressedOutsideRef.current = isOutside(e);
       }}
@@ -82,21 +80,20 @@ export function Sheet({
         }
         pressedOutsideRef.current = false;
       }}
-      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/45 backdrop-blur-[4px] p-0 md:p-5 overscroll-contain"
+      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/55 md:bg-black/45 md:backdrop-blur-[4px] p-0 md:p-5 overscroll-contain"
     >
       <motion.div
         ref={sheetRef}
-        layoutId={layoutId}
         drag="y"
         dragControls={dragControls}
         dragListener={false}
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0.06, bottom: 0.55 }}
         onDragEnd={handleDragEnd}
-        initial={layoutId ? undefined : { opacity: 0, y: 36, scale: 0.985 }}
-        animate={layoutId ? { opacity: 1, y: 0, scale: 1 } : { opacity: 1, y: 0, scale: 1 }}
-        exit={layoutId ? { opacity: 0, scale: 0.96 } : { opacity: 0, y: 32, scale: 0.985 }}
-        transition={{ type: 'spring', stiffness: 400, damping: 34, mass: 0.85 }}
+        initial={{ opacity: 0, y: 48, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 36, scale: 0.985 }}
+        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
         className={cx(
           'w-full max-h-[91dvh] flex flex-col overflow-hidden rounded-t-[30px] md:rounded-[28px] shadow-2xl',
           'bg-[var(--bg-card)] text-[var(--text-main)] border border-[var(--border-hairline)]',
@@ -115,7 +112,7 @@ export function Sheet({
           {heroSlot ? (
             <>
               <div className="pointer-events-none absolute inset-x-0 top-2.5 z-20 flex justify-center md:hidden" aria-hidden="true">
-                <span className="h-1 w-10 rounded-full bg-white/75 shadow-xs backdrop-blur-xs" />
+                <span className="h-1 w-10 rounded-full bg-white/80 shadow-xs" />
               </div>
               {heroSlot}
             </>

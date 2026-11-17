@@ -2,8 +2,29 @@ import type { MealPlan, UserProfile } from '../types';
 import { czk, num } from './format';
 import { buildShoppingList, CATEGORY_LABEL, CATEGORY_ORDER, groupShoppingByStoreAndDepartment } from './shopping';
 
-export function exportPlanToPDF(plan: MealPlan, profile: UserProfile) {
-  const shopping = buildShoppingList(plan, profile.persons);
+const ESCAPE_HTML_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+function escapeHtml(text: unknown): string {
+  return String(text ?? '').replace(/[&<>"']/g, (ch) => ESCAPE_HTML_MAP[ch] ?? ch);
+}
+
+export function exportPlanToPDF(
+  plan: MealPlan,
+  profile: UserProfile,
+  options?: { hidePantryStaples?: boolean; boughtOverrides?: Record<string, number> },
+) {
+  const shopping = buildShoppingList(plan, profile.persons, {
+    hidePantryStaples: options?.hidePantryStaples,
+    homeIngredients: profile.homeIngredients,
+    homeStock: profile.homeStock,
+    boughtOverrides: options?.boughtOverrides,
+  });
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
     alert('Povolte vyskakovací okna pro export receptů do PDF.');
@@ -229,8 +250,8 @@ export function exportPlanToPDF(plan: MealPlan, profile: UserProfile) {
         <div class="recipe-card">
           <div class="recipe-header">
             <div>
-              <span class="recipe-slot">${m.slotLabel}</span>
-              <span class="recipe-name">${m.name}</span>
+              <span class="recipe-slot">${escapeHtml(m.slotLabel)}</span>
+              <span class="recipe-name">${escapeHtml(m.name)}</span>
               <span style="font-size: 9pt; color: #64748b; margin-left: 6px;">⏱ ${m.prepMinutes} min</span>
             </div>
             <div class="macros">
@@ -246,10 +267,10 @@ export function exportPlanToPDF(plan: MealPlan, profile: UserProfile) {
                   .map(
                     (ing) => `
                   <li>
-                    <strong>${ing.name}</strong> – ${Math.round(ing.grams * profile.persons)} g
+                    <strong>${escapeHtml(ing.name)}</strong> – ${Math.round(ing.grams * profile.persons)} g
                     ${
                       ing.deal
-                        ? `<span class="action-badge">[AKCE ${ing.deal.store}]</span>`
+                        ? `<span class="action-badge">[AKCE ${escapeHtml(ing.deal.store)}]</span>`
                         : ''
                     }
                   </li>
@@ -262,7 +283,7 @@ export function exportPlanToPDF(plan: MealPlan, profile: UserProfile) {
                 m.seasoning && m.seasoning.length > 0
                   ? `
                 <div class="seasoning-box">
-                  <strong>🌿 Koření a dochucení:</strong> ${m.seasoning.join(', ')}
+                  <strong>🌿 Koření a dochucení:</strong> ${m.seasoning.map(escapeHtml).join(', ')}
                 </div>
               `
                   : ''
@@ -272,7 +293,7 @@ export function exportPlanToPDF(plan: MealPlan, profile: UserProfile) {
                 m.chefTip
                   ? `
                 <div class="chef-tip">
-                  <strong>💡 Trik šéfkuchaře:</strong> ${m.chefTip}
+                  <strong>💡 Trik šéfkuchaře:</strong> ${escapeHtml(m.chefTip)}
                 </div>
               `
                   : ''
@@ -282,7 +303,7 @@ export function exportPlanToPDF(plan: MealPlan, profile: UserProfile) {
             <div>
               <div class="subhead">Kuchařský postup:</div>
               <ol>
-                ${m.steps.map((st) => `<li>${st}</li>`).join('')}
+                ${m.steps.map((st) => `<li>${escapeHtml(st)}</li>`).join('')}
               </ol>
             </div>
           </div>
@@ -316,10 +337,10 @@ export function exportPlanToPDF(plan: MealPlan, profile: UserProfile) {
                 .map(
                   (i) => `
                 <li>
-                  [ ] ${i.name} – <strong>${i.amountLabel}</strong>
+                  [ ] ${escapeHtml(i.name)} – <strong>${escapeHtml(i.amountLabel)}</strong>
                   ${
                     i.deal
-                      ? `<span class="action-badge">(${i.deal.store} ${i.packs}×)</span>`
+                      ? `<span class="action-badge">(${escapeHtml(i.deal.store)} ${i.packs}×)</span>`
                       : ''
                   }
                 </li>
@@ -515,7 +536,7 @@ export function exportShoppingToPDF(shopping: ReturnType<typeof buildShoppingLis
         (sg) => `
       <div class="store-section" style="margin-bottom: 20px; page-break-inside: avoid;">
         <div style="background: #0f172a; color: white; padding: 7px 12px; border-radius: 6px; font-weight: 700; font-size: 11pt; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-          <span>${sg.isDealStore ? '🏷️' : '🛒'} ${sg.store} (${sg.itemCount} ${sg.itemCount === 1 ? 'položka' : 'položek'})</span>
+          <span>${sg.isDealStore ? '🏷️' : '🛒'} ${escapeHtml(sg.store)} (${sg.itemCount} ${sg.itemCount === 1 ? 'položka' : 'položek'})</span>
           <span style="font-size: 9.5pt;">Mezisoučet: <strong>${czk(sg.totalPrice)}</strong> ${
             sg.totalSavings > 0
               ? `<span style="color: #fda4af; margin-left: 8px;">(Úspora ${czk(sg.totalSavings)})</span>`
@@ -527,18 +548,18 @@ export function exportShoppingToPDF(shopping: ReturnType<typeof buildShoppingLis
             .map(
               (dept) => `
             <div class="category-block">
-              <div class="category-title">${dept.emoji} ${dept.title} (${dept.items.length})</div>
+              <div class="category-title">${escapeHtml(dept.emoji)} ${escapeHtml(dept.title)} (${dept.items.length})</div>
               ${dept.items
                 .map(
                   (i) => `
                 <div class="item-row">
                   <div class="checkbox"></div>
                   <div>
-                    <span class="item-name">${i.name}</span>
-                    <span style="color: #64748b;"> · ${i.amountLabel}</span>
+                    <span class="item-name">${escapeHtml(i.name)}</span>
+                    <span style="color: #64748b;"> · ${escapeHtml(i.amountLabel)}</span>
                     ${
                       i.deal
-                        ? `<span class="item-deal">🔥 AKCE ${i.deal.store}: ${i.packs ? `${i.packs}× ${i.deal.unitLabel}` : 'akce'} (${czk(i.deal.price, true)})</span>`
+                        ? `<span class="item-deal">🔥 AKCE ${escapeHtml(i.deal.store)}: ${i.packs ? `${i.packs}× ${escapeHtml(i.deal.unitLabel)}` : 'akce'} (${czk(i.deal.price, true)})</span>`
                         : ''
                     }
                   </div>

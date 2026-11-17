@@ -15,7 +15,7 @@ export interface MacroSplit {
 }
 
 export type GoalPreset = 'loss' | 'maintain' | 'gain' | 'custom';
-export type MealsPerDay = 3 | 4 | 5;
+export type MealsPerDay = 1 | 2 | 3 | 4 | 5;
 export type DietType = 'omnivore' | 'vegetarian' | 'vegan';
 
 export interface UserProfile {

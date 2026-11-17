@@ -1,10 +1,13 @@
 import { NUTRITION_DB, type ShopDepartment } from '../data/nutritionDb';
-import type { MealPlan, PlannedIngredient, ShopCategory } from '../types';
+import type { MealPlan, PlannedIngredient, ShopCategory, UserProfile } from '../types';
 
 export interface ShoppingItem {
   key: string;
   name: string;
   grams: number;
+  boughtGrams: number;
+  leftoverGrams: number;
+  isBoughtCustom?: boolean;
   amountLabel: string;
   department: ShopDepartment;
   category: ShopCategory;
@@ -15,6 +18,12 @@ export interface ShoppingItem {
   price: number; // Kč za nákup (celá balení u akcí, na váhu u ostatních)
   savings: number;
   homeUsedGrams?: number;
+}
+
+export interface LeftoverStockItem {
+  key: string;
+  name: string;
+  leftoverGrams: number;
 }
 
 export interface ShoppingSummary {
@@ -28,6 +37,8 @@ export interface ShoppingSummary {
   persons: number;
   pantryStaplesCount: number;
   homeExcludedCount?: number;
+  leftoverStock: Record<string, number>;
+  leftoverItems: LeftoverStockItem[];
 }
 
 export const DEPARTMENT_CONFIG: Record<ShopDepartment, { label: string; emoji: string; title: string }> = {
@@ -94,7 +105,7 @@ export function formatShopAmount(key: string, grams: number): string {
     return `${packs} kelímků (${packs * 180} g)`;
   }
 
-  if (key === 'tofu') {
+  if (key === 'tofu' || key === 'uzene_tofu') {
     const packs = Math.ceil(grams / 180);
     if (packs === 1) return '1 celé balení (180 g)';
     if (packs === 2) return '2 celá balení (360 g)';
@@ -114,7 +125,7 @@ export function formatShopAmount(key: string, grams: number): string {
     return `${packs} balení (${packs * 500} g)`;
   }
 
-  if (key === 'hovezi_mlete') {
+  if (key === 'hovezi_mlete' || key === 'mlete_mix') {
     const packs = Math.ceil(grams / 500);
     if (packs === 1) return '1 celé balení (500 g)';
     return `${packs} balení (${packs * 500} g)`;
@@ -169,14 +180,44 @@ export function formatShopAmount(key: string, grams: number): string {
   return `${Math.round(grams)} g`;
 }
 
+export function formatGramsHuman(grams: number): string {
+  const g = Math.round(grams);
+  if (g >= 1000) {
+    const kg = (g / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
+    return `${kg} kg`;
+  }
+  return `${g} g`;
+}
+
+const STANDARD_PACK_GRAMS: Record<string, number> = {
+  tvaroh: 250,
+  tvaroh_light: 250,
+  cottage: 180,
+  tofu: 180,
+  uzene_tofu: 180,
+  tunak: 130,
+  rajcata_pasirovana: 500,
+  hovezi_mlete: 500,
+  mlete_mix: 500,
+  boruvky: 300,
+  spenat: 150,
+  chleb: 450,
+};
+
 /**
  * Agreguje identické suroviny ze všech receptů do jedné položky,
- * roztřídí do 5 supermarketových oddělení a umožňuje vyloučit spížní základy.
+ * roztřídí do 5 supermarketových oddělení, spočítá přebytky celých balení
+ * a umožňuje vyloučit spížní základy i domácí zásoby.
  */
 export function buildShoppingList(
   plan: MealPlan,
   persons: number,
-  options: { hidePantryStaples?: boolean; homeIngredients?: string[]; homeStock?: Record<string, number> } = {},
+  options: {
+    hidePantryStaples?: boolean;
+    homeIngredients?: string[];
+    homeStock?: Record<string, number>;
+    boughtOverrides?: Record<string, number>;
+  } = {},
 ): ShoppingSummary {
   const map = new Map<string, ShoppingItem>();
   let consumption = 0;
@@ -199,6 +240,8 @@ export function buildShoppingList(
             key: ing.key,
             name: dbItem?.name ?? ing.name,
             grams: addedGrams,
+            boughtGrams: addedGrams,
+            leftoverGrams: 0,
             amountLabel: '',
             department: dbItem?.department ?? 'pantry',
             category: ing.shopCategory,
@@ -237,6 +280,7 @@ export function buildShoppingList(
 
   const homeSet = new Set(options.homeIngredients ?? []);
   const homeStock = options.homeStock ?? {};
+  const boughtOverrides = options.boughtOverrides ?? {};
   let homeExcludedCount = 0;
 
   let rawItems = [...map.values()]
@@ -258,26 +302,84 @@ export function buildShoppingList(
     })
     .filter((it): it is ShoppingItem => it !== null)
     .map((it) => {
-      const amountLabel = formatShopAmount(it.key, it.grams);
+      const customBought = boughtOverrides[it.key];
+      const hasCustomBought = customBought !== undefined && customBought > 0;
+      const minLeftover = NUTRITION_DB[it.key]?.pieceGrams ?? 15;
+
+      const calcLeftover = (bought: number) => {
+        const diff = Math.round(bought - it.grams);
+        return diff >= minLeftover ? diff : 0;
+      };
+
       if (it.deal) {
-        // Vážené zboží (uvedené v letáku za 1 kg) se v obchodě platí dle skutečně navážené gramáže
-        if (WEIGHED_ITEMS.has(it.key) && it.deal.packGrams === 1000) {
-          const weightKg = it.grams / 1000;
+        const isWeighedDeal = WEIGHED_ITEMS.has(it.key) && it.deal.packGrams === 1000;
+        if (isWeighedDeal) {
+          const boughtGrams = hasCustomBought ? Math.max(Math.round(it.grams), Math.round(customBought)) : Math.round(it.grams);
+          const weightKg = boughtGrams / 1000;
           const price = Math.round(weightKg * it.deal.price * 10) / 10;
           const savings = it.deal.originalPrice
             ? Math.round(weightKg * (it.deal.originalPrice - it.deal.price) * 10) / 10
             : 0;
-          return { ...it, amountLabel, packs: undefined, price, savings };
+          const leftoverGrams = calcLeftover(boughtGrams);
+          const amountLabel = formatShopAmount(it.key, boughtGrams);
+          return {
+            ...it,
+            amountLabel,
+            boughtGrams,
+            leftoverGrams,
+            isBoughtCustom: hasCustomBought,
+            packs: undefined,
+            price,
+            savings,
+          };
         }
-        const packs = Math.max(1, Math.ceil(it.grams / it.deal.packGrams - 0.05));
+
+        const defaultPacks = Math.max(1, Math.ceil(it.grams / it.deal.packGrams - 0.05));
+        const defaultBought = defaultPacks * it.deal.packGrams;
+        const targetBought = hasCustomBought ? Math.max(Math.round(it.grams), Math.round(customBought)) : defaultBought;
+        const packs = hasCustomBought
+          ? Math.max(1, Math.ceil(targetBought / it.deal.packGrams - 0.05))
+          : defaultPacks;
+        const boughtGrams = hasCustomBought ? packs * it.deal.packGrams : defaultBought;
         const price = Math.round(packs * it.deal.price * 10) / 10;
         const savings = it.deal.originalPrice
           ? Math.round(packs * (it.deal.originalPrice - it.deal.price) * 10) / 10
           : 0;
-        return { ...it, amountLabel, packs, price, savings };
+        const leftoverGrams = calcLeftover(boughtGrams);
+        const amountLabel = formatShopAmount(it.key, boughtGrams);
+        return {
+          ...it,
+          amountLabel,
+          boughtGrams,
+          leftoverGrams,
+          isBoughtCustom: hasCustomBought,
+          packs,
+          price,
+          savings,
+        };
       }
+
+      const stdPack = STANDARD_PACK_GRAMS[it.key];
+      const pieceG = NUTRITION_DB[it.key]?.pieceGrams;
+      let defaultBought = Math.round(it.grams);
+      if (stdPack) {
+        defaultBought = Math.max(1, Math.ceil(it.grams / stdPack - 0.05)) * stdPack;
+      } else if (pieceG) {
+        defaultBought = Math.max(1, Math.ceil(it.grams / pieceG)) * pieceG;
+      }
+
+      const boughtGrams = hasCustomBought ? Math.max(Math.round(it.grams), Math.round(customBought)) : defaultBought;
+      const leftoverGrams = calcLeftover(boughtGrams);
+      const amountLabel = formatShopAmount(it.key, boughtGrams);
       const ppk = NUTRITION_DB[it.key]?.pricePerKg ?? 80;
-      return { ...it, amountLabel, price: Math.round(((it.grams / 1000) * ppk) * 10) / 10 };
+      return {
+        ...it,
+        amountLabel,
+        boughtGrams,
+        leftoverGrams,
+        isBoughtCustom: hasCustomBought,
+        price: Math.round(((boughtGrams / 1000) * ppk) * 10) / 10,
+      };
     });
 
   const pantryStaplesCount = rawItems.filter((i) => i.isPantryStaple).length;
@@ -295,6 +397,12 @@ export function buildShoppingList(
 
   const total = rawItems.reduce((s, i) => s + i.price, 0);
   const days = plan.days.length || 1;
+  const leftoverItems: LeftoverStockItem[] = rawItems
+    .filter((i) => i.leftoverGrams > 0)
+    .map((i) => ({ key: i.key, name: i.name, leftoverGrams: i.leftoverGrams }));
+  const leftoverStock: Record<string, number> = Object.fromEntries(
+    leftoverItems.map((i) => [i.key, i.leftoverGrams]),
+  );
 
   return {
     items: rawItems,
@@ -306,6 +414,73 @@ export function buildShoppingList(
     persons,
     pantryStaplesCount,
     homeExcludedCount,
+    leftoverStock,
+    leftoverItems,
+  };
+}
+
+/**
+ * Vrátí přebytky z položek, které už uživatel v nákupním seznamu odškrtl do košíku.
+ */
+export function getCheckedLeftovers(summary: ShoppingSummary, checkedKeys: string[]): LeftoverStockItem[] {
+  const checkedSet = new Set(checkedKeys);
+  return summary.items
+    .filter((item) => checkedSet.has(item.key) && item.leftoverGrams > 0)
+    .map((item) => ({ key: item.key, name: item.name, leftoverGrams: item.leftoverGrams }));
+}
+
+/**
+ * Přepočítá stav zásob doma („Co mám doma“) na další období:
+ * 1) Odečte to, co se v aktuálním jídelníčku spotřebovalo z předchozích domácích zásob.
+ * 2) Přičte přebytky z odškrtnutých položek nákupu (např. koupeno 2,5 kg − využito 2,2 kg = +300 g na příště).
+ */
+export function computeRolloverHomeStock(
+  plan: MealPlan,
+  profile: UserProfile,
+  summary: ShoppingSummary,
+  checkedKeys: string[],
+): {
+  homeStock: Record<string, number>;
+  homeIngredients: string[];
+  addedLeftovers: LeftoverStockItem[];
+} {
+  const consumedByKey = new Map<string, number>();
+  for (const day of plan.days) {
+    for (const meal of day.meals) {
+      for (const ing of meal.ingredients) {
+        consumedByKey.set(ing.key, (consumedByKey.get(ing.key) ?? 0) + ing.grams * profile.persons);
+      }
+    }
+  }
+
+  const nextStock: Record<string, number> = {};
+  for (const [key, curGrams] of Object.entries(profile.homeStock ?? {})) {
+    if (curGrams <= 0) continue;
+    const used = consumedByKey.get(key) ?? 0;
+    const left = Math.round(curGrams - used);
+    const minKeep = NUTRITION_DB[key]?.pieceGrams ?? 15;
+    if (left >= minKeep) {
+      nextStock[key] = left;
+    }
+  }
+
+  const addedLeftovers = getCheckedLeftovers(summary, checkedKeys);
+  for (const item of addedLeftovers) {
+    nextStock[item.key] = Math.round((nextStock[item.key] ?? 0) + item.leftoverGrams);
+  }
+
+  // Zachovej pouze zbývající zásoby nebo ručně označené položky bez číselné hodnoty, které se nespotřebovaly
+  const remainingUnquantified = (profile.homeIngredients ?? []).filter(
+    (key) => (profile.homeStock ?? {})[key] === undefined && !consumedByKey.has(key),
+  );
+  const homeIngredients = Array.from(
+    new Set([...remainingUnquantified, ...Object.keys(nextStock)]),
+  );
+
+  return {
+    homeStock: nextStock,
+    homeIngredients,
+    addedLeftovers,
   };
 }
 

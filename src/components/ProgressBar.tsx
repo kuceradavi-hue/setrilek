@@ -65,10 +65,11 @@ export function ProgressBar({
         aria-valuemax={Math.round(target)}
       >
         <motion.div
-          className="h-full rounded-full"
+          className="h-full w-full origin-left rounded-full"
+          style={{ backgroundColor: resolvedColor }}
           initial={false}
-          animate={{ width: `${widthPct}%`, backgroundColor: resolvedColor }}
-          transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+          animate={{ scaleX: widthPct / 100 }}
+          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
         />
         {mode === 'kcal' && (
           <div

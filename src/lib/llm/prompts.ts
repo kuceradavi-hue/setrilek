@@ -108,7 +108,7 @@ export function buildFlyerPrompt(fileName: string): PromptPair {
 
 export function buildMealPlanPrompt(profile: UserProfile, deals: Deal[]): PromptPair {
   const t = computeTargets(profile);
-  const slots = SLOT_CONFIG[profile.mealsPerDay];
+  const slots = SLOT_CONFIG[profile.mealsPerDay] ?? SLOT_CONFIG[4];
   const kMin = Math.round(t.kcal * 0.9);
   const kMax = Math.round(t.kcal * 1.1);
   const kIdealMin = Math.round(t.kcal * 0.95);

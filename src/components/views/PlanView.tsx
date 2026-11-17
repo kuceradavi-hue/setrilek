@@ -1,30 +1,29 @@
 import {
   AlertTriangle,
+  ArrowUp,
   CalendarDays,
   ChevronRight,
   FileDown,
   Heart,
   MapPin,
   RotateCcw,
-  Search,
   ShoppingCart,
-  SlidersHorizontal,
-  Sparkles,
+  Shuffle,
   UserRound,
   Utensils,
 } from 'lucide-react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MealPlan, MealSlot, UserProfile } from '../../types';
 import { cx, czk, num } from '../../lib/format';
-import { staggerDelay } from '../../lib/motion';
+import { springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { exportPlanToPDF } from '../../lib/pdfExport';
 import { planSaleShare } from '../../lib/planner';
-import { buildShoppingList } from '../../lib/shopping';
+import { buildShoppingList, type ShoppingSummary } from '../../lib/shopping';
 import { AnimatedNumber } from '../AnimatedNumber';
 import { DaySummary } from '../DaySummary';
+import { SetrilekMascot } from '../DishMedallion';
 import { MealCard } from '../MealCard';
-import { PreferencesModal } from '../PreferencesModal';
 
 const CZECH_DAYS = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle'];
 const CZECH_DAYS_SHORT = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
@@ -36,10 +35,13 @@ export function PlanView({
   onSwapMeal,
   onToggleFavorite,
   onToggleHide,
-  onProfile,
+  onProfile: _onProfile,
   onResetFilters,
   onNavigateShopping,
-  onNavigateProfile: _onNavigateProfile,
+  onNavigateProfile,
+  shopSummary,
+  hidePantryStaples = false,
+  boughtOverrides,
   generating,
 }: {
   plan: MealPlan;
@@ -52,22 +54,30 @@ export function PlanView({
   onResetFilters?: () => void;
   onNavigateShopping?: () => void;
   onNavigateProfile?: () => void;
+  shopSummary?: ShoppingSummary;
+  hidePantryStaples?: boolean;
+  boughtOverrides?: Record<string, number>;
   generating: boolean;
 }) {
   const [activeDay, setActiveDay] = useState(1);
   const [direction, setDirection] = useState(1);
-  const [showPreferences, setShowPreferences] = useState(false);
+  const [compactSummary, setCompactSummary] = useState(false);
+  const summaryAnchorRef = useRef<HTMLDivElement | null>(null);
+  const prefersReducedMotion = useAppReducedMotion();
 
   const safeDay = Math.min(activeDay, plan.days.length || 1);
   const currentDay = plan.days.find((d) => d.day === safeDay) ?? plan.days[0];
   const saleShare = useMemo(() => planSaleShare(plan), [plan]);
   const shopPreview = useMemo(
     () =>
+      shopSummary ??
       buildShoppingList(plan, profile.persons, {
+        hidePantryStaples,
         homeIngredients: profile.homeIngredients,
         homeStock: profile.homeStock,
+        boughtOverrides,
       }),
-    [plan, profile.persons, profile.homeIngredients, profile.homeStock],
+    [shopSummary, plan, profile.persons, hidePantryStaples, profile.homeIngredients, profile.homeStock, boughtOverrides],
   );
 
   const favIds = useMemo(() => new Set(profile.favoriteRecipeIds ?? []), [profile.favoriteRecipeIds]);
@@ -106,46 +116,89 @@ export function PlanView({
 
   const hasEmptyMeals = !currentDay || currentDay.meals.length === 0;
 
+  useEffect(() => {
+    if (generating || hasEmptyMeals) {
+      setCompactSummary(false);
+      return;
+    }
+    const el = summaryAnchorRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const scrolledPastTop = !entry.isIntersecting && entry.boundingClientRect.bottom < 72;
+        setCompactSummary(scrolledPastTop);
+      },
+      { rootMargin: '-64px 0px 0px 0px', threshold: 0 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [safeDay, generating, hasEmptyMeals]);
+
   return (
     <div className="space-y-4 sm:space-y-5">
+      {/* Kompaktní připnutý souhrn dne při odscrollování na mobilu */}
+      <AnimatePresence>
+        {compactSummary && !generating && !hasEmptyMeals && currentDay && (
+          <motion.div
+            key="mobile-compact-day-summary"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -14, scale: 0.96 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -14, scale: 0.96 }}
+            transition={springSnappy}
+            className="pointer-events-none fixed inset-x-0 top-[62px] z-20 px-4 md:hidden"
+          >
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' })}
+              aria-label={`Den ${currentDay.day}, ${num(currentDay.totals.kcal)} kcal, ${czk(currentDay.cost)}. Klepnutím přejdete na celý souhrn`}
+              className="glass-pill pointer-events-auto mx-auto flex w-full max-w-md items-center justify-between gap-2 rounded-full px-3.5 py-2 text-xs transition-transform active:scale-[0.98]"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 rounded-full bg-[var(--brand-600)] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  Den {currentDay.day}
+                </span>
+                <span className="shrink-0 font-semibold text-[var(--text-main)] tabular-nums">
+                  <AnimatedNumber value={currentDay.cost} duration={0.25} format={(v) => czk(v)} />
+                </span>
+                <span className="truncate text-[11px] text-[var(--text-muted)] tabular-nums">
+                  · <AnimatedNumber value={currentDay.totals.kcal} duration={0.25} format={(v) => `${num(v)} kcal`} />
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center text-[var(--text-muted)]">
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {/* Kompaktní hlavička */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-2xl">
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--text-main)] sm:text-2xl">
               Jídelníček ze slev
             </h1>
             {favCountInPlan > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-rose-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-rose-fg)]">
-                <Heart className="h-3 w-3 fill-current" />
+                <Heart className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 {favCountInPlan}×
               </span>
             )}
           </div>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
-            <span className="tabular-nums">Cíl {num(plan.targets.kcal)} kcal</span>
-            <span aria-hidden="true">·</span>
             <span className="font-semibold text-[var(--brand-700)] tabular-nums">
-              {Math.round(saleShare * 100)} % ze slev
+              {Math.round(saleShare * 100)} % nákupu v akci
             </span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">{num(plan.targets.kcal)} kcal/den</span>
           </p>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => setShowPreferences(true)}
-            aria-label="Filtry a preference"
-            title="Filtry a preference"
             className="btn-ghost h-10 min-h-[40px] w-10 px-0 sm:w-auto sm:px-3.5 text-xs"
-          >
-            <SlidersHorizontal className="h-4 w-4 text-[var(--text-muted)]" />
-            <span className="hidden sm:inline">Filtry</span>
-          </button>
-          <button
-            type="button"
-            className="btn-ghost h-10 min-h-[40px] w-10 px-0 sm:w-auto sm:px-3.5 text-xs"
-            onClick={() => exportPlanToPDF(plan, profile)}
+            onClick={() => exportPlanToPDF(plan, profile, { hidePantryStaples, boughtOverrides })}
             aria-label="Exportovat recepty do PDF"
             title="Exportovat recepty do PDF"
           >
@@ -158,7 +211,7 @@ export function PlanView({
             onClick={onRegenerate}
             disabled={generating}
           >
-            <Sparkles className={cx('h-3.5 w-3.5', generating && 'animate-spin')} />
+            <Shuffle className={cx('h-4 w-4 transition-opacity', generating && 'animate-pulse opacity-65')} aria-hidden="true" />
             <span>Jiná varianta</span>
           </button>
         </div>
@@ -168,29 +221,30 @@ export function PlanView({
       <div className="card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4">
         <button
           type="button"
-          onClick={() => setShowPreferences(true)}
-          className="flex min-w-0 items-center gap-2 overflow-x-auto no-scrollbar text-left text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition"
-          title="Upravit parametry jídelníčku"
+          onClick={onNavigateProfile}
+          disabled={!onNavigateProfile}
+          className="flex min-w-0 items-center gap-2 overflow-x-auto no-scrollbar text-left text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition disabled:cursor-default"
+          title="Upravit nastavení v osobním profilu"
         >
           <span className="inline-flex shrink-0 items-center gap-1">
-            <UserRound className="h-3.5 w-3.5 text-[var(--brand-700)]" />
+            <UserRound className="h-3.5 w-3.5 text-[var(--brand-700)]" aria-hidden="true" />
             <span>
-              {profile.persons} {profile.persons === 1 ? 'os.' : 'os.'}
+              {profile.persons} {profile.persons === 1 ? 'osoba' : profile.persons < 5 ? 'osoby' : 'osob'}
             </span>
           </span>
           <span className="text-[var(--text-faint)]">·</span>
           <span className="inline-flex shrink-0 items-center gap-1">
-            <CalendarDays className="h-3.5 w-3.5 text-[var(--text-faint)]" />
+            <CalendarDays className="h-3.5 w-3.5 text-[var(--text-faint)]" aria-hidden="true" />
             <span>{profile.days}d</span>
           </span>
           <span className="text-[var(--text-faint)]">·</span>
           <span className="inline-flex shrink-0 items-center gap-1">
-            <MapPin className="h-3.5 w-3.5 text-[var(--text-faint)]" />
+            <MapPin className="h-3.5 w-3.5 text-[var(--text-faint)]" aria-hidden="true" />
             <span className="max-w-[110px] truncate">{(profile.location || 'Celá ČR').split(' (')[0]}</span>
           </span>
           <span className="hidden sm:inline text-[var(--text-faint)]">·</span>
           <span className="hidden sm:inline-flex shrink-0 items-center gap-1">
-            <Utensils className="h-3.5 w-3.5 text-[var(--text-faint)]" />
+            <Utensils className="h-3.5 w-3.5 text-[var(--text-faint)]" aria-hidden="true" />
             <span>{profile.cookOnceEatTwice ? 'Oběd na 2 dny' : 'Denně čerstvé'}</span>
           </span>
         </button>
@@ -199,21 +253,21 @@ export function PlanView({
           <button
             type="button"
             onClick={onNavigateShopping}
-            className="ml-auto inline-flex min-h-[34px] shrink-0 items-center gap-2 rounded-full bg-[var(--brand-50)] px-3 py-1 text-xs font-semibold text-[var(--brand-700)] transition hover:brightness-95 active:scale-95"
+            className="ml-auto inline-flex min-h-[36px] shrink-0 items-center gap-2 rounded-full bg-[var(--brand-50)] px-3 py-1 text-xs font-semibold text-[var(--brand-700)] transition hover:brightness-95 active:scale-95"
           >
-            <ShoppingCart className="h-3.5 w-3.5" />
+            <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="tabular-nums">
-              <AnimatedNumber value={shopPreview.total} format={(v) => czk(v)} />
+              <AnimatedNumber value={shopPreview.total} duration={0.25} format={(v) => czk(v)} />
             </span>
             {shopPreview.savings > 0 && (
               <span className="hidden sm:inline text-[11px] opacity-80 tabular-nums">
-                (−{czk(shopPreview.savings)})
+                (−<AnimatedNumber value={shopPreview.savings} duration={0.25} format={(v) => czk(v)} />)
               </span>
             )}
-            <span className="rounded-full bg-[var(--brand-600)] px-1.5 py-px text-[10px] font-bold text-white tabular-nums">
+            <span className="rounded-full bg-[var(--brand-600)] px-1.5 py-px text-[11px] font-semibold text-white tabular-nums">
               {shopPreview.items.length}
             </span>
-            <ChevronRight className="h-3.5 w-3.5 opacity-70" />
+            <ChevronRight className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -232,8 +286,8 @@ export function PlanView({
         </div>
       )}
 
-      {/* Horizontální přepínač dnů s plovoucím layoutId indikátorem */}
-      <div role="tablist" aria-label="Dny v týdnu" className="day-tablist gap-1.5 pb-1">
+      {/* Horizontální přepínač dnů bez layoutId měření pro okamžité přepnutí na mobilu */}
+      <div role="tablist" aria-label="Dny v týdnu" className="day-tablist gap-2 pb-1 md:grid md:grid-cols-7 md:overflow-visible md:pb-0">
         {plan.days.map((d, idx) => {
           const active = d.day === safeDay;
           const dayName = CZECH_DAYS[idx % 7];
@@ -251,43 +305,92 @@ export function PlanView({
               aria-selected={active}
               onClick={() => selectDay(d.day)}
               className={cx(
-                'day-tab relative min-w-[94px] min-h-[52px] rounded-[20px] px-3.5 py-2 text-left transition-colors',
+                'day-tab relative min-w-[96px] min-h-[52px] rounded-[20px] px-3 py-2 text-left transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] md:min-w-0',
                 active
-                  ? 'text-white'
+                  ? 'bg-[var(--brand-600)] text-white shadow-xs'
                   : 'bg-[var(--bg-card)] text-[var(--text-main)] border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)]',
               )}
             >
-              {active && (
-                <motion.span
-                  layoutId="plan-day-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-[20px] bg-[var(--brand-600)] shadow-xs"
-                />
-              )}
-              <div className="relative z-10 flex items-center gap-1.5">
-                <span className="text-sm font-bold">{dayName}</span>
-                <span className="hidden sm:inline text-[11px] opacity-75 font-normal">({dayShort})</span>
+              <div className="flex items-center gap-1">
+                <span className="truncate text-sm font-semibold">{dayName}</span>
+                <span className="hidden xl:inline text-[11px] opacity-75 font-normal">({dayShort})</span>
               </div>
               <div
                 className={cx(
-                  'relative z-10 text-[11px] tabular-nums mt-0.5',
-                  active ? 'text-white/85' : 'text-[var(--text-muted)]',
+                  'mt-0.5 truncate text-xs font-semibold tabular-nums',
+                  active ? 'text-white' : 'text-[var(--brand-700)]',
                 )}
               >
-                {num(d.totals.kcal)} kcal · {czk(d.cost)}
+                {czk(d.cost)}
+              </div>
+              <div
+                className={cx(
+                  'truncate text-[11px] tabular-nums',
+                  active ? 'text-white/75' : 'text-[var(--text-faint)]',
+                )}
+              >
+                {num(d.totals.kcal)} kcal
               </div>
             </button>
           );
         })}
       </div>
 
-      {/* Obsah dne s podporou swipe gesta doleva/doprava */}
-      {hasEmptyMeals ? (
-        <div className="card flex flex-col items-center justify-center p-8 text-center sm:p-12">
-          <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-[var(--accent-amber-bg)] text-[var(--accent-amber-fg)]">
-            <Search className="h-6 w-6" />
+      {/* Obsah dne s podporou swipe gesta doleva/doprava nebo skeleton shimmer při generování */}
+      {generating ? (
+        <div className="space-y-4 fade-in-panel" aria-busy="true" aria-label="Sestavuji nový jídelníček">
+          <div className="card flex items-center gap-3.5 px-4 py-3">
+            <SetrilekMascot size="sm" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[var(--text-main)]">Šetřílek skládá jídelníček ze slev…</p>
+              <p className="text-xs text-[var(--text-muted)]">Ladím makra a vybírám nejvýhodnější suroviny</p>
+            </div>
           </div>
-          <h3 className="text-lg font-bold text-[var(--text-main)]">Pro zadané filtry jsme nenašli žádná jídla</h3>
+          <div className="hero-surface p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-2 pb-4">
+              <div className="h-6 w-28 rounded-full bg-white/15" />
+              <div className="h-6 w-24 rounded-full bg-white/15" />
+            </div>
+            <div className="flex items-center gap-5 sm:gap-7">
+              <div className="h-[108px] w-[108px] shrink-0 rounded-full border-8 border-white/20 skeleton-box !bg-white/10" />
+              <div className="min-w-0 flex-1 space-y-3">
+                <div className="h-3 w-full rounded-full skeleton-box !bg-white/20" />
+                <div className="h-3 w-5/6 rounded-full skeleton-box !bg-white/20" />
+                <div className="h-3 w-4/5 rounded-full skeleton-box !bg-white/20" />
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+            {[0, 1, 2, 3].map((idx) => (
+              <div
+                key={idx}
+                style={{ '--stagger-idx': idx } as React.CSSProperties}
+                className="card card-stagger flex flex-col justify-between p-5 min-h-[198px]"
+              >
+                <div>
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-10 w-10 rounded-2xl skeleton-box shrink-0" />
+                    <div className="h-6 w-32 rounded-full skeleton-box" />
+                  </div>
+                  <div className="mt-4 h-5 w-4/5 rounded-full skeleton-box" />
+                  <div className="mt-3 flex gap-1.5">
+                    <div className="h-6 w-16 rounded-full skeleton-box" />
+                    <div className="h-6 w-14 rounded-full skeleton-box" />
+                    <div className="h-6 w-14 rounded-full skeleton-box" />
+                  </div>
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-[var(--border-hairline)] pt-3">
+                  <div className="h-5 w-20 rounded-full skeleton-box" />
+                  <div className="h-8 w-24 rounded-full skeleton-box" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : hasEmptyMeals ? (
+        <div className="card flex flex-col items-center justify-center p-8 text-center sm:p-12">
+          <SetrilekMascot size="lg" className="mb-4" />
+          <h3 className="text-lg font-semibold text-[var(--text-main)]">Pro zadané filtry jsme nenašli žádná jídla</h3>
           <p className="mt-1.5 max-w-md text-sm leading-relaxed text-[var(--text-muted)]">
             Pravděpodobně máte v blacklistu vyloučeno příliš mnoho surovin nebo odškrtané obchody bez kompletního receptu.
           </p>
@@ -300,66 +403,56 @@ export function PlanView({
         </div>
       ) : (
         <motion.div
+          className="space-y-4 overflow-x-clip"
           style={{ touchAction: 'pan-y' }}
           onPanEnd={handleSwipePanEnd}
         >
-          <AnimatePresence mode="wait" initial={false} custom={direction}>
-            <motion.div
-              key={safeDay}
-              custom={direction}
-              role="tabpanel"
-              aria-labelledby={`day-tab-${safeDay}`}
-              initial={{ opacity: 0, x: direction * 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: direction * -24 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.8 }}
-              className="space-y-4"
-            >
-              <DaySummary day={currentDay} targets={plan.targets} persons={profile.persons} />
+          {/* Souhrn dne zůstává připojený bez remountu, takže čísla plynule přecházejí */}
+          <motion.div
+            ref={summaryAnchorRef}
+            animate={
+              prefersReducedMotion
+                ? undefined
+                : {
+                    opacity: compactSummary ? 0.65 : 1,
+                    scale: compactSummary ? 0.985 : 1,
+                  }
+            }
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <DaySummary day={currentDay} targets={plan.targets} persons={profile.persons} />
+          </motion.div>
 
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                {currentDay.meals.map((meal, idx) => (
-                  <div key={meal.slot} className="flex">
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      <motion.div
-                        key={meal.recipeId}
-                        initial={{ opacity: 0, y: 10, scale: 0.96 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.95 }}
-                        transition={{ type: 'spring', stiffness: 420, damping: 30, delay: staggerDelay(idx, 0.045) }}
-                        className="flex w-full"
-                      >
-                        <MealCard
-                          meal={meal}
-                          dayNum={currentDay.day}
-                          persons={profile.persons}
-                          isFavorite={favIds.has(meal.recipeId) || !!meal.isCustom || !!meal.isFavorite}
-                          onToggleFavorite={onToggleFavorite}
-                          isHidden={hiddenIds.has(meal.recipeId)}
-                          onToggleHide={onToggleHide}
-                          onSwap={onSwapMeal ? () => onSwapMeal(currentDay.day, meal.slot) : undefined}
-                        />
-                      </motion.div>
-                    </AnimatePresence>
-                  </div>
-                ))}
+          <motion.div
+            key={safeDay}
+            role="tabpanel"
+            aria-labelledby={`day-tab-${safeDay}`}
+            initial={prefersReducedMotion ? false : { opacity: 0, x: direction * 10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+            className="grid grid-cols-1 gap-4 overflow-x-clip md:grid-cols-2"
+          >
+            {currentDay.meals.map((meal) => (
+              <div key={meal.slot} className="relative flex w-full">
+                <MealCard
+                  meal={meal}
+                  dayNum={currentDay.day}
+                  persons={profile.persons}
+                  isFavorite={favIds.has(meal.recipeId) || !!meal.isCustom || !!meal.isFavorite}
+                  onToggleFavorite={onToggleFavorite}
+                  isHidden={hiddenIds.has(meal.recipeId)}
+                  onToggleHide={onToggleHide}
+                  onSwap={
+                    onSwapMeal
+                      ? () => onSwapMeal(currentDay.day, meal.slot)
+                      : undefined
+                  }
+                />
               </div>
-            </motion.div>
-          </AnimatePresence>
+            ))}
+          </motion.div>
         </motion.div>
       )}
-
-      {/* Sheet preferencí */}
-      <AnimatePresence>
-        {showPreferences && onProfile && (
-          <PreferencesModal
-            profile={profile}
-            onProfile={onProfile}
-            onClose={() => setShowPreferences(false)}
-            onRegenerate={onRegenerate}
-          />
-        )}
-      </AnimatePresence>
     </div>
   );
 }

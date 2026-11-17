@@ -13,16 +13,16 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { startTransition, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { INGREDIENTS } from '../../data/ingredients';
 import { NUTRITION_DB } from '../../data/nutritionDb';
 import { RECIPES } from '../../data/recipes';
 import type { Deal, PlannedMeal, Recipe, UserProfile } from '../../types';
 import { cx, num } from '../../lib/format';
-import { haptic, staggerDelay } from '../../lib/motion';
+import { haptic } from '../../lib/motion';
 import { buildDealIndex, recipeNutrition, recipeToPlannedMeal, saleCoverage } from '../../lib/planner';
-import { DishMedallion } from '../DishMedallion';
+import { DishMedallion, SetrilekMascot } from '../DishMedallion';
 import { FavoriteHeart } from '../FavoriteHeart';
 import { RecipeModal } from '../RecipeModal';
 
@@ -54,6 +54,14 @@ export function RecipesView({
   const [sourceFilter, setSourceFilter] = useState<'all' | 'custom' | 'kucharka' | 'curated' | 'base'>('all');
   const [onlySale, setOnlySale] = useState(false);
   const [selectedMealModal, setSelectedMealModal] = useState<PlannedMeal | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState(18);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      startTransition(() => setVisibleLimit(1000));
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const dealIndex = useMemo(() => {
     const allowed =
@@ -189,7 +197,7 @@ export function RecipesView({
               <option value="all">Všechny zdroje ({allCatalog.length})</option>
               <option value="kucharka">Kuchařka (43)</option>
               <option value="curated">Fitness výběr (21)</option>
-              <option value="base">Základní nabídka (37)</option>
+              <option value="base">Základní nabídka ({allCatalog.filter((r) => !r.isCustom && !r.id.startsWith('kucharka-') && !r.id.startsWith('custom-fit-')).length})</option>
               {profile.customRecipes && profile.customRecipes.length > 0 && (
                 <option value="custom">Moje vlastní ({profile.customRecipes.length})</option>
               )}
@@ -232,18 +240,11 @@ export function RecipesView({
                 onClick={() => setActiveTab(tab)}
                 style={!active ? { backgroundColor: tint } : undefined}
                 className={cx(
-                  'relative inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition active:scale-95',
-                  active ? 'text-white shadow-xs' : 'text-[var(--text-main)] hover:opacity-90',
+                  'inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-95',
+                  active ? 'bg-[var(--brand-600)] text-white shadow-xs' : 'text-[var(--text-main)] hover:opacity-90',
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="recipes-cat-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[var(--brand-600)]"
-                  />
-                )}
-                <span className="relative z-10 inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5">
                   <Icon
                     className="h-3.5 w-3.5 shrink-0"
                     style={{ color: active ? '#ffffff' : fg }}
@@ -261,14 +262,20 @@ export function RecipesView({
       {/* Grid čistých zaoblených karet receptů */}
       {filteredRecipes.length === 0 ? (
         <div className="card flex flex-col items-center p-10 text-center space-y-3">
-          <span className="grid h-14 w-14 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-faint)]">
-            <Search className="h-5 w-5" />
-          </span>
-          <h3 className="text-base font-bold text-[var(--text-main)]">Nenalezeny žádné recepty</h3>
+          <SetrilekMascot size="md" />
+          <h3 className="text-base font-semibold text-[var(--text-main)]">
+            {activeTab === 'favorites'
+              ? 'Zatím nemáte žádný oblíbený recept'
+              : activeTab === 'deleted'
+                ? 'Koš vyřazených receptů je prázdný'
+                : 'Nenalezeny žádné recepty'}
+          </h3>
           <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-            {activeTab === 'deleted'
-              ? 'V koši nemáte žádné vyřazené recepty.'
-              : 'Zkuste změnit hledaný výraz nebo přepnout filtr kategorií.'}
+            {activeTab === 'favorites'
+              ? 'Označte srdíčkem libovolný recept v katalogu nebo jídelníčku.'
+              : activeTab === 'deleted'
+                ? 'V koši nemáte žádné vyřazené recepty.'
+                : 'Zkuste změnit hledaný výraz nebo přepnout filtr kategorií.'}
           </p>
           {(searchQuery || activeTab !== 'all' || sourceFilter !== 'all' || onlySale) && (
             <button
@@ -287,7 +294,7 @@ export function RecipesView({
         </div>
       ) : (
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredRecipes.map((r, idx) => {
+          {filteredRecipes.slice(0, visibleLimit).map((r, idx) => {
             const isFav = favSet.has(r.id) || !!r.isCustom;
             const isHidden = hiddenSet.has(r.id);
             const cov = Math.round(saleCoverage(r, dealIndex) * 100);
@@ -304,16 +311,10 @@ export function RecipesView({
               .map((i) => NUTRITION_DB[i.key]?.name ?? INGREDIENTS[i.key]?.name ?? i.key)
               .join(', ');
 
-            const isSelected = selectedMealModal?.recipeId === r.id;
-
             return (
-              <motion.article
+              <article
                 key={r.id}
-                layout="position"
-                layoutId={!isSelected && typeof window !== 'undefined' && window.innerWidth >= 768 ? `db-recipe-${r.id}` : undefined}
-                initial={{ opacity: 0, y: 12, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1], delay: staggerDelay(idx, 0.03, 9) }}
+                style={{ '--stagger-idx': Math.min(idx, 11) } as CSSProperties}
                 onClick={() => {
                   haptic(6);
                   setSelectedMealModal(recipeToPlannedMeal(r, deals));
@@ -327,7 +328,7 @@ export function RecipesView({
                 role="button"
                 tabIndex={0}
                 className={cx(
-                  'card card-interactive group flex cursor-pointer flex-col justify-between p-4.5 sm:p-5 text-left outline-none',
+                  'card card-interactive card-stagger group flex cursor-pointer flex-col justify-between p-4.5 sm:p-5 text-left outline-none',
                   isHidden && 'opacity-70',
                 )}
               >
@@ -410,13 +411,13 @@ export function RecipesView({
                     <ChevronRight className="h-3.5 w-3.5" />
                   </span>
                 </footer>
-              </motion.article>
+              </article>
             );
           })}
         </div>
       )}
 
-      {/* Modal s celým receptem s AnimatePresence a layoutId */}
+      {/* Modal s celým receptem */}
       <AnimatePresence>
         {selectedMealModal && (
           <RecipeModal
@@ -424,7 +425,6 @@ export function RecipesView({
             persons={profile.persons}
             isFavorite={favSet.has(selectedMealModal.recipeId) || !!allCatalog.find((x) => x.id === selectedMealModal.recipeId)?.isCustom}
             isHidden={hiddenSet.has(selectedMealModal.recipeId)}
-            layoutId={typeof window !== 'undefined' && window.innerWidth >= 768 ? `db-recipe-${selectedMealModal.recipeId}` : undefined}
             onToggleFavorite={handleToggleFav}
             onToggleHide={handleToggleHideRecipe}
             onClose={() => setSelectedMealModal(null)}

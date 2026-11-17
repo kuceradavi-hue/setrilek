@@ -5,22 +5,19 @@ import type { DietType, Ingredient } from '../types';
 export const normalize = (s: string): string =>
   s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 
-export const DIET_CONFIG: Record<DietType, { label: string; emoji: string; description: string; exclusions: string[] }> = {
+export const DIET_CONFIG: Record<DietType, { label: string; description: string; exclusions: string[] }> = {
   omnivore: {
     label: 'Klasická',
-    emoji: '🥩',
     description: 'Pestrá strava včetně masa a ryb',
     exclusions: [],
   },
   vegetarian: {
     label: 'Vegetarián',
-    emoji: '🧀',
     description: 'Bez masa, ryb a mořských plodů',
     exclusions: ['maso', 'ryby', 'mořské plody'],
   },
   vegan: {
     label: 'Vegan',
-    emoji: '🌱',
     description: 'Čistě rostlinná strava bez masa, ryb, vajec, mléka a medu',
     exclusions: ['maso', 'ryby', 'mořské plody', 'vejce', 'laktóza', 'med'],
   },

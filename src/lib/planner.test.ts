@@ -3,10 +3,12 @@ import { RECIPES } from '../data/recipes';
 import { SEED_DEALS } from '../data/seedDeals';
 import { INGREDIENTS } from '../data/ingredients';
 import type { UserProfile } from '../types';
-import { QUICK_BLACKLIST, isBlacklisted, matchIngredient } from './blacklist';
+import { DIET_CONFIG, QUICK_BLACKLIST, isBlacklisted, matchIngredient } from './blacklist';
 import { generateMealPlan, isRecipeAllowed, recipeNutrition, swapMeal } from './planner';
 import { DEFAULT_PROFILE, GOAL_PRESETS } from './presets';
-import { buildShoppingList } from './shopping';
+import { buildShoppingList, computeRolloverHomeStock } from './shopping';
+import { fromLLMResponse } from './llm/client';
+import { normalizeFlyerDeals } from './llm/flyer';
 import { buildMealPlanPrompt } from './llm/prompts';
 
 const base: UserProfile = { ...DEFAULT_PROFILE, days: 7 };
@@ -39,6 +41,8 @@ describe('blacklist', () => {
 
 describe('generátor jídelníčku', () => {
   const profiles: [string, Partial<UserProfile>][] = [
+    ['1800 kcal / 1 jídlo denně', { dailyKcal: 1800, mealsPerDay: 1 }],
+    ['2000 kcal / 2 jídla denně', { dailyKcal: 2000, mealsPerDay: 2 }],
     ['2000 kcal / 3 jídla / hubnutí', { dailyKcal: 2000, mealsPerDay: 3, goal: 'loss', macros: GOAL_PRESETS.loss.macros }],
     ['2500 kcal / 4 jídla', { dailyKcal: 2500, mealsPerDay: 4 }],
     ['3000 kcal / 5 jídel / high-protein', { dailyKcal: 3000, mealsPerDay: 5, goal: 'gain', macros: GOAL_PRESETS.gain.macros }],
@@ -52,7 +56,10 @@ describe('generátor jídelníčku', () => {
         expect(plan.days).toHaveLength(7);
         for (const d of plan.days) {
           const dev = Math.abs(d.totals.kcal - plan.targets.kcal) / plan.targets.kcal;
-          expect(dev).toBeLessThanOrEqual(0.05);
+          expect(
+            dev,
+            `${label} seed=${seed} day=${d.day} kcal=${d.totals.kcal} (${d.meals.map((m) => `${m.recipeId}:${m.nutrition.kcal}`).join(', ')})`,
+          ).toBeLessThanOrEqual(0.05);
           expect(d.meals).toHaveLength(patch.mealsPerDay ?? base.mealsPerDay);
         }
         expect(plan.issues.filter((i) => i.level === 'error')).toEqual([]);
@@ -145,6 +152,64 @@ describe('generátor jídelníčku', () => {
       expect(isRecipeAllowed(r, [])).toBe(true);
     }
   });
+
+  it('nové veganské a vegetariánské recepty splňují dietní filtry, bez duplicit a s přesným makrozákladem', () => {
+    const ids = RECIPES.map((r) => r.id);
+    const names = RECIPES.map((r) => r.name);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(names).size).toBe(names.length);
+
+    const veganIds = [
+      'b-vegan-pb-oatmeal',
+      'b-vegan-tofu-chives-bread',
+      'm-vegan-chilli-sin-carne',
+      'm-vegan-smoked-tofu-noodles',
+      'm-vegan-chickpea-paprikas',
+    ];
+    const vegIds = [
+      'b-veg-tvaroh-pancakes-berries',
+      'm-veg-pasta-sundried-cottage',
+      'm-veg-zucchini-fritters-mash',
+      'm-veg-baked-bean-quesadilla',
+      'm-veg-baked-potato-broccoli',
+    ];
+
+    for (const id of veganIds) {
+      const r = RECIPES.find((x) => x.id === id)!;
+      expect(r, id).toBeDefined();
+      expect(isRecipeAllowed(r, DIET_CONFIG.vegan.exclusions), r.name).toBe(true);
+      expect(isRecipeAllowed(r, DIET_CONFIG.vegetarian.exclusions), r.name).toBe(true);
+      expect(isRecipeAllowed(r, DIET_CONFIG.omnivore.exclusions), r.name).toBe(true);
+      const n = recipeNutrition(r);
+      expect(n.protein, r.name).toBeGreaterThanOrEqual(22);
+      expect(n.protein, r.name).toBeLessThanOrEqual(32);
+      if (r.type === 'breakfast') {
+        expect(n.kcal, r.name).toBeGreaterThanOrEqual(450);
+        expect(n.kcal, r.name).toBeLessThanOrEqual(520);
+      } else {
+        expect(n.kcal, r.name).toBeGreaterThanOrEqual(550);
+        expect(n.kcal, r.name).toBeLessThanOrEqual(650);
+      }
+    }
+
+    for (const id of vegIds) {
+      const r = RECIPES.find((x) => x.id === id)!;
+      expect(r, id).toBeDefined();
+      expect(isRecipeAllowed(r, DIET_CONFIG.vegan.exclusions), r.name).toBe(false);
+      expect(isRecipeAllowed(r, DIET_CONFIG.vegetarian.exclusions), r.name).toBe(true);
+      expect(isRecipeAllowed(r, DIET_CONFIG.omnivore.exclusions), r.name).toBe(true);
+      const n = recipeNutrition(r);
+      expect(n.protein, r.name).toBeGreaterThanOrEqual(22);
+      expect(n.protein, r.name).toBeLessThanOrEqual(32);
+      if (r.type === 'breakfast') {
+        expect(n.kcal, r.name).toBeGreaterThanOrEqual(450);
+        expect(n.kcal, r.name).toBeLessThanOrEqual(520);
+      } else {
+        expect(n.kcal, r.name).toBeGreaterThanOrEqual(550);
+        expect(n.kcal, r.name).toBeLessThanOrEqual(650);
+      }
+    }
+  });
 });
 
 describe('nákupní seznam & prompt', () => {
@@ -199,10 +264,126 @@ describe('nákupní seznam & prompt', () => {
     expect(newLunch.recipeId).toBe(origLunch.recipeId);
   });
 
+  it('odečte domácí zásoby (homeStock) z nákupního seznamu a zaokrouhlí uzené tofu na balení', () => {
+    const plan = generateMealPlan({ ...base, diet: 'vegan', days: 3 }, SEED_DEALS, { seed: 7 });
+    const full = buildShoppingList(plan, 1);
+    expect(full.items.length).toBeGreaterThan(0);
+
+    const first = full.items[0];
+    const partialStock = Math.max(10, Math.round(first.grams / 2));
+    const partial = buildShoppingList(plan, 1, {
+      homeStock: { [first.key]: partialStock },
+    });
+    const updatedItem = partial.items.find((i) => i.key === first.key);
+    expect(updatedItem).toBeDefined();
+    expect(updatedItem!.grams).toBeCloseTo(first.grams - partialStock, 3);
+    expect(updatedItem!.homeUsedGrams).toBe(partialStock);
+
+    const fullCovered = buildShoppingList(plan, 1, {
+      homeStock: { [first.key]: Math.ceil(first.grams) + 100 },
+    });
+    expect(fullCovered.items.find((i) => i.key === first.key)).toBeUndefined();
+    expect(fullCovered.homeExcludedCount).toBe(1);
+
+    const customTofuPlan = generateMealPlan(
+      {
+        ...base,
+        diet: 'vegan',
+        days: 1,
+        mealsPerDay: 3,
+        favoriteRecipeIds: ['m-vegan-smoked-tofu-noodles'],
+      },
+      SEED_DEALS,
+      { seed: 7 },
+    );
+    const tofuShop = buildShoppingList(customTofuPlan, 1);
+    const smokedTofuItem = tofuShop.items.find((i) => i.key === 'uzene_tofu');
+    if (smokedTofuItem) {
+      expect(smokedTofuItem.amountLabel).toContain('balení');
+    }
+  });
+
   it('prompt obsahuje striktní pravidla a blacklist', () => {
     const p = buildMealPlanPrompt({ ...base, dailyKcal: 2000, blacklist: ['houby', 'laktóza'] }, SEED_DEALS);
     expect(p.user).toContain('1800–2200 kcal');
     expect(p.user).toContain('"houby", "laktóza"');
     expect(p.user).toContain(SEED_DEALS[0].id);
+  });
+
+  it('obsahuje recepty s mletým masem mix i hovězím a správně je páruje i filtruje', () => {
+    const mixRecipes = RECIPES.filter((r) => r.ingredients.some((i) => i.key === 'mlete_mix'));
+    const beefMincedRecipes = RECIPES.filter((r) => r.ingredients.some((i) => i.key === 'hovezi_mlete'));
+    expect(mixRecipes.length).toBeGreaterThanOrEqual(4);
+    expect(beefMincedRecipes.length).toBeGreaterThanOrEqual(4);
+
+    expect(matchIngredient('Mleté maso mix 500 g')?.key).toBe('mlete_mix');
+    expect(matchIngredient('Hovězí mleté maso 500g')?.key).toBe('hovezi_mlete');
+
+    for (const r of mixRecipes) {
+      expect(isRecipeAllowed(r, ['vepřové maso'])).toBe(false);
+      expect(isRecipeAllowed(r, [])).toBe(true);
+    }
+  });
+
+  it('spočítá přebytky z celých balení / koupené váhy (např. 2,5 kg vs 2,2 kg kuřete) a automaticky je uloží do Co mám doma na příště', () => {
+    const chickenPlan = generateMealPlan(
+      { ...base, days: 3, favoriteRecipeIds: ['m-chicken-rice'] },
+      SEED_DEALS,
+      { seed: 7 },
+    );
+    const initialSummary = buildShoppingList(chickenPlan, 1);
+    const chickenItem = initialSummary.items.find((i) => i.key === 'kureci_prsa');
+    expect(chickenItem).toBeDefined();
+
+    // Uživatel koupí o 300 g více (např. 2,5 kg balení místo 2,2 kg spotřeby)
+    const customBought = Math.round(chickenItem!.grams) + 300;
+    const summaryWithOverride = buildShoppingList(chickenPlan, 1, {
+      boughtOverrides: { kureci_prsa: customBought },
+    });
+    const updatedChicken = summaryWithOverride.items.find((i) => i.key === 'kureci_prsa')!;
+    expect(updatedChicken.boughtGrams).toBe(customBought);
+    expect(updatedChicken.leftoverGrams).toBe(300);
+
+    // Po odškrtnutí a přenesení na příští týden přibyde 300 g do homeStock
+    const rollover = computeRolloverHomeStock(chickenPlan, { ...base, days: 3 }, summaryWithOverride, ['kureci_prsa']);
+    expect(rollover.homeStock.kureci_prsa).toBe(300);
+    expect(rollover.homeIngredients).toContain('kureci_prsa');
+
+    // V dalším plánu se těchto 300 g automaticky odečte z nákupního seznamu
+    const nextWeekShopping = buildShoppingList(chickenPlan, 1, {
+      homeStock: rollover.homeStock,
+      homeIngredients: rollover.homeIngredients,
+    });
+    const nextChicken = nextWeekShopping.items.find((i) => i.key === 'kureci_prsa')!;
+    expect(nextChicken.homeUsedGrams).toBe(300);
+    expect(nextChicken.grams).toBeCloseTo(chickenItem!.grams - 300, 2);
+  });
+
+  it('nespadne při prázdném seznamu receptů a vrátí zástupné chody s chybou', () => {
+    const emptyPlan = generateMealPlan({ ...base, days: 2 }, SEED_DEALS, { seed: 1, recipes: [] });
+    expect(emptyPlan.days).toHaveLength(2);
+    expect(emptyPlan.days[0].meals).toHaveLength(base.mealsPerDay);
+    expect(emptyPlan.days[0].meals[0].ingredients).toEqual([]);
+    expect(emptyPlan.issues.some((i) => i.level === 'error' && i.kind === 'slot')).toBe(true);
+  });
+
+  it('odmítne neplatnou nebo prázdnou odpověď LLM a správně normalizuje položky z letáku', () => {
+    expect(() => fromLLMResponse({ days: [] }, base, SEED_DEALS)).toThrow();
+    expect(() => fromLLMResponse({ days: [{ day: 1, meals: [] }] }, { ...base, days: 3 }, SEED_DEALS)).toThrow();
+
+    const normalized = normalizeFlyerDeals(
+      [
+        { name: ' Kuřecí prsní řízky ', price: 89.94, originalPrice: 129.9, packGrams: 0, unitLabel: '', nutritionCategory: 'bílkoviny' },
+        { name: 'Neplatná položka', price: 0, packGrams: 500, unitLabel: '500 g', nutritionCategory: 'bílkoviny' },
+        { name: 'Špatná původní cena', price: 50, originalPrice: 40, packGrams: 250, unitLabel: '250 g', nutritionCategory: 'sacharidy' },
+      ],
+      'Lidl',
+      '2026-11-24',
+    );
+    expect(normalized).toHaveLength(2);
+    expect(normalized[0].ingredientKey).toBe('kureci_prsa');
+    expect(normalized[0].packGrams).toBe(1000);
+    expect(normalized[0].originalPrice).toBe(129.9);
+    expect(normalized[1].originalPrice).toBeUndefined();
   });
 });

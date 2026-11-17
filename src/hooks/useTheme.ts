@@ -82,7 +82,6 @@ export function useTheme() {
     mode,
     setMode,
     resolvedTheme,
-    systemTheme: (systemDark ? 'dark' : 'light') as 'light' | 'dark',
     toggleComfort,
   };
 }

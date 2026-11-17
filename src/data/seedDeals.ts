@@ -15,6 +15,7 @@ const rows: SeedRow[] = [
   { store: 'Lidl', name: 'Brokolice', ingredientKey: 'brokolice', price: 24.9, originalPrice: 34.9, packGrams: 400, unitLabel: '1 ks (~400 g)', nutritionCategory: 'zelenina/ovoce' },
   { store: 'Lidl', name: 'Banány', ingredientKey: 'banan', price: 29.9, originalPrice: 34.9, packGrams: 1000, unitLabel: '1 kg', nutritionCategory: 'zelenina/ovoce' },
   { store: 'Lidl', name: 'Rýže basmati', ingredientKey: 'ryze', price: 49.9, originalPrice: 69.9, packGrams: 1000, unitLabel: '1 kg', nutritionCategory: 'sacharidy' },
+  { store: 'Lidl', name: 'Mleté maso mix (vepřové a hovězí)', ingredientKey: 'mlete_mix', price: 69.9, originalPrice: 99.9, packGrams: 500, unitLabel: '500 g', nutritionCategory: 'bílkoviny' },
 
   // ---------- KAUFLAND ----------
   { store: 'Kaufland', name: 'Hovězí mleté maso', ingredientKey: 'hovezi_mlete', price: 99.9, originalPrice: 139.9, packGrams: 500, unitLabel: '500 g', nutritionCategory: 'bílkoviny' },

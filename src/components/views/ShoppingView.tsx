@@ -2,33 +2,129 @@ import {
   Apple,
   Beef,
   Check,
-  CheckCircle2,
   ChevronDown,
   Copy,
-  FileDown,
   Home,
+  Mail,
+  MessageCircle,
   Milk,
   Package,
   PackageCheck,
+  Printer,
+  RotateCcw,
+  Scale,
+  Share2,
   ShoppingBag,
+  Sparkles,
   Store,
   Tag,
   Wheat,
+  X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ShopDepartment } from '../../data/nutritionDb';
 import type { MealPlan } from '../../types';
 import { cx, czk } from '../../lib/format';
-import { haptic, springBouncy } from '../../lib/motion';
+import { haptic, useAppReducedMotion } from '../../lib/motion';
 import { exportShoppingToPDF } from '../../lib/pdfExport';
 import {
   DEPARTMENT_CONFIG,
+  type ShoppingItem,
   buildShoppingList,
+  formatGramsHuman,
+  getCheckedLeftovers,
   groupShoppingByStoreAndDepartment,
   shoppingListToText,
 } from '../../lib/shopping';
 import { AnimatedNumber } from '../AnimatedNumber';
+import { Sheet } from '../Sheet';
+
+function BoughtWeightEditor({
+  item,
+  onUpdate,
+  onDone,
+}: {
+  item: ShoppingItem;
+  onUpdate: (key: string, grams: number | null) => void;
+  onDone: () => void;
+}) {
+  const [draft, setDraft] = useState(() => String(Math.round(item.boughtGrams)));
+
+  useEffect(() => {
+    setDraft(String(Math.round(item.boughtGrams)));
+  }, [item.boughtGrams]);
+
+  const commitDraft = () => {
+    const parsed = Number(draft.trim());
+    if (draft.trim() === '' || Number.isNaN(parsed) || parsed <= 0) {
+      setDraft(String(Math.round(item.boughtGrams)));
+      return;
+    }
+    const clamped = Math.max(Math.round(item.grams), Math.round(parsed));
+    setDraft(String(clamped));
+    onUpdate(item.key, clamped);
+  };
+
+  return (
+    <div className="mx-2 mb-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[var(--text-muted)]">
+          Spotřeba v plánu: <strong className="text-[var(--text-main)]">{formatGramsHuman(item.grams)}</strong> · Koupím reálně:
+        </span>
+        <div className="flex items-center gap-1.5">
+          <input
+            type="number"
+            min={Math.round(item.grams)}
+            step={50}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commitDraft}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitDraft();
+              }
+            }}
+            className="w-20 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 text-center font-semibold text-[var(--text-main)] tabular-nums"
+          />
+          <span className="font-semibold text-[var(--text-muted)]">g</span>
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {[100, 250, 500].map((delta) => (
+          <button
+            key={delta}
+            type="button"
+            onClick={() => onUpdate(item.key, Math.round(item.boughtGrams) + delta)}
+            className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-main)] hover:border-[var(--brand-600)]"
+          >
+            +{delta} g
+          </button>
+        ))}
+        {item.isBoughtCustom && (
+          <button
+            type="button"
+            onClick={() => onUpdate(item.key, null)}
+            className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)]"
+          >
+            <RotateCcw className="h-3 w-3" /> Výchozí
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            commitDraft();
+            onDone();
+          }}
+          className="ml-auto rounded-full bg-[var(--brand-600)] px-3 py-1 text-[11px] font-semibold text-white"
+        >
+          Hotovo
+        </button>
+      </div>
+    </div>
+  );
+}
 
 const DEPT_ICON: Record<ShopDepartment, typeof Apple> = {
   veg: Apple,
@@ -57,6 +153,10 @@ export function ShoppingView({
   onTogglePantryStaples,
   homeIngredients = [],
   homeStock = {},
+  boughtOverrides,
+  onSetBoughtOverride,
+  onApplyLeftoversAndNextPlan,
+  onApplyLeftoversOnly,
   onOpenProfile,
 }: {
   plan: MealPlan;
@@ -67,17 +167,46 @@ export function ShoppingView({
   onTogglePantryStaples?: (val: boolean) => void;
   homeIngredients?: string[];
   homeStock?: Record<string, number>;
+  boughtOverrides?: Record<string, number>;
+  onSetBoughtOverride?: (key: string, grams: number | null) => void;
+  onApplyLeftoversAndNextPlan?: () => void;
+  onApplyLeftoversOnly?: () => void;
   onOpenProfile?: () => void;
 }) {
   const [localChecked, setLocalChecked] = useState<Set<string>>(new Set(checkedKeys ?? []));
   const [localHidePantry, setLocalHidePantry] = useState<boolean>(hidePantryStaples ?? false);
+  const [localBoughtOverrides, setLocalBoughtOverrides] = useState<Record<string, number>>({});
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [showShareSheet, setShowShareSheet] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showCompleted, setShowCompleted] = useState(true);
   const [selectedStore, setSelectedStore] = useState<string>('all');
-  const [poppingKeys, setPoppingKeys] = useState<Set<string>>(new Set());
+  const timersRef = useRef<Set<number>>(new Set());
+  const prefersReducedMotion = useAppReducedMotion();
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+    };
+  }, []);
 
   const activeHidePantry = hidePantryStaples ?? localHidePantry;
   const setHidePantry = onTogglePantryStaples ?? setLocalHidePantry;
+  const activeBoughtOverrides = boughtOverrides ?? localBoughtOverrides;
+  const updateBoughtOverride = (key: string, grams: number | null) => {
+    if (onSetBoughtOverride) {
+      onSetBoughtOverride(key, grams);
+    } else {
+      setLocalBoughtOverrides((prev) => {
+        const next = { ...prev };
+        if (grams === null || grams <= 0) delete next[key];
+        else next[key] = Math.round(grams);
+        return next;
+      });
+    }
+  };
 
   const activeChecked = useMemo(() => {
     return checkedKeys ? new Set(checkedKeys) : localChecked;
@@ -94,33 +223,58 @@ export function ShoppingView({
     }
   };
 
-  const checkOffWithPop = (key: string) => {
-    if (poppingKeys.has(key)) return;
-    haptic([6, 22, 8]);
-    setPoppingKeys((prev) => {
-      const next = new Set(prev);
-      next.add(key);
-      return next;
-    });
-    window.setTimeout(() => {
-      toggle(key);
-      setPoppingKeys((prev) => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-    }, 200);
+  const checkOffInstant = (key: string) => {
+    haptic(6);
+    setEditingKey((prev) => (prev === key ? null : prev));
+    toggle(key);
   };
 
   const summary = useMemo(
-    () => buildShoppingList(plan, persons, { hidePantryStaples: activeHidePantry, homeIngredients, homeStock }),
-    [plan, persons, activeHidePantry, homeIngredients, homeStock],
+    () =>
+      buildShoppingList(plan, persons, {
+        hidePantryStaples: activeHidePantry,
+        homeIngredients,
+        homeStock,
+        boughtOverrides: activeBoughtOverrides,
+      }),
+    [plan, persons, activeHidePantry, homeIngredients, homeStock, activeBoughtOverrides],
   );
 
+  const checkedLeftovers = useMemo(
+    () => getCheckedLeftovers(summary, Array.from(activeChecked)),
+    [summary, activeChecked],
+  );
+
+  const shareText = useMemo(() => shoppingListToText(summary), [summary]);
+  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
   const copyList = async () => {
-    await navigator.clipboard.writeText(shoppingListToText(summary));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setCopied(true);
+      const timerId = window.setTimeout(() => {
+        timersRef.current.delete(timerId);
+        setCopied(false);
+      }, 2000);
+      timersRef.current.add(timerId);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+
+  const handleNativeShare = async () => {
+    if (!canNativeShare) return;
+    try {
+      await navigator.share({
+        title: 'Šetřílek – Nákupní seznam',
+        text: shareText,
+      });
+      setShowShareSheet(false);
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') {
+        await copyList();
+      }
+    }
   };
 
   const activeItems = useMemo(
@@ -158,24 +312,132 @@ export function ShoppingView({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            className="btn-ghost h-10 min-h-[40px] px-3.5 text-xs"
-            onClick={() => exportShoppingToPDF(summary, persons)}
-            title="Otevře tiskový náhled pro PDF"
+            className="btn-primary h-10 min-h-[40px] px-4 text-xs"
+            onClick={() => setShowShareSheet(true)}
+            title="Sdílet, zkopírovat nebo uložit nákupní seznam jako PDF"
           >
-            <FileDown className="h-4 w-4 text-[var(--brand-700)]" />
-            <span>PDF</span>
-          </button>
-          <button
-            type="button"
-            className={cx('btn h-10 min-h-[40px] px-4 text-xs', copied ? 'btn-primary' : 'btn-primary')}
-            onClick={copyList}
-            title="Zkopíruje seznam pro WhatsApp nebo Poznámky"
-          >
-            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-            <span>{copied ? 'Zkopírováno' : 'Kopírovat seznam'}</span>
+            <Share2 className="h-4 w-4" aria-hidden="true" />
+            <span>Sdílet nákup</span>
           </button>
         </div>
       </div>
+
+      <AnimatePresence>
+        {showShareSheet && (
+          <Sheet
+            onClose={() => setShowShareSheet(false)}
+            labelledBy="share-shopping-title"
+            maxWidthClass="md:max-w-md"
+            header={
+              <header className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-5 py-3.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-[var(--brand-50)] text-[var(--brand-700)]">
+                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 id="share-shopping-title" className="text-base font-bold text-[var(--text-main)]">
+                      Sdílet nákupní seznam
+                    </h2>
+                    <p className="truncate text-xs text-[var(--text-muted)] tabular-nums">
+                      {summary.items.length} položek · {czk(summary.total)}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowShareSheet(false)}
+                  aria-label="Zavřít sdílení"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </header>
+            }
+            bodyClassName="p-4 sm:p-5 space-y-2.5"
+          >
+            <div className="grouped-list">
+              {canNativeShare && (
+                <button
+                  type="button"
+                  onClick={() => void handleNativeShare()}
+                  className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
+                >
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-[var(--brand-50)] text-[var(--brand-700)]">
+                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-[var(--text-main)]">Sdílet přes aplikace v zařízení</div>
+                    <div className="text-xs text-[var(--text-muted)]">WhatsApp, Zprávy, Poznámky, AirDrop…</div>
+                  </div>
+                </button>
+              )}
+
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setShowShareSheet(false)}
+                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-[var(--accent-mint-bg)] text-[var(--accent-mint-fg)]">
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-[var(--text-main)]">Poslat přes WhatsApp</div>
+                  <div className="text-xs text-[var(--text-muted)]">Otevře zprávu rozdělenou podle obchodů</div>
+                </div>
+              </a>
+
+              <a
+                href={`mailto:?subject=${encodeURIComponent('Šetřílek – Nákupní seznam')}&body=${encodeURIComponent(shareText)}`}
+                onClick={() => setShowShareSheet(false)}
+                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-[var(--accent-sky-bg)] text-[var(--accent-sky-fg)]">
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-[var(--text-main)]">Poslat e-mailem</div>
+                  <div className="text-xs text-[var(--text-muted)]">Předvyplní celý seznam do nové zprávy</div>
+                </div>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => void copyList()}
+                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--text-main)]">
+                  {copied ? <Check className="h-4 w-4 text-[var(--brand-700)]" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-[var(--text-main)]">
+                    {copied ? 'Zkopírováno do schránky ✓' : 'Zkopírovat text do schránky'}
+                  </div>
+                  <div className="text-xs text-[var(--text-muted)]">Do Poznámek, Messengeru nebo SMS</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowShareSheet(false);
+                  exportShoppingToPDF(summary, persons);
+                }}
+                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-[var(--accent-amber-bg)] text-[var(--accent-amber-fg)]">
+                  <Printer className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-[var(--text-main)]">Vytisknout / uložit jako PDF</div>
+                  <div className="text-xs text-[var(--text-muted)]">Přehledná stránka A4 k tisku nebo do PDF</div>
+                </div>
+              </button>
+            </div>
+          </Sheet>
+        )}
+      </AnimatePresence>
 
       {/* Zaoblený botanický cenový hero přehled (sladěný s DaySummary) */}
       <section className="hero-surface p-4 sm:p-5">
@@ -184,32 +446,32 @@ export function ShoppingView({
           className="pointer-events-none absolute -top-14 -right-12 h-44 w-44 rounded-full bg-white/10 blur-2xl"
         />
         <div className="relative grid grid-cols-3 gap-2.5 sm:gap-3.5">
-          <div className="rounded-[20px] bg-white/14 px-3 py-3 backdrop-blur-xs sm:px-4 sm:py-3.5">
+          <div className="rounded-[20px] bg-white/14 px-3 py-3 sm:px-4 sm:py-3.5">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-xs">
               Celkem nákup
             </p>
             <p className="mt-1 text-lg font-extrabold tabular-nums text-white sm:text-2xl">
-              <AnimatedNumber value={summary.total} format={(v) => czk(v)} />
+              <AnimatedNumber value={summary.total} duration={0.25} format={(v) => czk(v)} />
             </p>
             <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">
               {activeHidePantry ? 'Bez spížních základů' : 'Celá akční balení'}
             </p>
           </div>
-          <div className="rounded-[20px] bg-white/14 px-3 py-3 backdrop-blur-xs sm:px-4 sm:py-3.5">
+          <div className="rounded-[20px] bg-white/14 px-3 py-3 sm:px-4 sm:py-3.5">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-xs">
               Osoba / den
             </p>
             <p className="mt-1 text-lg font-extrabold tabular-nums text-white sm:text-2xl">
-              <AnimatedNumber value={summary.perPersonPerDay} format={(v) => czk(v)} />
+              <AnimatedNumber value={summary.perPersonPerDay} duration={0.25} format={(v) => czk(v)} />
             </p>
             <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">Dle spotřeby</p>
           </div>
-          <div className="rounded-[20px] bg-white/18 px-3 py-3 backdrop-blur-xs sm:px-4 sm:py-3.5">
+          <div className="rounded-[20px] bg-white/18 px-3 py-3 sm:px-4 sm:py-3.5">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80 sm:text-xs">
               Úspora v akcích
             </p>
             <p className="mt-1 text-lg font-extrabold tabular-nums text-[#B4F5C8] sm:text-2xl">
-              <AnimatedNumber value={summary.savings} format={(v) => czk(v)} />
+              <AnimatedNumber value={summary.savings} duration={0.25} format={(v) => czk(v)} />
             </p>
             <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">Oproti regálovým cenám</p>
           </div>
@@ -270,18 +532,140 @@ export function ShoppingView({
       </div>
 
       {/* Stav: Vše nakoupeno */}
-      {activeItems.length === 0 && completedItems.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="card flex flex-col items-center p-6 text-center"
-        >
-          <span className="mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-[var(--brand-50)] text-[var(--brand-700)]">
-            <CheckCircle2 className="h-6 w-6" />
-          </span>
-          <h3 className="text-base font-bold text-[var(--text-main)]">Všechno je v košíku</h3>
-          <p className="mt-0.5 text-xs text-[var(--text-muted)]">Všechny položky ze seznamu máte odškrtnuté.</p>
-        </motion.div>
+      <AnimatePresence>
+        {activeItems.length === 0 && completedItems.length > 0 && (
+          <motion.div
+            key="shopping-all-done"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 12 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -8 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            className="card flex flex-col items-center p-6 sm:p-8 text-center"
+          >
+            <span className="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-[var(--brand-50)] text-[var(--brand-700)]">
+              <svg viewBox="0 0 36 36" className="h-8 w-8" fill="none" aria-hidden="true">
+                <motion.circle
+                  cx="18"
+                  cy="18"
+                  r="14"
+                  stroke="currentColor"
+                  strokeWidth="2.25"
+                  strokeOpacity="0.28"
+                  initial={{ pathLength: prefersReducedMotion ? 1 : 0, opacity: prefersReducedMotion ? 1 : 0 }}
+                  animate={{ pathLength: 1, opacity: 1 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.35, ease: [0.16, 1, 0.3, 1] }}
+                />
+                <motion.path
+                  d="M11.5 18.5L16 23L25 13.5"
+                  stroke="currentColor"
+                  strokeWidth="2.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  initial={{ pathLength: prefersReducedMotion ? 1 : 0, opacity: prefersReducedMotion ? 1 : 0 }}
+                  animate={{ pathLength: 1, opacity: 1 }}
+                  transition={{
+                    duration: prefersReducedMotion ? 0 : 0.32,
+                    delay: prefersReducedMotion ? 0 : 0.14,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                />
+              </svg>
+            </span>
+            <h3 className="text-lg font-semibold text-[var(--text-main)]">Vše nakoupeno</h3>
+            <p className="mt-1 text-xs text-[var(--text-muted)] sm:text-sm">
+              Všech {completedItems.length}{' '}
+              {completedItems.length === 1 ? 'položka' : completedItems.length < 5 ? 'položky' : 'položek'} ze seznamu máte v košíku.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {summary.savings > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-50)] px-3.5 py-1.5 text-xs font-semibold text-[var(--brand-700)] tabular-nums">
+                  <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                  Ušetřeno celkem:{' '}
+                  <AnimatedNumber value={summary.savings} duration={0.25} format={(v) => czk(v)} />
+                </span>
+              )}
+              <span className="inline-flex items-center rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-muted)] tabular-nums">
+                Celkem v košíku:{' '}
+                <AnimatedNumber value={summary.total} duration={0.25} format={(v) => czk(v)} />
+              </span>
+            </div>
+
+            {checkedLeftovers.length > 0 && (
+              <div className="mt-5 w-full max-w-lg rounded-2xl border border-[var(--brand-200)] bg-[var(--brand-50)] p-4 text-left">
+                <div className="flex items-center gap-2 text-xs font-bold text-[var(--brand-700)]">
+                  <Home className="h-3.5 w-3.5 shrink-0" />
+                  <span>Přebytky ze zakoupených balení se uloží do „Co mám doma“ na příště:</span>
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {checkedLeftovers.map((leftover) => (
+                    <span
+                      key={leftover.key}
+                      className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-card)] px-2.5 py-1 text-xs font-semibold text-[var(--brand-700)] ring-1 ring-inset ring-[var(--brand-200)] tabular-nums"
+                    >
+                      + {leftover.name}: {formatGramsHuman(leftover.leftoverGrams)}
+                    </span>
+                  ))}
+                </div>
+                {(onApplyLeftoversAndNextPlan || onApplyLeftoversOnly) && (
+                  <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                    {onApplyLeftoversAndNextPlan && (
+                      <button
+                        type="button"
+                        onClick={onApplyLeftoversAndNextPlan}
+                        className="btn-primary h-10 px-4 text-xs"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>Uložit zbytky a naplánovat další týden</span>
+                      </button>
+                    )}
+                    {onApplyLeftoversOnly && (
+                      <button
+                        type="button"
+                        onClick={onApplyLeftoversOnly}
+                        className="btn-ghost h-10 px-3.5 text-xs"
+                      >
+                        Jen uložit do zásob
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Průběžný přehled přebytků z odškrtnutých položek během nákupu */}
+      {activeItems.length > 0 && checkedLeftovers.length > 0 && (
+        <section className="rounded-2xl border border-[var(--brand-200)] bg-[var(--brand-50)] px-4 py-3 text-xs text-[var(--brand-700)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <Home className="h-3.5 w-3.5 shrink-0" />
+              <span>Z košíku zbyde doma na příště:</span>
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {onApplyLeftoversOnly && (
+                <button
+                  type="button"
+                  onClick={onApplyLeftoversOnly}
+                  className="font-bold underline underline-offset-2 hover:opacity-80"
+                >
+                  Přidat do „Co mám doma“ hned
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {checkedLeftovers.map((leftover) => (
+              <span
+                key={leftover.key}
+                className="inline-flex items-center rounded-full bg-[var(--bg-card)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-700)] ring-1 ring-inset ring-[var(--brand-200)] tabular-nums"
+              >
+                + {leftover.name}: {formatGramsHuman(leftover.leftoverGrams)}
+              </span>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Filtr obchodů s plynulou pilulkou */}
@@ -303,29 +687,22 @@ export function ShoppingView({
                 type="button"
                 onClick={() => setSelectedStore(tab.store)}
                 className={cx(
-                  'relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors active:scale-95',
+                  'relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-95',
                   active
-                    ? 'text-white'
+                    ? 'bg-[var(--brand-600)] text-white shadow-2xs'
                     : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-hairline)] hover:text-[var(--text-main)]',
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="shopping-store-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[var(--brand-600)]"
-                  />
-                )}
                 {tab.dot ? (
                   <span
-                    className="relative z-10 h-2 w-2 rounded-full"
+                    className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: active ? '#ffffff' : tab.dot }}
                     aria-hidden="true"
                   />
                 ) : (
-                  <Store className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                  <Store className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span className="relative z-10">{tab.label}</span>
+                <span>{tab.label}</span>
               </button>
             );
           })}
@@ -381,72 +758,86 @@ export function ShoppingView({
                       </div>
 
                       <ul className="relative divide-y divide-[var(--border-hairline)]">
-                        <AnimatePresence mode="popLayout" initial={false}>
                           {dept.items.map((item) => {
-                            const isPopping = poppingKeys.has(item.key);
+                            const isEditing = editingKey === item.key;
                             return (
-                            <motion.li
-                              key={item.key}
-                              layout
-                              initial={{ opacity: 0, scale: 0.98 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              exit={{ opacity: 0, x: 18, scale: 0.96 }}
-                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => checkOffWithPop(item.key)}
-                                className="group flex min-h-[52px] w-full items-center gap-3.5 rounded-2xl px-2.5 py-2.5 text-left transition hover:bg-[var(--bg-elevated)] active:scale-[0.985]"
-                              >
-                                {/* iOS Reminders kruhový checkbox s pružinovým odškrtnutím */}
-                                <motion.span
-                                  aria-hidden="true"
-                                  animate={isPopping ? { scale: [1, 1.24, 1] } : { scale: 1 }}
-                                  transition={springBouncy}
-                                  className={cx(
-                                    'grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition-colors',
-                                    isPopping
-                                      ? 'border-[var(--brand-600)] bg-[var(--brand-600)] text-white'
-                                      : 'border-[var(--border-strong)] group-hover:border-[var(--brand-600)]',
-                                  )}
+                            <li key={item.key}>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => checkOffInstant(item.key)}
+                                  className="group flex min-h-[52px] min-w-0 flex-1 items-center gap-3.5 rounded-2xl px-2.5 py-2.5 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-[var(--bg-elevated)] active:scale-[0.985]"
                                 >
-                                  {isPopping && <Check className="h-3.5 w-3.5" />}
-                                </motion.span>
-                                <span className={cx('min-w-0 flex-1 text-sm transition-opacity', isPopping && 'line-through opacity-55')}>
-                                  <span className="flex flex-wrap items-baseline gap-x-1.5">
-                                    <span className="font-semibold text-[var(--text-main)]">{item.name}</span>
-                                    <span className="font-bold text-[var(--text-main)] tabular-nums">
-                                      · {item.deal && item.packs ? `${item.packs}× ${item.deal.unitLabel}` : item.amountLabel}
+                                  <span
+                                    aria-hidden="true"
+                                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-[var(--border-strong)] transition-colors duration-150 group-hover:border-[var(--brand-600)]"
+                                  />
+                                  <span className="min-w-0 flex-1 text-sm">
+                                    <span className="flex flex-wrap items-baseline gap-x-1.5">
+                                      <span className="font-semibold text-[var(--text-main)]">
+                                        {item.name}
+                                      </span>
+                                      <span className="font-bold text-[var(--text-main)] tabular-nums">
+                                        · {item.deal && item.packs ? `${item.packs}× ${item.deal.unitLabel}` : item.amountLabel}
+                                      </span>
+                                    </span>
+
+                                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
+                                      {(item.leftoverGrams > 0 || (item.deal && item.packs)) && (
+                                        <span>Spotřeba: {formatGramsHuman(item.grams)}</span>
+                                      )}
+                                      {item.deal && (
+                                        <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-amber-fg)]">
+                                          <Tag className="h-3 w-3 shrink-0" />
+                                          {item.packs
+                                            ? `${item.deal.store} (${czk(item.deal.price, true)}/ks)`
+                                            : `${item.deal.store}: ${czk(item.deal.price, true)} / ${item.deal.unitLabel}`}
+                                        </span>
+                                      )}
+                                      {item.homeUsedGrams && (
+                                        <span className="inline-flex items-center gap-1 font-medium text-[var(--brand-700)]">
+                                          <Home className="h-3 w-3 shrink-0" /> −{formatGramsHuman(item.homeUsedGrams)} doma
+                                        </span>
+                                      )}
+                                      {item.leftoverGrams > 0 && (
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-50)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-700)] tabular-nums">
+                                          <Home className="h-2.5 w-2.5 shrink-0" /> +{formatGramsHuman(item.leftoverGrams)} na příště
+                                        </span>
+                                      )}
                                     </span>
                                   </span>
-
-                                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
-                                    {item.deal && item.packs && (
-                                      <span>Potřeba: {item.amountLabel}</span>
-                                    )}
-                                    {item.deal && (
-                                      <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-amber-fg)]">
-                                        <Tag className="h-3 w-3 shrink-0" />
-                                        {item.packs
-                                          ? `${item.deal.store} (${czk(item.deal.price, true)}/ks)`
-                                          : `${item.deal.store}: ${czk(item.deal.price, true)} / ${item.deal.unitLabel}`}
-                                      </span>
-                                    )}
-                                    {item.homeUsedGrams && (
-                                      <span className="inline-flex items-center gap-1 font-medium text-[var(--brand-700)]">
-                                        <Home className="h-3 w-3 shrink-0" /> −{item.homeUsedGrams} g doma
-                                      </span>
-                                    )}
+                                  <span className="shrink-0 text-right text-sm font-bold text-[var(--text-main)] tabular-nums">
+                                    {czk(item.price)}
                                   </span>
-                                </span>
-                                <span className="shrink-0 text-right text-sm font-bold text-[var(--text-main)] tabular-nums">
-                                  {czk(item.price)}
-                                </span>
-                              </button>
-                            </motion.li>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingKey(isEditing ? null : item.key)}
+                                  title="Upravit skutečně koupenou hmotnost"
+                                  aria-label={`Upravit koupenou hmotnost pro ${item.name}`}
+                                  aria-expanded={isEditing}
+                                  className={cx(
+                                    'grid h-9 w-9 shrink-0 place-items-center rounded-xl transition active:scale-95',
+                                    isEditing || item.isBoughtCustom
+                                      ? 'bg-[var(--brand-50)] text-[var(--brand-700)]'
+                                      : 'text-[var(--text-faint)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]',
+                                  )}
+                                >
+                                  <Scale className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+
+                              {isEditing && (
+                                <BoughtWeightEditor
+                                  item={item}
+                                  onUpdate={updateBoughtOverride}
+                                  onDone={() => setEditingKey(null)}
+                                />
+                              )}
+                            </li>
                             );
                           })}
-                        </AnimatePresence>
                       </ul>
                     </div>
                     );
@@ -488,29 +879,36 @@ export function ShoppingView({
           <AnimatePresence initial={false}>
             {showCompleted && (
               <motion.ul
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                style={{ overflow: 'hidden' }}
-                className="divide-y divide-[var(--border-hairline)]"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.14 }}
+                className="relative divide-y divide-[var(--border-hairline)]"
               >
                 {completedItems.map((item) => (
                   <li key={item.key}>
                     <button
                       type="button"
-                      onClick={() => toggle(item.key)}
-                      className="flex min-h-[50px] w-full items-center gap-3.5 px-4 py-2.5 text-left opacity-55 transition hover:opacity-85"
+                      onClick={() => {
+                        haptic(6);
+                        toggle(item.key);
+                      }}
+                      className="flex min-h-[50px] w-full items-center gap-3.5 px-4 py-2.5 text-left opacity-55 transition-[transform,opacity] duration-150 hover:opacity-85 active:scale-[0.985]"
                     >
                       <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--brand-600)] text-white">
                         <Check className="h-3.5 w-3.5" />
                       </span>
-                      <span className="min-w-0 flex-1 text-sm line-through text-[var(--text-muted)]">
-                        <span className="font-medium">{item.name}</span>
-                        <span className="text-[var(--text-faint)]"> · {item.amountLabel}</span>
+                      <span className="min-w-0 flex-1 text-sm text-[var(--text-muted)]">
+                        <span className="line-through font-medium">{item.name}</span>
+                        <span className="line-through text-[var(--text-faint)]"> · {item.amountLabel}</span>
                         <span className="ml-2 text-xs text-[var(--text-faint)] font-normal">
                           ({item.deal?.store ?? 'Běžný nákup'})
                         </span>
+                        {item.leftoverGrams > 0 && (
+                          <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-[var(--brand-50)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-700)] tabular-nums">
+                            +{formatGramsHuman(item.leftoverGrams)} → Co mám doma
+                          </span>
+                        )}
                       </span>
                       <span className="shrink-0 text-right text-sm font-semibold line-through text-[var(--text-faint)] tabular-nums">
                         {czk(item.price)}

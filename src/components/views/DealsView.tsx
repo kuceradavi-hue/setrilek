@@ -1,13 +1,14 @@
 import { CheckCircle2, MapPin, Plus, RotateCcw, Trash2, UploadCloud, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { INGREDIENTS } from '../../data/ingredients';
 import kupiDealsData from '../../data/kupiDeals.json';
 import type { Deal, NutritionCategory, UserProfile } from '../../types';
 import { cx, czk, discountPct } from '../../lib/format';
-import { haptic, staggerDelay } from '../../lib/motion';
+import { haptic } from '../../lib/motion';
 import { CZECH_LOCATIONS } from '../../lib/presets';
 import { FlyerUpload } from '../FlyerUpload';
+import { SetrilekMascot } from '../DishMedallion';
 import { Sheet } from '../Sheet';
 
 const NUTR_CATS: ('all' | NutritionCategory)[] = ['all', 'bílkoviny', 'sacharidy', 'tuky', 'zelenina/ovoce'];
@@ -31,13 +32,32 @@ export function DealsView({
   const [catFilter, setCatFilter] = useState<'all' | NutritionCategory>('all');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [showUploadDrawer, setShowUploadDrawer] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(18);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      startTransition(() => setVisibleLimit(1000));
+    });
+    return () => {
+      cancelAnimationFrame(id);
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
 
   const currentLoc = profile?.location || 'Celá ČR (hlavní letáky)';
 
   const handleDownloadByLocation = () => {
     onAddDeals(kupiDealsData as Deal[]);
-    setFeedback(`Staženy aktuální akce pro lokalitu ${currentLoc} (${kupiDealsData.length} položek).`);
-    setTimeout(() => setFeedback(null), 5000);
+    setFeedback(`Načteny aktuální akce pro lokalitu ${currentLoc} (${kupiDealsData.length} položek).`);
+    if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 5000);
+  };
+
+  const handleReset = () => {
+    onResetDeals();
   };
 
   const stores = useMemo(() => ['all', ...Array.from(new Set(deals.map((d) => d.store)))], [deals]);
@@ -104,7 +124,7 @@ export function DealsView({
           <button
             type="button"
             className="btn-ghost h-10 min-h-[40px] w-10 px-0 sm:w-auto sm:px-3.5 text-xs"
-            onClick={onResetDeals}
+            onClick={handleReset}
             aria-label="Obnovit výchozí slevy"
             title="Vrátí základní letákové slevy"
           >
@@ -131,7 +151,7 @@ export function DealsView({
       {/* Zaoblený souhrn akcí v letácích */}
       <div className="hero-surface p-4 sm:p-5">
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-[20px] bg-white/12 px-4 py-3.5 backdrop-blur-[2px]">
+          <div className="rounded-[20px] bg-white/14 px-4 py-3.5">
             <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75">
               Akční položky
             </span>
@@ -139,7 +159,7 @@ export function DealsView({
               {deals.length}
             </p>
           </div>
-          <div className="rounded-[20px] bg-white/12 px-4 py-3.5 backdrop-blur-[2px]">
+          <div className="rounded-[20px] bg-white/14 px-4 py-3.5">
             <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75">
               Zapojené obchody
             </span>
@@ -147,7 +167,7 @@ export function DealsView({
               {Math.max(0, stores.length - 1)}
             </p>
           </div>
-          <div className="rounded-[20px] bg-white/12 px-4 py-3.5 backdrop-blur-[2px]">
+          <div className="rounded-[20px] bg-white/14 px-4 py-3.5">
             <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75">
               Průměrná sleva
             </span>
@@ -207,20 +227,13 @@ export function DealsView({
                 type="button"
                 onClick={() => setStoreFilter(s)}
                 className={cx(
-                  'relative min-h-[36px] shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold transition-colors',
+                  'min-h-[36px] shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-95',
                   active
-                    ? 'text-white'
+                    ? 'bg-[var(--brand-600)] text-white shadow-2xs'
                     : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-hairline)] hover:text-[var(--text-main)]',
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="deals-store-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[var(--brand-600)]"
-                  />
-                )}
-                <span className="relative z-10">{s === 'all' ? 'Všechny obchody' : s}</span>
+                {s === 'all' ? 'Všechny obchody' : s}
               </button>
             );
           })}
@@ -235,42 +248,51 @@ export function DealsView({
                 type="button"
                 onClick={() => setCatFilter(c)}
                 className={cx(
-                  'relative min-h-[34px] shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                  'min-h-[34px] shrink-0 rounded-full px-3 py-1 text-xs transition-[background-color,color,transform] duration-150 active:scale-95',
                   active
-                    ? 'text-[var(--brand-700)] font-semibold'
-                    : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]',
+                    ? 'bg-[var(--brand-50)] font-semibold text-[var(--brand-700)] ring-1 ring-[var(--brand-200)]'
+                    : 'bg-[var(--bg-subtle)] font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]',
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="deals-cat-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[var(--brand-50)] ring-1 ring-[var(--brand-200)]"
-                  />
-                )}
-                <span className="relative z-10">{c === 'all' ? 'Všechny kategorie' : c}</span>
+                {c === 'all' ? 'Všechny kategorie' : c}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Grid slev */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <AnimatePresence mode="popLayout" initial={false}>
-        {filtered.map((d, idx) => {
-          const disc = discountPct(d.price, d.originalPrice);
-          const ing = d.ingredientKey ? INGREDIENTS[d.ingredientKey] : undefined;
-          return (
-            <motion.div
-              key={d.id}
-              layout="position"
-              initial={{ opacity: 0, y: 10, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.94 }}
-              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1], delay: staggerDelay(idx, 0.025, 9) }}
-              className="card card-interactive flex flex-col justify-between p-5"
-            >
+      {/* Grid slev nebo prázdný stav */}
+      {filtered.length === 0 ? (
+        <div className="card flex flex-col items-center gap-3 p-10 text-center">
+          <SetrilekMascot size="md" />
+          <div>
+            <h3 className="text-base font-semibold text-[var(--text-main)]">Žádné akční položky pro tento filtr</h3>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              Zkuste vybrat jiný supermarket nebo kategorii surovin.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setStoreFilter('all');
+              setCatFilter('all');
+            }}
+            className="btn-soft text-xs"
+          >
+            Zobrazit všechny slevy
+          </button>
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 fade-in-panel">
+          {filtered.slice(0, visibleLimit).map((d, idx) => {
+            const disc = discountPct(d.price, d.originalPrice);
+            const ing = d.ingredientKey ? INGREDIENTS[d.ingredientKey] : undefined;
+            return (
+              <div
+                key={d.id}
+                style={{ '--stagger-idx': Math.min(idx, 11) } as CSSProperties}
+                className="card card-interactive card-stagger flex flex-col justify-between p-5"
+              >
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="chip bg-[var(--bg-subtle)] text-[var(--text-main)]">{d.store}</span>
@@ -315,11 +337,11 @@ export function DealsView({
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-            </motion.div>
-          );
-        })}
-        </AnimatePresence>
-      </div>
+            </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

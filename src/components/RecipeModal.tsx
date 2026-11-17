@@ -3,33 +3,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import type { PlannedMeal } from '../types';
 import { cx, czk, discountPct, num } from '../lib/format';
-import { haptic, springBouncy, staggerDelay } from '../lib/motion';
+import { haptic, springBouncy } from '../lib/motion';
+import { cleanAndMergeSteps } from '../lib/planner';
 import { RECIPES } from '../data/recipes';
 import { DishMedallion } from './DishMedallion';
 import { FavoriteHeart } from './FavoriteHeart';
 import { Sheet } from './Sheet';
-
-export function cleanAndMergeSteps(rawSteps: string[]): string[] {
-  if (!rawSteps || rawSteps.length === 0) return [];
-  const merged: string[] = [];
-  for (const step of rawSteps) {
-    const trimmed = step.trim();
-    if (!trimmed) continue;
-    const firstChar = trimmed[0];
-    const isContinuation =
-      firstChar &&
-      firstChar === firstChar.toLowerCase() &&
-      firstChar !== firstChar.toUpperCase() &&
-      !/^https?:\/\//i.test(trimmed);
-
-    if (isContinuation && merged.length > 0) {
-      merged[merged.length - 1] = `${merged[merged.length - 1]} ${trimmed}`;
-    } else {
-      merged.push(trimmed);
-    }
-  }
-  return merged;
-}
 
 function PastelMacroCard({
   label,
@@ -95,7 +74,6 @@ interface Props {
   persons: number;
   isFavorite?: boolean;
   isHidden?: boolean;
-  layoutId?: string;
   onToggleFavorite?: (recipeId: string) => void;
   onToggleHide?: (recipeId: string) => void;
   onClose: () => void;
@@ -106,7 +84,6 @@ export function RecipeModal({
   persons,
   isFavorite,
   isHidden,
-  layoutId,
   onToggleFavorite,
   onToggleHide,
   onClose,
@@ -223,7 +200,6 @@ export function RecipeModal({
     <Sheet
       onClose={onClose}
       labelledBy="recipe-dialog-title"
-      layoutId={layoutId}
       header={header}
       footer={footer}
       bodyClassName="space-y-5 px-5 pt-2 pb-6 sm:px-6"
@@ -372,18 +348,13 @@ export function RecipeModal({
             </div>
 
             <ul className="grouped-list">
-              {meal.ingredients.map((ing, ingIdx) => {
+              {meal.ingredients.map((ing) => {
                 const done = checkedIngredients.has(ing.key);
                 const scaledGrams = Math.round(ing.grams * persons);
                 const disc = ing.deal && discountPct(ing.deal.price, ing.deal.originalPrice);
 
                 return (
-                  <motion.li
-                    key={ing.key}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1], delay: 0.05 + staggerDelay(ingIdx, 0.035) }}
-                  >
+                  <li key={ing.key}>
                     <label className="flex min-h-[48px] cursor-pointer items-start gap-3 px-3.5 py-2.5 text-sm transition hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-subtle)]">
                       <input
                         type="checkbox"
@@ -425,7 +396,7 @@ export function RecipeModal({
                         ~{czk(ing.cost * persons)}
                       </span>
                     </label>
-                  </motion.li>
+                  </li>
                 );
               })}
             </ul>
@@ -451,17 +422,14 @@ export function RecipeModal({
               {activeSteps.map((step, idx) => {
                 const done = checkedSteps.has(idx);
                 return (
-                  <motion.li
+                  <li
                     key={idx}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1], delay: staggerDelay(idx, 0.04) }}
                     onClick={() => {
                       haptic(done ? 6 : [6, 24, 8]);
                       toggleStep(idx);
                     }}
                     className={cx(
-                      'flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-colors active:scale-[0.99]',
+                      'flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-[background-color,border-color,transform] duration-150 active:scale-[0.99]',
                       done
                         ? 'border-transparent bg-[var(--brand-50)] text-[var(--text-faint)]'
                         : 'border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-main)] hover:border-[var(--border-strong)]',
@@ -469,25 +437,18 @@ export function RecipeModal({
                   >
                     <span
                       className={cx(
-                        'grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold transition-colors',
-                        done ? 'bg-[var(--brand-600)] text-white' : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
+                        'grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold transition-[background-color,color,transform] duration-150',
+                        done
+                          ? 'scale-105 bg-[var(--brand-600)] text-white'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
                       )}
                     >
-                      <AnimatePresence mode="popLayout" initial={false}>
-                        <motion.span
-                          key={done ? 'done' : 'num'}
-                          initial={{ scale: 0.3, opacity: 0, rotate: done ? -45 : 0 }}
-                          animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                          exit={{ scale: 0.3, opacity: 0 }}
-                          transition={springBouncy}
-                          className="inline-flex"
-                        >
-                          {done ? <Check className="h-3.5 w-3.5" /> : idx + 1}
-                        </motion.span>
-                      </AnimatePresence>
+                      <span className="inline-flex transition-transform duration-150">
+                        {done ? <Check className="h-3.5 w-3.5" /> : idx + 1}
+                      </span>
                     </span>
-                    <span className={cx('text-sm leading-relaxed transition-colors', done && 'line-through')}>{step}</span>
-                  </motion.li>
+                    <span className={cx('text-sm leading-relaxed transition-colors duration-150', done && 'line-through')}>{step}</span>
+                  </li>
                 );
               })}
             </ol>

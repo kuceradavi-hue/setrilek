@@ -1,6 +1,6 @@
 import type { DayPlan, Deal, MealPlan, MealSlot, PlannedMeal, UserProfile } from '../../types';
 import { matchIngredient } from '../blacklist';
-import { generateMealPlan, sumNutrition, validatePlan } from '../planner';
+import { buildDealIndex, generateMealPlan, sumNutrition, validatePlan } from '../planner';
 import { SLOT_LABEL, computeTargets } from '../presets';
 import {
   type FlyerParseResult,
@@ -79,12 +79,19 @@ interface LLMMealPlanResponse {
 
 /** Převede odpověď LLM na MealPlan (dopočítá ceny a vazby na akce). */
 export function fromLLMResponse(json: LLMMealPlanResponse, profile: UserProfile, deals: Deal[]): MealPlan {
-  const dealById = new Map(deals.map((d) => [d.id, d]));
+  if (!json || !Array.isArray(json.days) || json.days.length !== profile.days) {
+    throw new Error(`Neplatná odpověď LLM (očekáváno ${profile.days} dnů, přišlo ${Array.isArray(json?.days) ? json.days.length : 0}).`);
+  }
+
+  const allowedDeals =
+    profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
+  const dealById = new Map(allowedDeals.map((d) => [d.id, d]));
+  const dealIndex = buildDealIndex(allowedDeals);
   const days: DayPlan[] = json.days.map((d) => {
-    const meals: PlannedMeal[] = d.meals.map((m) => {
-      const ingredients = m.ingredients.map((ri) => {
+    const meals: PlannedMeal[] = (Array.isArray(d.meals) ? d.meals : []).map((m) => {
+      const ingredients = (Array.isArray(m.ingredients) ? m.ingredients : []).map((ri) => {
         const known = matchIngredient(ri.name);
-        const deal = (ri.dealId && dealById.get(ri.dealId)) || deals.find((x) => known && x.ingredientKey === known.key);
+        const deal = (ri.dealId && dealById.get(ri.dealId)) || (known ? dealIndex.get(known.key) : undefined);
         const ppg = deal ? deal.price / deal.packGrams : (known?.pricePerKg ?? 150) / 1000;
         return {
           key: known?.key ?? `llm:${ri.name}`,
@@ -106,7 +113,7 @@ export function fromLLMResponse(json: LLMMealPlanResponse, profile: UserProfile,
         prepMinutes: m.prepMinutes,
         nutrition: { kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat },
         ingredients,
-        steps: m.steps,
+        steps: Array.isArray(m.steps) ? m.steps : [],
         cost: Math.round(ingredients.reduce((s, i) => s + i.cost, 0) * 100) / 100,
       };
     });
@@ -133,6 +140,7 @@ export async function requestMealPlan(profile: UserProfile, deals: Deal[], seed 
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...prompt, responseSchema: MEAL_PLAN_SCHEMA }),
+      signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(25000) : undefined,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const plan = fromLLMResponse((await res.json()) as LLMMealPlanResponse, profile, deals);
