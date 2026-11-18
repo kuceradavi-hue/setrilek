@@ -1,4 +1,4 @@
-import { CheckCircle2, MapPin, Plus, RotateCcw, Trash2, UploadCloud, X } from 'lucide-react';
+import { CheckCircle2, Plus, RotateCcw, Trash2, UploadCloud, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { INGREDIENTS } from '../../data/ingredients';
@@ -6,7 +6,6 @@ import kupiDealsData from '../../data/kupiDeals.json';
 import type { Deal, NutritionCategory, UserProfile } from '../../types';
 import { cx, czk, discountPct } from '../../lib/format';
 import { haptic } from '../../lib/motion';
-import { CZECH_LOCATIONS } from '../../lib/presets';
 import { FlyerUpload } from '../FlyerUpload';
 import { SetrilekMascot } from '../DishMedallion';
 import { Sheet } from '../Sheet';
@@ -15,8 +14,6 @@ const NUTR_CATS: ('all' | NutritionCategory)[] = ['all', 'bílkoviny', 'sacharid
 
 export function DealsView({
   deals,
-  profile,
-  onProfile,
   onAddDeals,
   onRemoveDeal,
   onResetDeals,
@@ -47,17 +44,25 @@ export function DealsView({
     };
   }, []);
 
-  const currentLoc = profile?.location || 'Celá ČR (hlavní letáky)';
+  const updatedLabel = useMemo(() => {
+    const firstWithDate =
+      deals.find((d) => d.updatedAt) ??
+      (kupiDealsData as Deal[]).find((d) => d.updatedAt) ??
+      (kupiDealsData as Deal[]).find((d) => d.validUntil) ??
+      deals[0];
+    const iso = firstWithDate?.updatedAt ?? firstWithDate?.validUntil;
+    if (!iso) return 'aktuálně';
+    const parsed = new Date(`${iso}T12:00:00`);
+    return Number.isNaN(parsed.getTime()) ? iso : parsed.toLocaleDateString('cs-CZ');
+  }, [deals]);
 
-  const handleDownloadByLocation = () => {
-    onAddDeals(kupiDealsData as Deal[]);
-    setFeedback(`Načteny aktuální akce pro lokalitu ${currentLoc} (${kupiDealsData.length} položek).`);
-    if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
-    feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 5000);
-  };
-
-  const handleReset = () => {
+  const handleRefresh = () => {
+    haptic(6);
     onResetDeals();
+    onAddDeals(kupiDealsData as Deal[]);
+    setFeedback(`Obnoveny aktuální slevy (${deals.length} položek).`);
+    if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 4000);
   };
 
   const stores = useMemo(() => ['all', ...Array.from(new Set(deals.map((d) => d.store)))], [deals]);
@@ -75,63 +80,34 @@ export function DealsView({
 
   return (
     <div className="space-y-5">
-      {/* Hlavička */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      {/* Čistá dvousložková hlavička: stav aktuálnosti + jedno hlavní tlačítko nahrání */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-2xl">
             Letáky & Slevy
           </h1>
-          <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
-            Aktivní akce s přesnou gramáží balení: <strong className="tabular-nums text-[var(--text-main)]">{deals.length}</strong> položek
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)] sm:text-sm">
+            <span>Aktuální letáky · aktualizováno {updatedLabel}</span>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              aria-label="Obnovit aktuální slevy z letáků"
+              title="Obnovit aktuální slevy"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--brand-700)] active:scale-95"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {onProfile && (
-            <div className="flex h-10 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3">
-              <MapPin className="h-3.5 w-3.5 text-[var(--brand-700)] shrink-0" />
-              <select
-                aria-label="Lokalita pro letáky"
-                value={currentLoc}
-                onChange={(e) => onProfile({ location: e.target.value })}
-                className="max-w-[160px] cursor-pointer bg-transparent text-xs font-semibold text-[var(--text-main)] outline-none"
-              >
-                {CZECH_LOCATIONS.map((loc) => (
-                  <option key={loc} value={loc}>
-                    {loc}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          <button
-            type="button"
-            className="btn-primary h-10 min-h-[40px] px-4 text-xs"
-            onClick={() => setShowUploadDrawer(true)}
-          >
-            <Plus className="h-4 w-4" />
-            Nahrát leták
-          </button>
-          <button
-            type="button"
-            className="btn-ghost h-10 min-h-[40px] px-3.5 text-xs"
-            onClick={handleDownloadByLocation}
-            title="Stáhne aktuální akční slevy pro vybrané město"
-          >
-            <MapPin className="h-3.5 w-3.5 text-[var(--brand-700)]" />
-            <span>Stáhnout</span>
-          </button>
-          <button
-            type="button"
-            className="btn-ghost h-10 min-h-[40px] w-10 px-0 sm:w-auto sm:px-3.5 text-xs"
-            onClick={handleReset}
-            aria-label="Obnovit výchozí slevy"
-            title="Vrátí základní letákové slevy"
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span className="hidden sm:inline">Obnovit</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="btn-primary h-10 min-h-[40px] shrink-0 px-4 text-xs"
+          onClick={() => setShowUploadDrawer(true)}
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>Nahrát vlastní leták</span>
+        </button>
       </div>
 
       <AnimatePresence>

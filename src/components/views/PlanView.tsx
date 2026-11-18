@@ -5,7 +5,6 @@ import {
   ChevronRight,
   FileDown,
   Heart,
-  MapPin,
   RotateCcw,
   ShoppingCart,
   Shuffle,
@@ -19,6 +18,7 @@ import { cx, czk, num } from '../../lib/format';
 import { springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { exportPlanToPDF } from '../../lib/pdfExport';
 import { planSaleShare } from '../../lib/planner';
+import { resolveCookingMode, resolveMealPrepDays } from '../../lib/presets';
 import type { ShoppingSummary } from '../../lib/shopping';
 import { AnimatedNumber } from '../AnimatedNumber';
 import { DaySummary } from '../DaySummary';
@@ -207,14 +207,14 @@ export function PlanView({
         </div>
       </div>
 
-      {/* Kompaktní stavový & nákupní pruh (všechny rychlé parametry + cena nákupu v jednom čistém řádku) */}
+      {/* Kompaktní stavový & nákupní pruh (3 klíčové údaje + rychlý odkaz na režim plánování) */}
       <div className="card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4">
         <button
           type="button"
           onClick={onNavigateProfile}
           disabled={!onNavigateProfile}
-          className="flex min-w-0 items-center gap-2 overflow-x-auto no-scrollbar text-left text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition disabled:cursor-default"
-          title="Upravit nastavení v osobním profilu"
+          className="inline-flex min-h-[36px] min-w-0 items-center gap-2 overflow-x-auto no-scrollbar rounded-full px-1 text-left text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-main)] active:scale-[0.98] disabled:cursor-default"
+          title="Upravit režim vaření, dny a počet osob"
         >
           <span className="inline-flex shrink-0 items-center gap-1">
             <UserRound className="h-3.5 w-3.5 text-[var(--brand-700)]" aria-hidden="true" />
@@ -222,21 +222,30 @@ export function PlanView({
               {profile.persons} {profile.persons === 1 ? 'osoba' : profile.persons < 5 ? 'osoby' : 'osob'}
             </span>
           </span>
-          <span className="text-[var(--text-faint)]">·</span>
+          <span className="text-[var(--text-faint)]" aria-hidden="true">·</span>
           <span className="inline-flex shrink-0 items-center gap-1">
             <CalendarDays className="h-3.5 w-3.5 text-[var(--text-faint)]" aria-hidden="true" />
-            <span>{profile.days}d</span>
+            <span>
+              {profile.days} {profile.days === 1 ? 'den' : profile.days < 5 ? 'dny' : 'dní'}
+            </span>
           </span>
-          <span className="text-[var(--text-faint)]">·</span>
-          <span className="inline-flex shrink-0 items-center gap-1">
-            <MapPin className="h-3.5 w-3.5 text-[var(--text-faint)]" aria-hidden="true" />
-            <span className="max-w-[110px] truncate">{(profile.location || 'Celá ČR').split(' (')[0]}</span>
+          <span className="text-[var(--text-faint)]" aria-hidden="true">·</span>
+          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--text-main)]">
+            <Utensils className="h-3.5 w-3.5 text-[var(--brand-700)]" aria-hidden="true" />
+            <span>
+              {(() => {
+                const mode = resolveCookingMode(profile);
+                if (mode === 'meal-prep') {
+                  const mpDays = resolveMealPrepDays(profile);
+                  return `Meal prep (${mpDays} ${mpDays < 5 ? 'dny' : 'dní'})`;
+                }
+                return mode === 'cook-once' ? 'Oběd na 2 dny' : 'Denně čerstvé';
+              })()}
+            </span>
           </span>
-          <span className="hidden sm:inline text-[var(--text-faint)]">·</span>
-          <span className="hidden sm:inline-flex shrink-0 items-center gap-1">
-            <Utensils className="h-3.5 w-3.5 text-[var(--text-faint)]" aria-hidden="true" />
-            <span>{profile.cookOnceEatTwice ? 'Oběd na 2 dny' : 'Denně čerstvé'}</span>
-          </span>
+          {onNavigateProfile && (
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-faint)]" aria-hidden="true" />
+          )}
         </button>
 
         {onNavigateShopping && (

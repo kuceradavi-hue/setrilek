@@ -85,6 +85,9 @@ export default function App() {
         days: profile.days,
         diet: profile.diet,
         cookOnceEatTwice: profile.cookOnceEatTwice,
+        cookingMode: profile.cookingMode,
+        mealPrepDays: profile.mealPrepDays,
+        mealPrepSlots: profile.mealPrepSlots,
         blacklist: profile.blacklist,
         stores: profile.stores,
         homeIngredients: profile.homeIngredients,
@@ -101,6 +104,9 @@ export default function App() {
       profile.days,
       profile.diet,
       profile.cookOnceEatTwice,
+      profile.cookingMode,
+      profile.mealPrepDays,
+      profile.mealPrepSlots,
       profile.blacklist,
       profile.stores,
       profile.homeIngredients,
@@ -364,7 +370,15 @@ export default function App() {
                 onProfile={updateProfile}
                 onResetFilters={handleResetFilters}
                 onNavigateShopping={() => setPage('shopping')}
-                onNavigateProfile={() => setPage('profile')}
+                onNavigateProfile={() => {
+                  setPage('profile');
+                  window.setTimeout(() => {
+                    document.getElementById('cooking-mode-section')?.scrollIntoView({
+                      behavior: reduceMotion ? 'auto' : 'smooth',
+                      block: 'center',
+                    });
+                  }, 80);
+                }}
                 shopSummary={shopSummary}
                 generating={generating}
               />

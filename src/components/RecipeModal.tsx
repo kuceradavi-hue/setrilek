@@ -204,6 +204,26 @@ export function RecipeModal({
       footer={footer}
       bodyClassName="space-y-5 px-5 pt-2 pb-6 sm:px-6"
     >
+      {/* Varianta pro meal prep várku nebo poznámka k ohřevu */}
+      {meal.mealPrepBatchSize && meal.mealPrepBatchSize > 1 && (
+        <div className="rounded-2xl bg-[var(--brand-50)] px-4 py-3 text-xs font-medium text-[var(--brand-700)]">
+          {meal.mealPrepDayIndex === 1 ? (
+            <span>
+              Příprava do krabiček: vaříte najednou{' '}
+              <strong className="font-bold tabular-nums">
+                {meal.mealPrepBatchSize * persons}{' '}
+                {meal.mealPrepBatchSize * persons < 5 ? 'porce' : 'porcí'}
+              </strong>{' '}
+              (na {meal.mealPrepBatchSize} {meal.mealPrepBatchSize < 5 ? 'dny' : 'dní'}). Suroviny níže jsou pro 1 vaření jedné porce – v Nákupu je už celá várka sečtená.
+            </span>
+          ) : (
+            <span>
+              {meal.zeroWasteBadge ?? `Krabička (${meal.mealPrepDayIndex}/${meal.mealPrepBatchSize})`} – stačí vytáhnout z lednice a ohřát nebo servírovat.
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Centrovaný zaoblený medailon, název a barevné pilulky */}
       <div className="text-center space-y-3">
         <motion.div

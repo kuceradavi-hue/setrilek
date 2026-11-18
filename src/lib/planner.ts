@@ -4,6 +4,7 @@ import type {
   DayPlan,
   Deal,
   MealPlan,
+  MealPrepSlot,
   MealSlot,
   Nutrition,
   PlannedIngredient,
@@ -14,7 +15,14 @@ import type {
   ValidationIssue,
 } from '../types';
 import { blockingTerm, getEffectiveBlacklist, isBlacklisted, normalize } from './blacklist';
-import { SLOT_CONFIG, SLOT_LABEL, computeTargets } from './presets';
+import {
+  SLOT_CONFIG,
+  SLOT_LABEL,
+  computeTargets,
+  resolveCookingMode,
+  resolveMealPrepDays,
+  resolveMealPrepSlots,
+} from './presets';
 
 // ---------------------------------------------------------------------------
 // Pomocné funkce
@@ -219,6 +227,8 @@ export const PORTION_CAPS: Record<string, { min: number; max: number }> = {
   mlete_mix: { min: 25, max: 240 },
   veprova_panenka: { min: 25, max: 250 },
   veprova_krkovice: { min: 25, max: 230 },
+  veprova_kyta: { min: 25, max: 250 },
+  sunka: { min: 20, max: 160 },
   losos: { min: 20, max: 250 },
   treska: { min: 25, max: 260 },
   krevety: { min: 20, max: 240 },
@@ -236,6 +246,7 @@ export const PORTION_CAPS: Record<string, { min: number; max: number }> = {
   ryzove_nudle: { min: 15, max: 115 },
   kuskus: { min: 15, max: 115 },
   quinoa: { min: 15, max: 115 },
+  bulgur: { min: 15, max: 120 },
   cocka: { min: 15, max: 115 },
   cizrna: { min: 20, max: 200 },
   fazole_cervene: { min: 30, max: 260 },
@@ -250,6 +261,7 @@ export const PORTION_CAPS: Record<string, { min: number; max: number }> = {
   skyr: { min: 25, max: 350 },
   cottage: { min: 20, max: 260 },
   eidam: { min: 10, max: 80 },
+  balkansky_syr: { min: 15, max: 90 },
   mleko: { min: 25, max: 280 },
   maslo: { min: 3, max: 25 },
 
@@ -257,6 +269,7 @@ export const PORTION_CAPS: Record<string, { min: number; max: number }> = {
   olivovy_olej: { min: 3, max: 25 },
   arasidove_maslo: { min: 5, max: 40 },
   vlasske_orechy: { min: 5, max: 40 },
+  chia_seminka: { min: 4, max: 25 },
   avokado: { min: 15, max: 120 },
   pesto: { min: 5, max: 40 },
 
@@ -274,6 +287,7 @@ export const PORTION_CAPS: Record<string, { min: number; max: number }> = {
   cibule: { min: 5, max: 70 },
   cesnek: { min: 2, max: 15 },
   mrkev: { min: 15, max: 160 },
+  hrasek: { min: 15, max: 150 },
   fazolky: { min: 15, max: 190 },
   banan: { min: 30, max: 170 },
   jablko: { min: 30, max: 170 },
@@ -567,23 +581,51 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
     return 0.4 * sale + 0.35 * proteinScore + zeroWasteBonus + favBonus + homeBonus + meatScore + 0.15 * rng() - variety;
   };
 
+  const DAY_GENITIVE = ['z pondělí', 'z úterý', 'ze středy', 'ze čtvrtka', 'z pátku', 'ze soboty', 'z neděle'];
+  const cookingMode = resolveCookingMode(profile);
+  const mealPrepDays = resolveMealPrepDays(profile);
+  const mealPrepSlotsSet = new Set<MealPrepSlot>(resolveMealPrepSlots(profile));
+
   let previousLunchMeal: PlannedMeal | undefined;
+  let activeMealPrepBlock: Partial<Record<MealSlot, { meal: PlannedMeal; startDay: number; batchSize: number }>> = {};
 
   for (let d = 1; d <= profile.days; d++) {
     const chosen: (Recipe | undefined)[] = slots.map(() => undefined);
     const usedToday = new Set<string>();
 
+    const blockStartDay = Math.floor((d - 1) / mealPrepDays) * mealPrepDays + 1;
+    const dayInBlock = d - blockStartDay + 1;
+    const actualBatchSize = Math.min(mealPrepDays, profile.days - blockStartDay + 1);
+    if (cookingMode === 'meal-prep' && dayInBlock === 1) {
+      activeMealPrepBlock = {};
+    }
+
     // PILÍŘ 2: Cook Once, Eat Twice – Sudé dny mohou znovu použít oběd z předchozího dne
-    const isCookOnceDay = profile.cookOnceEatTwice && d % 2 === 0 && !!previousLunchMeal;
+    const isCookOnceDay = cookingMode === 'cook-once' && d % 2 === 0 && !!previousLunchMeal;
+
+    const isFixedSlot = (slot: MealSlot): boolean => {
+      if (slot === 'lunch' && isCookOnceDay) return true;
+      if (cookingMode === 'meal-prep' && dayInBlock >= 2 && !!activeMealPrepBlock[slot]) return true;
+      return false;
+    };
+
+    const isMealPrepCookSlot = (slot: MealSlot): boolean =>
+      cookingMode === 'meal-prep' && dayInBlock === 1 && mealPrepSlotsSet.has(slot as MealPrepSlot);
 
     slots.forEach(({ slot }, i) => {
-      if (slot === 'lunch' && isCookOnceDay && previousLunchMeal) {
-        // Oběd je zkopírován z předchozího dne
+      if (isFixedSlot(slot)) {
         return;
       }
 
       const candidates = recipes.filter((r) => r.type === slotType(slot) && !usedToday.has(r.id));
-      if (candidates.length === 0) {
+      const slotPool = isMealPrepCookSlot(slot)
+        ? (() => {
+            const mp = candidates.filter((r) => r.mealPrep);
+            return mp.length > 0 ? mp : candidates;
+          })()
+        : candidates;
+
+      if (slotPool.length === 0) {
         issues.push({
           level: 'error',
           kind: 'slot',
@@ -592,7 +634,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
         });
         return;
       }
-      const scored = candidates.map((r) => ({ r, s: score(r, d) }));
+      const scored = slotPool.map((r) => ({ r, s: score(r, d) }));
       const best = scored.reduce((a, b) => (b.s > a.s ? b : a)).r;
       chosen[i] = best;
       usedToday.add(best.id);
@@ -602,9 +644,22 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
     });
 
     // --- Optimalizace bílkovin výběrem alternativních receptů (s penalizací opakování!) ---
+    const fixedProteinForSlot = (slot: MealSlot): number => {
+      if (slot === 'lunch' && isCookOnceDay && previousLunchMeal) return previousLunchMeal.nutrition.protein;
+      if (cookingMode === 'meal-prep' && dayInBlock >= 2 && activeMealPrepBlock[slot]) {
+        return activeMealPrepBlock[slot]!.meal.nutrition.protein;
+      }
+      return 0;
+    };
     const estProtein = () =>
       chosen.reduce(
-        (s, r, i) => s + (r ? (targets.kcal * slots[i].share * (pshare.get(r.id) ?? 0)) / 4 : 0),
+        (s, r, i) =>
+          s +
+          (isFixedSlot(slots[i].slot)
+            ? fixedProteinForSlot(slots[i].slot)
+            : r
+              ? (targets.kcal * slots[i].share * (pshare.get(r.id) ?? 0)) / 4
+              : 0),
         0,
       );
     let guard = slots.length;
@@ -614,21 +669,26 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
         .sort((a, b) => a.ps - b.ps);
       let swapped = false;
       for (const { i, ps } of order) {
-        if (slots[i].slot === 'lunch' && isCookOnceDay) continue;
+        const curSlot = slots[i].slot;
+        if (isFixedSlot(curSlot)) continue;
         // Nepřepisuj oblíbené nebo vlastní jídlo uživatele
         if (chosen[i] && (favSet.has(chosen[i]!.id) || chosen[i]!.isCustom)) continue;
-        const alt = recipes
-          .filter(
-            (r) =>
-              r.type === slotType(slots[i].slot) && !usedToday.has(r.id) && (pshare.get(r.id) ?? 0) > ps + 0.01,
-          )
-          .sort(
-            (a, b) =>
-              pshare.get(b.id)! * 0.9 +
-              coverage.get(b.id)! * 0.1 -
-              (usage.get(b.id) ?? 0) * 0.05 -
-              (pshare.get(a.id)! * 0.9 + coverage.get(a.id)! * 0.1 - (usage.get(a.id) ?? 0) * 0.05),
-          )[0];
+        const rawAltPool = recipes.filter(
+          (r) => r.type === slotType(curSlot) && !usedToday.has(r.id) && (pshare.get(r.id) ?? 0) > ps + 0.01,
+        );
+        const filteredAltPool = isMealPrepCookSlot(curSlot)
+          ? (() => {
+              const mp = rawAltPool.filter((r) => r.mealPrep);
+              return mp.length > 0 ? mp : rawAltPool;
+            })()
+          : rawAltPool;
+        const alt = filteredAltPool.sort(
+          (a, b) =>
+            pshare.get(b.id)! * 0.9 +
+            coverage.get(b.id)! * 0.1 -
+            (usage.get(b.id) ?? 0) * 0.05 -
+            (pshare.get(a.id)! * 0.9 + coverage.get(a.id)! * 0.1 - (usage.get(a.id) ?? 0) * 0.05),
+        )[0];
         if (alt) {
           if (chosen[i]) usedToday.delete(chosen[i]!.id);
           chosen[i] = alt;
@@ -662,8 +722,20 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
         if (slot === 'lunch' && isCookOnceDay && previousLunchMeal) {
           return {
             ...previousLunchMeal,
-            zeroWasteBadge: '🍱 Ohřátá včerejší porce (Ušetřený čas i nákup)',
+            zeroWasteBadge: 'Ohřátá včerejší porce (Ušetřený čas i nákup)',
             isCookOnceChild: true,
+          };
+        }
+        const prepBox = cookingMode === 'meal-prep' && dayInBlock >= 2 ? activeMealPrepBlock[slot] : undefined;
+        if (prepBox) {
+          const genDay = DAY_GENITIVE[(prepBox.startDay - 1) % 7];
+          return {
+            ...prepBox.meal,
+            zeroWasteBadge: `Krabička ${genDay} (${dayInBlock}/${prepBox.batchSize})`,
+            isCookOnceChild: false,
+            mealPrepBatchSize: prepBox.batchSize,
+            mealPrepDayIndex: dayInBlock,
+            mealPrepStartDayName: genDay,
           };
         }
         const recipe = chosen[i];
@@ -686,11 +758,20 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
         }
 
         let badge: string | undefined;
-        if (profile.cookOnceEatTwice && slot === 'lunch' && d % 2 === 1 && d < profile.days) {
-          badge = '🍱 Uvař 2 porce na zítřejší oběd (Cook Once, Eat Twice)';
+        let prepBatchSize: number | undefined;
+        let prepDayIndex: number | undefined;
+        let prepStartName: string | undefined;
+        if (cookingMode === 'cook-once' && slot === 'lunch' && d % 2 === 1 && d < profile.days) {
+          badge = 'Uvař 2 porce na zítřejší oběd (Cook Once, Eat Twice)';
+        } else if (isMealPrepCookSlot(slot) && actualBatchSize > 1) {
+          prepBatchSize = actualBatchSize;
+          prepDayIndex = 1;
+          prepStartName = DAY_GENITIVE[(d - 1) % 7];
+          const unit = actualBatchSize < 5 ? 'porce' : 'porcí';
+          badge = `Příprava várky (${actualBatchSize} ${unit} do krabiček)`;
         }
 
-        return materializeMeal(
+        const materialized = materializeMeal(
           recipe,
           factors[i],
           slot,
@@ -702,6 +783,16 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
           favSet.has(recipe.id) || !!recipe.isCustom,
           capMultiplier,
         );
+
+        if (prepBatchSize) {
+          return {
+            ...materialized,
+            mealPrepBatchSize: prepBatchSize,
+            mealPrepDayIndex: prepDayIndex,
+            mealPrepStartDayName: prepStartName,
+          };
+        }
+        return materialized;
       });
     };
 
@@ -713,7 +804,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
       const g = totalNutr.kcal > 0 ? targets.kcal / totalNutr.kcal : 1;
       if (Math.abs(g - 1) <= 0.015) break;
       factors = factors.map((f, i) =>
-        slots[i].slot === 'lunch' && isCookOnceDay ? f : clamp(f * g, 0.22, maxFactor),
+        isFixedSlot(slots[i].slot) ? f : clamp(f * g, 0.22, maxFactor),
       );
       meals = buildDayMeals();
     }
@@ -723,7 +814,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
     if (midProtein > 0 && midProtein < targets.protein * 0.98) {
       const pBoost = clamp((targets.protein * 1.02) / midProtein, 1.05, 1.6);
       proteinScales = proteinScales.map((ps, i) =>
-        slots[i].slot === 'lunch' && isCookOnceDay ? ps : clamp(ps * pBoost, 1, 1.7),
+        isFixedSlot(slots[i].slot) ? ps : clamp(ps * pBoost, 1, 1.7),
       );
       meals = buildDayMeals();
       for (let iter = 0; iter < 4; iter++) {
@@ -731,7 +822,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
         const g = totalKcal > 0 ? targets.kcal / totalKcal : 1;
         if (Math.abs(g - 1) <= 0.015) break;
         factors = factors.map((f, i) =>
-          slots[i].slot === 'lunch' && isCookOnceDay ? f : clamp(f * g, 0.22, maxFactor),
+          isFixedSlot(slots[i].slot) ? f : clamp(f * g, 0.22, maxFactor),
         );
         meals = buildDayMeals();
       }
@@ -758,7 +849,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
       let adjusted = false;
       for (const step of microTuneSteps) {
         for (let mIdx = 0; mIdx < meals.length; mIdx++) {
-          if (slots[mIdx].slot === 'lunch' && isCookOnceDay) continue;
+          if (isFixedSlot(slots[mIdx].slot)) continue;
           const m = meals[mIdx];
           const ing = m.ingredients.find((candidate) => {
             const dbItem = NUTRITION_DB[candidate.key];
@@ -796,6 +887,15 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
     const todayLunch = meals.find((m) => m.slot === 'lunch');
     if (todayLunch && !isCookOnceDay) {
       previousLunchMeal = todayLunch;
+    }
+
+    // Ulož krabičkové chody připravené v 1. den aktuálního Meal Prep bloku
+    if (cookingMode === 'meal-prep' && dayInBlock === 1 && actualBatchSize > 1) {
+      for (const m of meals) {
+        if (mealPrepSlotsSet.has(m.slot as MealPrepSlot)) {
+          activeMealPrepBlock[m.slot] = { meal: m, startDay: d, batchSize: actualBatchSize };
+        }
+      }
     }
 
     // Zaznamenej otevřená poloviční balení do fronty pro další den (a odeber ta, která se dnes spotřebovala)
@@ -873,13 +973,22 @@ export function swapMeal(
   const allCatalog = [...(profile.customRecipes ?? []), ...RECIPES];
   const favSet = new Set(profile.favoriteRecipeIds ?? []);
   const hiddenSet = new Set(profile.hiddenRecipeIds ?? []);
-  const candidates = allCatalog.filter(
+  const baseCandidates = allCatalog.filter(
     (r) =>
       !hiddenSet.has(r.id) &&
       r.type === targetType &&
       r.id !== currentMeal.recipeId &&
       isRecipeAllowed(r, effectiveBlacklist),
   );
+  const preferMealPrep =
+    resolveCookingMode(profile) === 'meal-prep' &&
+    resolveMealPrepSlots(profile).includes(slot as MealPrepSlot);
+  const candidates = preferMealPrep
+    ? (() => {
+        const mp = baseCandidates.filter((r) => r.mealPrep);
+        return mp.length > 0 ? mp : baseCandidates;
+      })()
+    : baseCandidates;
 
   if (candidates.length === 0) return plan;
 
@@ -952,7 +1061,7 @@ export function swapMeal(
     }
   }
 
-  // Vytvoříme kopii dnů, nahradíme jídlo a vyčistíme případné spárované Cook-Once odznaky sousedního dne
+  // Vytvoříme kopii dnů, nahradíme jídlo a vyčistíme případné spárované Cook-Once / Meal-Prep odznaky sousedních dnů
   const updatedDays = plan.days.map((d, dIdx) => {
     if (dIdx === dayIndex) {
       const newMeals = [...d.meals];
@@ -977,6 +1086,28 @@ export function swapMeal(
         meals: d.meals.map((m) =>
           m.slot === 'lunch' && m.isCookOnceChild
             ? { ...m, isCookOnceChild: false, zeroWasteBadge: undefined }
+            : m,
+        ),
+      };
+    }
+    if (
+      currentMeal.mealPrepDayIndex === 1 &&
+      currentMeal.mealPrepBatchSize &&
+      currentMeal.mealPrepBatchSize > 1 &&
+      dIdx > dayIndex &&
+      dIdx < dayIndex + currentMeal.mealPrepBatchSize
+    ) {
+      return {
+        ...d,
+        meals: d.meals.map((m) =>
+          m.slot === slot && m.mealPrepStartDayName === currentMeal.mealPrepStartDayName
+            ? {
+                ...m,
+                zeroWasteBadge: undefined,
+                mealPrepBatchSize: undefined,
+                mealPrepDayIndex: undefined,
+                mealPrepStartDayName: undefined,
+              }
             : m,
         ),
       };

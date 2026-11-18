@@ -17,6 +17,8 @@ export interface MacroSplit {
 export type GoalPreset = 'loss' | 'maintain' | 'gain' | 'custom';
 export type MealsPerDay = 1 | 2 | 3 | 4 | 5;
 export type DietType = 'omnivore' | 'vegetarian' | 'vegan';
+export type CookingMode = 'fresh' | 'cook-once' | 'meal-prep';
+export type MealPrepSlot = 'breakfast' | 'lunch' | 'dinner';
 
 export interface UserProfile {
   dailyKcal: number;
@@ -29,7 +31,10 @@ export interface UserProfile {
   location: string; // Město / lokalita pro letáky
   stores: string[]; // Dostupné supermarkety v okolí
   blacklist: string[];
-  cookOnceEatTwice: boolean; // PILÍŘ 2: Vařit oběd na 2 dny (Cook Once, Eat Twice)
+  cookOnceEatTwice: boolean; // Zpětná kompatibilita pro „Vařit oběd na 2 dny“
+  cookingMode?: CookingMode; // Režim vaření: čerstvé / na 2 dny / meal prep do krabiček
+  mealPrepDays?: 2 | 3 | 4 | 5; // Délka jedné meal prep várky ve dnech (výchozí 3)
+  mealPrepSlots?: MealPrepSlot[]; // Chody zařazené do meal prepu
   favoriteRecipeIds?: string[]; // ID oblíbených receptů
   customRecipes?: Recipe[]; // Vlastní oblíbená jídla přidaná uživatelem
   hiddenRecipeIds?: string[]; // ID receptů, které uživatel smazal / vyřadil z nabídky
@@ -80,6 +85,7 @@ export interface Deal {
   unitLabel: string;
   nutritionCategory: NutritionCategory;
   validUntil?: string;
+  updatedAt?: string;
   source: 'seed' | 'upload';
 }
 
@@ -101,6 +107,7 @@ export interface Recipe {
   chefTip?: string;
   steps: string[];
   isCustom?: boolean;
+  mealPrep?: boolean; // Vhodné pro přípravu do krabiček na více dní
 }
 
 export interface PlannedIngredient {
@@ -133,8 +140,11 @@ export interface PlannedMeal {
   chefTip?: string;
   steps: string[];
   cost: number; // Kč / porce
-  zeroWasteBadge?: string; // PILÍŘ 2: Badge křížové spotřeby / dvojité porce
+  zeroWasteBadge?: string; // PILÍŘ 2: Badge křížové spotřeby / dvojité porce / meal prep
   isCookOnceChild?: boolean; // Je to ohřátá porce z předchozího dne
+  mealPrepBatchSize?: number; // Celkový počet dní/porcí v krabičkové várce
+  mealPrepDayIndex?: number; // 1 = den vaření várky, 2..N = ohřev/krabička
+  mealPrepStartDayName?: string; // Název dne vaření várky (např. pondělí)
   isFavorite?: boolean; // Je v oblíbených receptech uživatele
   isCustom?: boolean; // Vlastní recept přidaný uživatelem
 }

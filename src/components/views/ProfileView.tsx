@@ -8,6 +8,7 @@ import {
   Home,
   Leaf,
   Minus,
+  PackageCheck,
   Plus,
   RotateCcw,
   Scale,
@@ -23,13 +24,23 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { NUTRITION_DB, NUTRITION_DB_LIST } from '../../data/nutritionDb';
 import { RECIPES } from '../../data/recipes';
-import type { Deal, GoalPreset, Recipe, RecipeIngredient, UserProfile } from '../../types';
+import type { CookingMode, Deal, GoalPreset, MealPrepSlot, Recipe, RecipeIngredient, UserProfile } from '../../types';
 import type { ThemeMode } from '../../hooks/useTheme';
 import { DIET_CONFIG, QUICK_BLACKLIST } from '../../lib/blacklist';
 import { cx } from '../../lib/format';
 import { haptic } from '../../lib/motion';
 import { buildDealIndex, recipeNutrition, saleCoverage } from '../../lib/planner';
-import { ALL_STORES, GOAL_PRESETS, KCAL_PRESETS, SLOT_CONFIG, SLOT_LABEL } from '../../lib/presets';
+import {
+  ALL_MEAL_PREP_SLOTS,
+  ALL_STORES,
+  GOAL_PRESETS,
+  KCAL_PRESETS,
+  SLOT_CONFIG,
+  SLOT_LABEL,
+  resolveCookingMode,
+  resolveMealPrepDays,
+  resolveMealPrepSlots,
+} from '../../lib/presets';
 import { DishMedallion, SetrilekMascot } from '../DishMedallion';
 import { FavoriteHeart } from '../FavoriteHeart';
 import { Sheet } from '../Sheet';
@@ -627,23 +638,153 @@ export function ProfileView({
             </div>
           </div>
 
-          {/* Cook Once, Eat Twice */}
-          <label className="flex cursor-pointer items-center justify-between gap-4 p-4 sm:p-5 hover:bg-[var(--bg-elevated)]">
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-[var(--text-main)]">
-                Vařit oběd na 2 dny dopředu
-              </div>
+          {/* Režim vaření: Denně čerstvé / Na 2 dny / Meal prep do krabiček */}
+          <div id="cooking-mode-section" className="p-4 sm:p-5 space-y-3">
+            <div>
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Režim vaření a krabičkování</span>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Uvaříte dvojitou porci a v sudých dnech jen ohřejete.
+                Zvolte, jestli chcete každý den vařit čerstvé jídlo, nebo si připravit krabičky dopředu
               </p>
             </div>
-            <input
-              type="checkbox"
-              checked={profile.cookOnceEatTwice}
-              onChange={(e) => onProfile({ cookOnceEatTwice: e.target.checked })}
-              className="h-5 w-5 shrink-0 rounded-md accent-[var(--brand-600)]"
-            />
-          </label>
+
+            {(() => {
+              const activeMode = resolveCookingMode(profile);
+              const prepDays = resolveMealPrepDays(profile);
+              const prepSlots = resolveMealPrepSlots(profile);
+              const modeCards: { id: CookingMode; label: string; desc: string }[] = [
+                { id: 'fresh', label: 'Denně čerstvé', desc: 'Každý den jiné jídlo podle slev' },
+                { id: 'cook-once', label: 'Vařit na 2 dny', desc: 'Dvojitý oběd v lichých dnech' },
+                { id: 'meal-prep', label: 'Meal prep (krabičky)', desc: 'Celá várka jídel na 2–5 dní' },
+              ];
+              const slotChoices: { id: MealPrepSlot; label: string }[] = [
+                { id: 'breakfast', label: 'Snídaně' },
+                { id: 'lunch', label: 'Oběd' },
+                { id: 'dinner', label: 'Večeře' },
+              ];
+
+              const setMode = (nextMode: CookingMode) => {
+                haptic(6);
+                onProfile({
+                  cookingMode: nextMode,
+                  cookOnceEatTwice: nextMode === 'cook-once',
+                  ...(nextMode === 'meal-prep'
+                    ? { mealPrepDays: prepDays, mealPrepSlots: prepSlots }
+                    : {}),
+                });
+              };
+
+              const togglePrepSlot = (slotId: MealPrepSlot) => {
+                haptic(6);
+                const exists = prepSlots.includes(slotId);
+                const next = exists ? prepSlots.filter((s) => s !== slotId) : [...prepSlots, slotId];
+                if (next.length === 0) return;
+                const ordered = ALL_MEAL_PREP_SLOTS.filter((s) => next.includes(s));
+                onProfile({ mealPrepSlots: ordered });
+              };
+
+              return (
+                <>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {modeCards.map((card) => {
+                      const active = activeMode === card.id;
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setMode(card.id)}
+                          className={cx(
+                            'rounded-2xl border p-3.5 text-left transition-[transform,border-color,background-color] duration-150 active:scale-[0.97]',
+                            active
+                              ? 'border-[var(--brand-600)] bg-[var(--brand-50)] ring-1 ring-inset ring-[var(--brand-600)]'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-subtle)]',
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-main)]">
+                            <span>{card.label}</span>
+                            {card.id === 'meal-prep' && (
+                              <PackageCheck
+                                className={cx('h-4 w-4 shrink-0', active ? 'text-[var(--brand-700)]' : 'text-[var(--text-faint)]')}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </div>
+                          <p className="mt-1 text-[11px] leading-snug text-[var(--text-muted)]">{card.desc}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {activeMode === 'meal-prep' && (
+                    <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 space-y-4">
+                      <div className="space-y-2">
+                        <span className="block text-xs font-semibold text-[var(--text-main)]">
+                          Počet dní jedné várky
+                        </span>
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {([2, 3, 4, 5] as const).map((daysCount) => {
+                            const selected = prepDays === daysCount;
+                            return (
+                              <button
+                                key={daysCount}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => {
+                                  haptic(6);
+                                  onProfile({ mealPrepDays: daysCount });
+                                }}
+                                className={cx(
+                                  'min-h-[44px] rounded-xl text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-95 tabular-nums',
+                                  selected
+                                    ? 'bg-[var(--brand-600)] text-white shadow-2xs'
+                                    : 'bg-[var(--bg-card)] text-[var(--text-main)] border border-[var(--border-hairline)]',
+                                )}
+                              >
+                                {daysCount} {daysCount < 5 ? 'dny' : 'dní'}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <span className="block text-xs font-semibold text-[var(--text-main)]">
+                          Která jídla připravovat do krabiček
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {slotChoices.map(({ id, label }) => {
+                            const checked = prepSlots.includes(id);
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                aria-pressed={checked}
+                                onClick={() => togglePrepSlot(id)}
+                                className={cx(
+                                  'inline-flex min-h-[44px] flex-1 basis-[92px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 active:scale-95',
+                                  checked
+                                    ? 'border-[var(--brand-600)] bg-[var(--brand-50)] text-[var(--brand-700)]'
+                                    : 'border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-muted)]',
+                                )}
+                              >
+                                {checked && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                                <span>{label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {prepSlots.includes('breakfast') && profile.mealsPerDay < 3 && (
+                          <p className="text-[11px] text-[var(--text-muted)]">
+                            Při {profile.mealsPerDay} {profile.mealsPerDay === 1 ? 'jídle' : 'jídlech'} denně plán neobsahuje snídani – krabičkují se jen zobrazené chody.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
 
           {/* Obchody */}
           <div className="p-4 sm:p-5 space-y-2.5">

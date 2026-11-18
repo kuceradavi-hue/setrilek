@@ -88,6 +88,19 @@ export function MealCard({
                       2. porce
                     </span>
                   )}
+                  {meal.mealPrepBatchSize && meal.mealPrepBatchSize > 1 && (
+                    <span
+                      className={
+                        meal.mealPrepDayIndex === 1
+                          ? 'rounded-full bg-[var(--brand-600)] px-2.5 py-1 text-[11px] font-semibold text-white tabular-nums'
+                          : 'rounded-full bg-[var(--brand-50)] px-2.5 py-1 text-[11px] font-semibold text-[var(--brand-700)] tabular-nums'
+                      }
+                    >
+                      {meal.mealPrepDayIndex === 1
+                        ? `Várka · ${meal.mealPrepBatchSize} ${meal.mealPrepBatchSize < 5 ? 'porce' : 'porcí'}`
+                        : `Krabička ${meal.mealPrepStartDayName ?? ''} (${meal.mealPrepDayIndex}/${meal.mealPrepBatchSize})`}
+                    </span>
+                  )}
                 </div>
               </div>
 

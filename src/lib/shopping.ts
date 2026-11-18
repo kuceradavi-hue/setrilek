@@ -202,6 +202,8 @@ const STANDARD_PACK_GRAMS: Record<string, number> = {
   boruvky: 300,
   spenat: 150,
   chleb: 450,
+  sunka: 100,
+  balkansky_syr: 200,
 };
 
 /**
@@ -264,6 +266,7 @@ export function buildShoppingList(
     'kruti_prsa',
     'veprova_panenka',
     'veprova_krkovice',
+    'veprova_kyta',
     'losos',
     'treska',
     // Zelenina a ovoce na váhu

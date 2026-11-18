@@ -1,4 +1,4 @@
-import type { GoalPreset, MacroSplit, MealSlot, MealsPerDay, Nutrition, UserProfile } from '../types';
+import type { CookingMode, GoalPreset, MacroSplit, MealPrepSlot, MealSlot, MealsPerDay, Nutrition, UserProfile } from '../types';
 
 export const GOAL_PRESETS: Record<Exclude<GoalPreset, 'custom'>, { label: string; description: string; macros: MacroSplit; emoji: string }> = {
   loss: { label: 'Hubnutí', emoji: '🔥', description: 'Vyšší bílkoviny pro sytost a ochranu svalů', macros: { protein: 30, carbs: 40, fat: 30 } },
@@ -39,12 +39,36 @@ export const DEFAULT_PROFILE: UserProfile = {
   stores: ALL_STORES,
   blacklist: [],
   cookOnceEatTwice: false,
+  cookingMode: 'fresh',
+  mealPrepDays: 3,
+  mealPrepSlots: ['breakfast', 'lunch', 'dinner'],
   favoriteRecipeIds: [],
   customRecipes: [],
   hiddenRecipeIds: [],
   homeIngredients: [],
   homeStock: {},
 };
+
+export const ALL_MEAL_PREP_SLOTS: MealPrepSlot[] = ['breakfast', 'lunch', 'dinner'];
+
+export function resolveCookingMode(profile: Pick<UserProfile, 'cookingMode' | 'cookOnceEatTwice'>): CookingMode {
+  if (profile.cookingMode === 'meal-prep') return 'meal-prep';
+  if (profile.cookingMode === 'cook-once' || profile.cookOnceEatTwice) return 'cook-once';
+  return 'fresh';
+}
+
+export function resolveMealPrepDays(profile: Pick<UserProfile, 'mealPrepDays'>): 2 | 3 | 4 | 5 {
+  const d = profile.mealPrepDays;
+  if (d === 2 || d === 3 || d === 4 || d === 5) return d;
+  return 3;
+}
+
+export function resolveMealPrepSlots(profile: Pick<UserProfile, 'mealPrepSlots'>): MealPrepSlot[] {
+  if (Array.isArray(profile.mealPrepSlots) && profile.mealPrepSlots.length > 0) {
+    return profile.mealPrepSlots.filter((s): s is MealPrepSlot => s === 'breakfast' || s === 'lunch' || s === 'dinner');
+  }
+  return ALL_MEAL_PREP_SLOTS;
+}
 
 export const SLOT_LABEL: Record<MealSlot, string> = {
   breakfast: 'Snídaně',

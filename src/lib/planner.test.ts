@@ -437,4 +437,60 @@ describe('nákupní seznam & prompt', () => {
     expect(day2Lunch?.isCookOnceChild).toBe(false);
     expect(day2Lunch?.zeroWasteBadge?.includes('Ohřátá včerejší porce') ?? false).toBe(false);
   });
+
+  it('režim meal-prep naplánuje bloky do krabiček pro snídaně, obědy i večeře a sečte nákup bez duplicit', () => {
+    const mealPrepProfile: UserProfile = {
+      ...base,
+      days: 7,
+      mealsPerDay: 4,
+      cookingMode: 'meal-prep',
+      mealPrepDays: 3,
+      mealPrepSlots: ['breakfast', 'lunch', 'dinner'],
+    };
+    const plan = generateMealPlan(mealPrepProfile, SEED_DEALS, { seed: 42 });
+    expect(plan.days).toHaveLength(7);
+    expect(plan.issues.filter((i) => i.level === 'error')).toEqual([]);
+
+    const mealPrepIds = new Set(RECIPES.filter((r) => r.mealPrep).map((r) => r.id));
+    expect(mealPrepIds.size).toBeGreaterThanOrEqual(15);
+
+    for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
+      const m1 = plan.days[0].meals.find((m) => m.slot === slot)!;
+      const m2 = plan.days[1].meals.find((m) => m.slot === slot)!;
+      const m3 = plan.days[2].meals.find((m) => m.slot === slot)!;
+      expect(mealPrepIds.has(m1.recipeId)).toBe(true);
+      expect(m1.mealPrepDayIndex).toBe(1);
+      expect(m1.mealPrepBatchSize).toBe(3);
+
+      expect(m2.recipeId).toBe(m1.recipeId);
+      expect(m2.mealPrepDayIndex).toBe(2);
+      expect(m2.zeroWasteBadge).toBe('Krabička z pondělí (2/3)');
+
+      expect(m3.recipeId).toBe(m1.recipeId);
+      expect(m3.mealPrepDayIndex).toBe(3);
+      expect(m3.zeroWasteBadge).toBe('Krabička z pondělí (3/3)');
+
+      // Druhý 3denní blok začíná ve čtvrtek (den 4)
+      const m4 = plan.days[3].meals.find((m) => m.slot === slot)!;
+      const m5 = plan.days[4].meals.find((m) => m.slot === slot)!;
+      expect(m4.mealPrepDayIndex).toBe(1);
+      expect(m5.recipeId).toBe(m4.recipeId);
+      expect(m5.zeroWasteBadge).toBe('Krabička ze čtvrtka (2/3)');
+    }
+
+    // Ověření přesného součtu surovin v nákupním seznamu bez duplicit
+    const shopping = buildShoppingList(plan, 1);
+    const totalNeededByKey = new Map<string, number>();
+    for (const day of plan.days) {
+      for (const meal of day.meals) {
+        for (const ing of meal.ingredients) {
+          totalNeededByKey.set(ing.key, (totalNeededByKey.get(ing.key) ?? 0) + ing.grams);
+        }
+      }
+    }
+    expect(new Set(shopping.items.map((i) => i.key)).size).toBe(shopping.items.length);
+    for (const item of shopping.items) {
+      expect(item.grams).toBeCloseTo(totalNeededByKey.get(item.key) ?? 0, 2);
+    }
+  });
 });
