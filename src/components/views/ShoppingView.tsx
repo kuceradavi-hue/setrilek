@@ -27,7 +27,7 @@ import type { ShopDepartment } from '../../data/nutritionDb';
 import type { MealPlan } from '../../types';
 import { cx, czk } from '../../lib/format';
 import { haptic, useAppReducedMotion } from '../../lib/motion';
-import { exportShoppingToPDF } from '../../lib/pdfExport';
+import { buildShoppingPdfHtml } from '../../lib/pdfExport';
 import {
   DEPARTMENT_CONFIG,
   type ShoppingItem,
@@ -38,6 +38,7 @@ import {
   shoppingListToText,
 } from '../../lib/shopping';
 import { AnimatedNumber } from '../AnimatedNumber';
+import { PdfPreviewModal } from '../PdfPreviewModal';
 import { Sheet } from '../Sheet';
 
 function BoughtWeightEditor({
@@ -178,6 +179,7 @@ export function ShoppingView({
   const [localBoughtOverrides, setLocalBoughtOverrides] = useState<Record<string, number>>({});
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [showShareSheet, setShowShareSheet] = useState(false);
+  const [pdfHtml, setPdfHtml] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showCompleted, setShowCompleted] = useState(true);
   const [selectedStore, setSelectedStore] = useState<string>('all');
@@ -352,13 +354,24 @@ export function ShoppingView({
                   type="button"
                   onClick={() => setShowShareSheet(false)}
                   aria-label="Zavřít sdílení"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </header>
             }
             bodyClassName="p-4 sm:p-5 space-y-2.5"
+            footer={
+              <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3">
+                <button
+                  type="button"
+                  onClick={() => setShowShareSheet(false)}
+                  className="btn-ghost min-h-[44px] w-full rounded-full text-sm font-semibold"
+                >
+                  Zpět na nákupní seznam
+                </button>
+              </footer>
+            }
           >
             <div className="grouped-list">
               {canNativeShare && (
@@ -395,6 +408,8 @@ export function ShoppingView({
 
               <a
                 href={`mailto:?subject=${encodeURIComponent('Šetřílek – Nákupní seznam')}&body=${encodeURIComponent(shareText)}`}
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={() => setShowShareSheet(false)}
                 className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
               >
@@ -427,7 +442,7 @@ export function ShoppingView({
                 type="button"
                 onClick={() => {
                   setShowShareSheet(false);
-                  exportShoppingToPDF(summary, persons);
+                  setPdfHtml(buildShoppingPdfHtml(summary, persons));
                 }}
                 className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
               >
@@ -436,11 +451,21 @@ export function ShoppingView({
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-semibold text-[var(--text-main)]">Vytisknout / uložit jako PDF</div>
-                  <div className="text-xs text-[var(--text-muted)]">Přehledná stránka A4 k tisku nebo do PDF</div>
+                  <div className="text-xs text-[var(--text-muted)]">Náhled A4 s návratem zpět do aplikace</div>
                 </div>
               </button>
             </div>
           </Sheet>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {pdfHtml && (
+          <PdfPreviewModal
+            title="Nákupní seznam (PDF)"
+            html={pdfHtml}
+            onClose={() => setPdfHtml(null)}
+          />
         )}
       </AnimatePresence>
 

@@ -2,8 +2,8 @@ name: Update Kupi.cz Deals
 
 on:
   schedule:
-    # Každé pondělí a středu v 6:30 UTC
-    - cron: '30 6 * * 1,3'
+    # Každé pondělí, středu a čtvrtek v 6:30 UTC (7:30 SEČ / 8:30 SELČ)
+    - cron: '30 6 * * 1,3,4'
   workflow_dispatch:
 
 permissions:

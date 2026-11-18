@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MealPlan, MealSlot, UserProfile } from '../../types';
 import { cx, czk, num } from '../../lib/format';
 import { springSnappy, useAppReducedMotion } from '../../lib/motion';
-import { exportPlanToPDF } from '../../lib/pdfExport';
+import { buildPlanPdfHtml } from '../../lib/pdfExport';
 import { planSaleShare } from '../../lib/planner';
 import { resolveCookingMode, resolveMealPrepDays } from '../../lib/presets';
 import type { ShoppingSummary } from '../../lib/shopping';
@@ -24,6 +24,7 @@ import { AnimatedNumber } from '../AnimatedNumber';
 import { DaySummary } from '../DaySummary';
 import { SetrilekMascot } from '../DishMedallion';
 import { MealCard } from '../MealCard';
+import { PdfPreviewModal } from '../PdfPreviewModal';
 
 const CZECH_DAYS = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle'];
 const CZECH_DAYS_SHORT = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
@@ -58,6 +59,7 @@ export function PlanView({
   const [activeDay, setActiveDay] = useState(1);
   const [direction, setDirection] = useState(1);
   const [compactSummary, setCompactSummary] = useState(false);
+  const [pdfHtml, setPdfHtml] = useState<string | null>(null);
   const summaryAnchorRef = useRef<HTMLDivElement | null>(null);
   const prefersReducedMotion = useAppReducedMotion();
 
@@ -188,9 +190,9 @@ export function PlanView({
           <button
             type="button"
             className="btn-ghost h-10 min-h-[40px] w-10 px-0 sm:w-auto sm:px-3.5 text-xs"
-            onClick={() => exportPlanToPDF(plan, profile, { shopSummary })}
-            aria-label="Exportovat recepty do PDF"
-            title="Exportovat recepty do PDF"
+            onClick={() => setPdfHtml(buildPlanPdfHtml(plan, profile, { shopSummary }))}
+            aria-label="Náhled a export receptů do PDF"
+            title="Náhled a export receptů do PDF"
           >
             <FileDown className="h-4 w-4 text-[var(--brand-700)]" />
             <span className="hidden sm:inline">PDF</span>
@@ -452,6 +454,16 @@ export function PlanView({
           </motion.div>
         </motion.div>
       )}
+
+      <AnimatePresence>
+        {pdfHtml && (
+          <PdfPreviewModal
+            title="Jídelníček a recepty (PDF)"
+            html={pdfHtml}
+            onClose={() => setPdfHtml(null)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { RotateCcw, ShoppingCart } from 'lucide-react';
+import { Bell, RotateCcw, ShoppingCart, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { SEED_DEALS } from './data/seedDeals';
@@ -13,6 +13,7 @@ import { useLocalStorage } from './hooks/useLocalStorage';
 import { useTheme } from './hooks/useTheme';
 import { cx, czk } from './lib/format';
 import { haptic } from './lib/motion';
+import { formatDealsDateCs, getLatestDealsDate, sendDealsNotification } from './lib/notifications';
 import { requestMealPlan } from './lib/llm/client';
 import { generateMealPlan, swapMeal } from './lib/planner';
 import { ALL_STORES, DEFAULT_PROFILE } from './lib/presets';
@@ -52,8 +53,40 @@ export default function App() {
   const [boughtOverrides, setBoughtOverrides] = useLocalStorage<Record<string, number>>('setrilek:bought_overrides:v1', {});
   const [hidePantryStaples, setHidePantryStaples] = useLocalStorage<boolean>('setrilek:hide_pantry:v8', false);
   const [reduceMotion, setReduceMotion] = useLocalStorage<boolean>('setrilek:reduce_motion:v1', false);
+  const latestSeedDate = useMemo(() => getLatestDealsDate(SEED_DEALS), []);
+  const [dealsNotifyEnabled, setDealsNotifyEnabled] = useLocalStorage<boolean>('setrilek:deals_notify:v1', false);
+  const [seenDealsDate, setSeenDealsDate] = useLocalStorage<string>('setrilek:seen_deals_date:v1', latestSeedDate);
+  const [dealsUpdateBanner, setDealsUpdateBanner] = useState<{ date: string; count: number } | null>(null);
   const [onboardingSeen, setOnboardingSeen] = useLocalStorage<boolean>('setrilek:onboarding_seen:v1', false);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => !onboardingSeen);
+
+  useEffect(() => {
+    if (!latestSeedDate) return;
+    const currentDealsDate = getLatestDealsDate(deals);
+    const hasNewerFeed = currentDealsDate < latestSeedDate || (seenDealsDate !== '' && seenDealsDate < latestSeedDate);
+    if (!hasNewerFeed) return;
+
+    if (currentDealsDate < latestSeedDate) {
+      setDeals((prev) => {
+        const uploaded = prev.filter((d) => d.source === 'upload');
+        return [...SEED_DEALS, ...uploaded];
+      });
+    }
+    setDealsUpdateBanner({ date: latestSeedDate, count: SEED_DEALS.length });
+
+    if (dealsNotifyEnabled) {
+      void sendDealsNotification(
+        `Nové slevy z letáků (${formatDealsDateCs(latestSeedDate)})`,
+        `Načetli jsme ${SEED_DEALS.length} aktuálních akcí. Otevřete Šetřílka pro čerstvý jídelníček ze slev.`,
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestSeedDate]);
+
+  const dismissDealsBanner = () => {
+    if (latestSeedDate) setSeenDealsDate(latestSeedDate);
+    setDealsUpdateBanner(null);
+  };
 
   const handleCloseOnboarding = (targetPage?: Page) => {
     setOnboardingSeen(true);
@@ -358,6 +391,39 @@ export default function App() {
 
         {/* Hlavní obsah s okamžitým přepínáním bez znovuvytváření (keep-alive přes CSS hidden) */}
         <main className="mx-auto w-full min-w-0 max-w-6xl overflow-x-clip p-4 pb-28 sm:p-6 sm:pb-28 md:p-8 md:pb-10">
+          {dealsUpdateBanner && (
+            <div
+              role="status"
+              className="mb-4 flex items-center justify-between gap-2.5 rounded-2xl border border-[var(--brand-200)] bg-[var(--brand-50)] px-3.5 py-2.5 text-xs text-[var(--brand-700)]"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate font-medium">
+                  Nové slevy ({formatDealsDateCs(dealsUpdateBanner.date).replace(/\s/g, '')})
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissDealsBanner();
+                    setPage('deals');
+                  }}
+                  className="min-h-[36px] rounded-full bg-[var(--brand-600)] px-3 text-xs font-semibold text-white transition hover:brightness-105 active:scale-95"
+                >
+                  Zobrazit
+                </button>
+                <button
+                  type="button"
+                  onClick={dismissDealsBanner}
+                  aria-label="Zavřít oznámení o nových letácích"
+                  className="grid h-9 w-9 place-items-center rounded-full text-[var(--brand-700)] transition hover:bg-black/5"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
           {mountedPages.has('plan') && (
             <div className={page === 'plan' ? 'block' : 'hidden'}>
               <PlanView
@@ -423,7 +489,10 @@ export default function App() {
                 onProfile={updateProfile}
                 onAddDeals={handleAddDeals}
                 onRemoveDeal={handleRemoveDeal}
-                onResetDeals={resetDeals}
+                onResetDeals={() => {
+                  resetDeals();
+                  dismissDealsBanner();
+                }}
               />
             </div>
           )}
@@ -443,6 +512,8 @@ export default function App() {
                 onThemeMode={setThemeMode}
                 reduceMotion={reduceMotion}
                 onReduceMotion={setReduceMotion}
+                dealsNotifyEnabled={dealsNotifyEnabled}
+                onDealsNotify={setDealsNotifyEnabled}
                 pendingLeftovers={pendingLeftovers}
                 onApplyPendingLeftovers={handleApplyPendingLeftovers}
                 generating={generating}

@@ -20,11 +20,11 @@ function escapeHtml(text: unknown): string {
   return String(text ?? '').replace(/[&<>"']/g, (ch) => ESCAPE_HTML_MAP[ch] ?? ch);
 }
 
-export function exportPlanToPDF(
+export function buildPlanPdfHtml(
   plan: MealPlan,
   profile: UserProfile,
   options?: { shopSummary?: ShoppingSummary; hidePantryStaples?: boolean; boughtOverrides?: Record<string, number> },
-) {
+): string {
   const shopping =
     options?.shopSummary ??
     buildShoppingList(plan, profile.persons, {
@@ -33,11 +33,6 @@ export function exportPlanToPDF(
       homeStock: profile.homeStock,
       boughtOverrides: options?.boughtOverrides,
     });
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) {
-    alert('Povolte vyskakovací okna pro export receptů do PDF.');
-    return;
-  }
 
   const dietLabel =
     profile.diet === 'vegan'
@@ -46,7 +41,7 @@ export function exportPlanToPDF(
       ? 'Vegetarián'
       : 'Klasická';
 
-  const html = `<!DOCTYPE html>
+  return `<!DOCTYPE html>
 <html lang="cs">
 <head>
   <meta charset="UTF-8">
@@ -362,31 +357,14 @@ export function exportPlanToPDF(
     </div>
   </div>
 
-  <script>
-    window.onload = function() {
-      setTimeout(function() {
-        window.print();
-      }, 300);
-    };
-  </script>
 </body>
 </html>`;
-
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
 }
 
-export function exportShoppingToPDF(shopping: ReturnType<typeof buildShoppingList>, persons: number) {
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) {
-    alert('Povolte vyskakovací okna pro export nákupního seznamu do PDF.');
-    return;
-  }
-
+export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingList>, persons: number): string {
   const storeGroups = groupShoppingByStoreAndDepartment(shopping.items);
 
-  const html = `<!DOCTYPE html>
+  return `<!DOCTYPE html>
 <html lang="cs">
 <head>
   <meta charset="UTF-8">
@@ -587,17 +565,6 @@ export function exportShoppingToPDF(shopping: ReturnType<typeof buildShoppingLis
       .join('')}
   </div>
 
-  <script>
-    window.onload = function() {
-      setTimeout(function() {
-        window.print();
-      }, 300);
-    };
-  </script>
 </body>
 </html>`;
-
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
 }

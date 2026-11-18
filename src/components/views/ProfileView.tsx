@@ -31,6 +31,11 @@ import { cx } from '../../lib/format';
 import { haptic } from '../../lib/motion';
 import { buildDealIndex, recipeNutrition, saleCoverage } from '../../lib/planner';
 import {
+  getNotificationPermission,
+  requestDealsNotificationPermission,
+  sendDealsNotification,
+} from '../../lib/notifications';
+import {
   ALL_MEAL_PREP_SLOTS,
   ALL_STORES,
   GOAL_PRESETS,
@@ -89,6 +94,8 @@ export function ProfileView({
   onThemeMode,
   reduceMotion = false,
   onReduceMotion,
+  dealsNotifyEnabled = false,
+  onDealsNotify,
   pendingLeftovers = [],
   onApplyPendingLeftovers,
   generating = false,
@@ -107,6 +114,8 @@ export function ProfileView({
   onThemeMode?: (next: ThemeMode) => void;
   reduceMotion?: boolean;
   onReduceMotion?: (val: boolean) => void;
+  dealsNotifyEnabled?: boolean;
+  onDealsNotify?: (val: boolean) => void;
   pendingLeftovers?: { key: string; name: string; leftoverGrams: number }[];
   onApplyPendingLeftovers?: () => void;
   generating?: boolean;
@@ -145,6 +154,7 @@ export function ProfileView({
   const [catalogType, setCatalogType] = useState<'all' | 'breakfast' | 'main' | 'snack'>('all');
   const [showCatalog, setShowCatalog] = useState(false);
   const [showLegal, setShowLegal] = useState(false);
+  const [notifyStatusMsg, setNotifyStatusMsg] = useState<string | null>(null);
 
   const [homeSearch, setHomeSearch] = useState('');
   const homeStock = profile.homeStock ?? {};
@@ -364,6 +374,47 @@ export function ProfileView({
                   type="checkbox"
                   checked={!reduceMotion}
                   onChange={(e) => onReduceMotion(!e.target.checked)}
+                  className="h-5 w-5 shrink-0 rounded-md accent-[var(--brand-600)]"
+                />
+              </label>
+            )}
+            {onDealsNotify && (
+              <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3.5 hover:bg-[var(--bg-elevated)]">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[var(--text-main)]">Upozornění na nové letáky</div>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                    {notifyStatusMsg ??
+                      (getNotificationPermission() === 'denied'
+                        ? 'Oznámení v prohlížeči jsou vypnutá – v aplikaci se ukáže pruh s novými akcemi'
+                        : 'Když po otevření načteme pondělní, středeční nebo čtvrteční leták, ukáže se upozornění')}
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={dealsNotifyEnabled}
+                  onChange={async (e) => {
+                    const want = e.target.checked;
+                    if (!want) {
+                      onDealsNotify(false);
+                      setNotifyStatusMsg(null);
+                      return;
+                    }
+                    const perm = await requestDealsNotificationPermission();
+                    if (perm === 'granted') {
+                      onDealsNotify(true);
+                      setNotifyStatusMsg('Oznámení zapnuto');
+                      void sendDealsNotification(
+                        'Šetřílek: upozornění jsou aktivní',
+                        'Dáme vědět, jakmile do aplikace dorazí nové slevy z Kupi.cz.',
+                      );
+                    } else if (perm === 'denied') {
+                      onDealsNotify(false);
+                      setNotifyStatusMsg('Prohlížeč oznámení zablokoval – povolte je v nastavení webu');
+                    } else {
+                      onDealsNotify(true);
+                      setNotifyStatusMsg('V aplikaci se při nových slevách vždy ukáže informační pruh');
+                    }
+                  }}
                   className="h-5 w-5 shrink-0 rounded-md accent-[var(--brand-600)]"
                 />
               </label>
