@@ -67,18 +67,6 @@ export function PlanView({
   const currentDay = plan.days.find((d) => d.day === safeDay) ?? plan.days[0];
   const saleShare = useMemo(() => planSaleShare(plan), [plan]);
   const shopPreview = shopSummary;
-  const avgDailyKcal = useMemo(() => {
-    if (plan.days.length === 0) return plan.targets.kcal;
-    return Math.round(plan.days.reduce((sum, d) => sum + d.totals.kcal, 0) / plan.days.length);
-  }, [plan.days, plan.targets.kcal]);
-  const cookingModeLabel = useMemo(() => {
-    const mode = resolveCookingMode(profile);
-    if (mode === 'meal-prep') {
-      const mpDays = resolveMealPrepDays(profile);
-      return `Meal prep (${mpDays} ${mpDays < 5 ? 'dny' : 'dní'})`;
-    }
-    return mode === 'cook-once' ? 'Oběd na 2 dny' : 'Denně čerstvé';
-  }, [profile]);
 
   const favIds = useMemo(() => new Set(profile.favoriteRecipeIds ?? []), [profile.favoriteRecipeIds]);
   const hiddenIds = useMemo(() => new Set(profile.hiddenRecipeIds ?? []), [profile.hiddenRecipeIds]);
@@ -176,25 +164,32 @@ export function PlanView({
         )}
       </AnimatePresence>
       {/* Kompaktní hlavička */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-2xl">
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--text-main)] sm:text-2xl">
               Jídelníček ze slev
             </h1>
             {favCountInPlan > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-rose-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-rose-fg)] tabular-nums">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-rose-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-rose-fg)]">
                 <Heart className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 {favCountInPlan}×
               </span>
             )}
           </div>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
+            <span className="font-semibold text-[var(--brand-700)] tabular-nums">
+              {Math.round(saleShare * 100)} % nákupu v akci
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">{num(plan.targets.kcal)} kcal/den</span>
+          </p>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            className="btn-ghost h-10 min-h-[40px] w-10 cursor-pointer px-0 sm:w-auto sm:px-3.5 text-xs"
+            className="btn-ghost h-10 min-h-[40px] w-10 px-0 sm:w-auto sm:px-3.5 text-xs"
             onClick={() => setPdfHtml(buildPlanPdfHtml(plan, profile, { shopSummary }))}
             aria-label="Náhled a export receptů do PDF"
             title="Náhled a export receptů do PDF"
@@ -204,7 +199,7 @@ export function PlanView({
           </button>
           <button
             type="button"
-            className="btn-primary h-10 min-h-[40px] cursor-pointer px-3.5 sm:px-4 text-xs"
+            className="btn-primary h-10 min-h-[40px] px-3.5 sm:px-4 text-xs"
             onClick={onRegenerate}
             disabled={generating}
           >
@@ -214,111 +209,69 @@ export function PlanView({
         </div>
       </div>
 
-      {/* Karta týdenní bilance ve stylu Wise / Rohlík + rychlá zkratka nastavení */}
-      <section className="card overflow-hidden" aria-label="Týdenní bilance jídelníčku">
-        {/* Horní lišta: 3 parametry plánování (klikací do Profilu) + zkratka do Nákupu */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2 sm:px-4">
-          <button
-            type="button"
-            onClick={onNavigateProfile}
-            disabled={!onNavigateProfile}
-            className="inline-flex min-h-[36px] min-w-0 cursor-pointer items-center gap-2 overflow-x-auto no-scrollbar rounded-full px-1 text-left text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-main)] active:scale-[0.98] disabled:cursor-default tabular-nums"
-            title="Upravit režim vaření, dny a počet osob"
-          >
-            <span className="inline-flex shrink-0 items-center gap-1">
-              <UserRound className="h-3.5 w-3.5 text-[var(--brand-700)]" aria-hidden="true" />
-              <span>
-                {profile.persons} {profile.persons === 1 ? 'osoba' : profile.persons < 5 ? 'osoby' : 'osob'}
-              </span>
+      {/* Kompaktní stavový & nákupní pruh (3 klíčové údaje + rychlý odkaz na režim plánování) */}
+      <div className="card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4">
+        <button
+          type="button"
+          onClick={onNavigateProfile}
+          disabled={!onNavigateProfile}
+          className="inline-flex min-h-[36px] min-w-0 items-center gap-2 overflow-x-auto no-scrollbar rounded-full px-1 text-left text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-main)] active:scale-[0.98] disabled:cursor-default"
+          title="Upravit režim vaření, dny a počet osob"
+        >
+          <span className="inline-flex shrink-0 items-center gap-1">
+            <UserRound className="h-3.5 w-3.5 text-[var(--brand-700)]" aria-hidden="true" />
+            <span>
+              {profile.persons} {profile.persons === 1 ? 'osoba' : profile.persons < 5 ? 'osoby' : 'osob'}
             </span>
-            <span className="text-[var(--text-faint)]" aria-hidden="true">·</span>
-            <span className="inline-flex shrink-0 items-center gap-1">
-              <CalendarDays className="h-3.5 w-3.5 text-[var(--text-faint)]" aria-hidden="true" />
-              <span>
-                {profile.days} {profile.days === 1 ? 'den' : profile.days < 5 ? 'dny' : 'dní'}
-              </span>
+          </span>
+          <span className="text-[var(--text-faint)]" aria-hidden="true">·</span>
+          <span className="inline-flex shrink-0 items-center gap-1">
+            <CalendarDays className="h-3.5 w-3.5 text-[var(--text-faint)]" aria-hidden="true" />
+            <span>
+              {profile.days} {profile.days === 1 ? 'den' : profile.days < 5 ? 'dny' : 'dní'}
             </span>
-            <span className="text-[var(--text-faint)]" aria-hidden="true">·</span>
-            <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--text-main)]">
-              <Utensils className="h-3.5 w-3.5 text-[var(--brand-700)]" aria-hidden="true" />
-              <span>{cookingModeLabel}</span>
+          </span>
+          <span className="text-[var(--text-faint)]" aria-hidden="true">·</span>
+          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--text-main)]">
+            <Utensils className="h-3.5 w-3.5 text-[var(--brand-700)]" aria-hidden="true" />
+            <span>
+              {(() => {
+                const mode = resolveCookingMode(profile);
+                if (mode === 'meal-prep') {
+                  const mpDays = resolveMealPrepDays(profile);
+                  return `Meal prep (${mpDays} ${mpDays < 5 ? 'dny' : 'dní'})`;
+                }
+                return mode === 'cook-once' ? 'Oběd na 2 dny' : 'Denně čerstvé';
+              })()}
             </span>
-            {onNavigateProfile && (
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-faint)]" aria-hidden="true" />
-            )}
-          </button>
-
-          {onNavigateShopping && (
-            <button
-              type="button"
-              onClick={onNavigateShopping}
-              className="ml-auto hidden min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--brand-50)] px-3 py-1 text-xs font-semibold text-[var(--brand-700)] transition hover:brightness-95 active:scale-95 tabular-nums sm:inline-flex"
-            >
-              <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Košík</span>
-              <span className="rounded-full bg-[var(--brand-600)] px-1.5 py-px text-[11px] font-semibold text-white">
-                {shopPreview.items.length}
-              </span>
-            </button>
+          </span>
+          {onNavigateProfile && (
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-faint)]" aria-hidden="true" />
           )}
-        </div>
+        </button>
 
-        {/* Třísloupcová bilance: Odhad nákupu · Úspora v akcích · Denní průměr kalorií */}
-        <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)]">
+        {onNavigateShopping && (
           <button
             type="button"
             onClick={onNavigateShopping}
-            disabled={!onNavigateShopping}
-            className="min-w-0 cursor-pointer px-2.5 py-3 text-left transition hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-subtle)] disabled:cursor-default sm:px-4 sm:py-3.5"
+            className="ml-auto inline-flex min-h-[36px] shrink-0 items-center gap-2 rounded-full bg-[var(--brand-50)] px-3 py-1 text-xs font-semibold text-[var(--brand-700)] transition hover:brightness-95 active:scale-95"
           >
-            <span className="block truncate text-[11px] font-medium text-[var(--text-muted)]">
-              <span className="sm:hidden">Nákup</span>
-              <span className="hidden sm:inline">Odhad nákupu</span>
-            </span>
-            <span className="mt-1 block truncate text-[15px] font-bold tracking-tight text-[var(--text-main)] tabular-nums sm:text-xl">
+            <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="tabular-nums">
               <AnimatedNumber value={shopPreview.total} duration={0.25} format={(v) => czk(v)} />
             </span>
-            <span className="mt-0.5 block truncate text-[11px] text-[var(--text-faint)] tabular-nums">
-              <span className="sm:hidden">{czk(shopPreview.perPersonPerDay)}/den</span>
-              <span className="hidden sm:inline">{czk(shopPreview.perPersonPerDay)} / os. / den</span>
+            {shopPreview.savings > 0 && (
+              <span className="hidden sm:inline text-[11px] opacity-80 tabular-nums">
+                (−<AnimatedNumber value={shopPreview.savings} duration={0.25} format={(v) => czk(v)} />)
+              </span>
+            )}
+            <span className="rounded-full bg-[var(--brand-600)] px-1.5 py-px text-[11px] font-semibold text-white tabular-nums">
+              {shopPreview.items.length}
             </span>
+            <ChevronRight className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
           </button>
-
-          <div className="min-w-0 px-2.5 py-3 sm:px-4 sm:py-3.5">
-            <span className="block truncate text-[11px] font-medium text-[var(--text-muted)]">
-              <span className="sm:hidden">Úspora</span>
-              <span className="hidden sm:inline">Úspora v akcích</span>
-            </span>
-            <span className="mt-1 block truncate text-[15px] font-bold tracking-tight text-[var(--accent-mint-fg)] tabular-nums sm:text-xl">
-              {shopPreview.savings >= 1 ? (
-                <>
-                  −<AnimatedNumber value={shopPreview.savings} duration={0.25} format={(v) => czk(v)} />
-                </>
-              ) : (
-                '0 Kč'
-              )}
-            </span>
-            <span className="mt-0.5 block truncate text-[11px] text-[var(--text-faint)] tabular-nums">
-              <span className="sm:hidden">{Math.round(saleShare * 100)} % v akci</span>
-              <span className="hidden sm:inline">{Math.round(saleShare * 100)} % nákupu v akci</span>
-            </span>
-          </div>
-
-          <div className="min-w-0 px-2.5 py-3 sm:px-4 sm:py-3.5">
-            <span className="block truncate text-[11px] font-medium text-[var(--text-muted)]">
-              Průměr / den
-            </span>
-            <span className="mt-1 flex items-baseline gap-1 truncate text-[15px] font-bold tracking-tight text-[var(--text-main)] tabular-nums sm:text-xl">
-              <AnimatedNumber value={avgDailyKcal} duration={0.25} format={(v) => num(v)} />
-              <span className="text-[11px] font-medium text-[var(--text-muted)] sm:text-xs">kcal</span>
-            </span>
-            <span className="mt-0.5 block truncate text-[11px] text-[var(--text-faint)] tabular-nums">
-              <span className="sm:hidden">Cíl {num(plan.targets.kcal)}</span>
-              <span className="hidden sm:inline">Cíl {num(plan.targets.kcal)} kcal</span>
-            </span>
-          </div>
-        </div>
-      </section>
+        )}
+      </div>
 
       {/* Upozornění / validace */}
       {plan.issues.filter((i) => i.level !== 'info').length > 0 && (
@@ -334,8 +287,8 @@ export function PlanView({
         </div>
       )}
 
-      {/* Přepínač dnů (Po–Ne) bez layoutId s okamžitou dotykovou odezvou */}
-      <div role="tablist" aria-label="Dny v týdnu" className="day-tablist gap-1.5 pb-1 md:grid md:grid-cols-7 md:gap-2 md:overflow-visible md:pb-0">
+      {/* Horizontální přepínač dnů bez layoutId měření pro okamžité přepnutí na mobilu */}
+      <div role="tablist" aria-label="Dny v týdnu" className="day-tablist gap-2 pb-1 md:grid md:grid-cols-7 md:overflow-visible md:pb-0">
         {plan.days.map((d, idx) => {
           const active = d.day === safeDay;
           const dayName = CZECH_DAYS[idx % 7];
@@ -351,30 +304,21 @@ export function PlanView({
               role="tab"
               id={`day-tab-${d.day}`}
               aria-selected={active}
-              aria-label={`${dayName}, ${czk(d.cost)}, ${num(d.totals.kcal)} kcal`}
               onClick={() => selectDay(d.day)}
               className={cx(
-                'day-tab relative min-w-[68px] min-h-[60px] cursor-pointer rounded-[18px] px-2.5 py-2 text-center transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.95] md:min-w-0 md:rounded-[20px] md:px-3 md:py-2.5 md:text-left',
+                'day-tab relative min-w-[96px] min-h-[52px] rounded-[20px] px-3 py-2 text-left transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] md:min-w-0',
                 active
                   ? 'bg-[var(--brand-600)] text-white shadow-xs'
-                  : 'bg-[var(--bg-card)] text-[var(--text-main)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]',
+                  : 'bg-[var(--bg-card)] text-[var(--text-main)] border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)]',
               )}
             >
-              <div className="flex items-center justify-center gap-1 md:justify-between">
-                <span className="text-xs font-bold md:hidden">{dayShort}</span>
-                <span className="hidden truncate text-sm font-semibold md:inline">{dayName}</span>
-                <span
-                  className={cx(
-                    'hidden text-[11px] font-medium tabular-nums lg:inline',
-                    active ? 'text-white/75' : 'text-[var(--text-faint)]',
-                  )}
-                >
-                  {d.day}.
-                </span>
+              <div className="flex items-center gap-1">
+                <span className="truncate text-sm font-semibold">{dayName}</span>
+                <span className="hidden xl:inline text-[11px] opacity-75 font-normal">({dayShort})</span>
               </div>
               <div
                 className={cx(
-                  'mt-1 truncate text-xs font-bold tabular-nums',
+                  'mt-0.5 truncate text-xs font-semibold tabular-nums',
                   active ? 'text-white' : 'text-[var(--brand-700)]',
                 )}
               >
@@ -383,11 +327,10 @@ export function PlanView({
               <div
                 className={cx(
                   'truncate text-[11px] tabular-nums',
-                  active ? 'text-white/80' : 'text-[var(--text-faint)]',
+                  active ? 'text-white/75' : 'text-[var(--text-faint)]',
                 )}
               >
-                <span className="md:hidden">{num(d.totals.kcal)}</span>
-                <span className="hidden md:inline">{num(d.totals.kcal)} kcal</span>
+                {num(d.totals.kcal)} kcal
               </div>
             </button>
           );
@@ -478,12 +421,7 @@ export function PlanView({
             }
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           >
-            <DaySummary
-              day={currentDay}
-              dayName={CZECH_DAYS[(currentDay.day - 1) % 7]}
-              targets={plan.targets}
-              persons={profile.persons}
-            />
+            <DaySummary day={currentDay} targets={plan.targets} persons={profile.persons} />
           </motion.div>
 
           <motion.div

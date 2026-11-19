@@ -90,10 +90,10 @@ export function Sheet({
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0.06, bottom: 0.55 }}
         onDragEnd={handleDragEnd}
-        initial={{ opacity: 0, y: 64, scale: 0.985 }}
+        initial={{ opacity: 0, y: 48, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 44, scale: 0.985 }}
-        transition={{ type: 'spring', stiffness: 360, damping: 32, mass: 0.85 }}
+        exit={{ opacity: 0, y: 36, scale: 0.985 }}
+        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
         className={cx(
           'w-full max-h-[91dvh] flex flex-col overflow-hidden rounded-t-[30px] md:rounded-[28px] shadow-2xl',
           'bg-[var(--bg-card)] text-[var(--text-main)] border border-[var(--border-hairline)]',

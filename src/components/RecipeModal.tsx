@@ -10,7 +10,7 @@ import { DishMedallion } from './DishMedallion';
 import { FavoriteHeart } from './FavoriteHeart';
 import { Sheet } from './Sheet';
 
-function MacroRingCard({
+function PastelMacroCard({
   label,
   grams,
   pct,
@@ -23,19 +23,14 @@ function MacroRingCard({
   bgClass: string;
   fgColor: string;
 }) {
-  const size = 52;
-  const stroke = 4.5;
+  const size = 54;
+  const stroke = 5;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const dash = c * (1 - Math.min(1, Math.max(0, pct / 100)));
 
   return (
-    <div
-      className={cx(
-        'flex flex-col items-center rounded-[20px] border border-[var(--border-hairline)] px-2.5 py-3 text-center',
-        bgClass,
-      )}
-    >
+    <div className={cx('flex flex-col items-center rounded-[20px] px-2.5 py-3 text-center', bgClass)}>
       <div className="relative grid place-items-center" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
           <circle
@@ -59,15 +54,17 @@ function MacroRingCard({
             strokeDasharray={c}
             initial={{ strokeDashoffset: c }}
             animate={{ strokeDashoffset: dash }}
-            transition={{ type: 'spring', stiffness: 210, damping: 26, delay: 0.14 }}
+            transition={{ type: 'spring', stiffness: 200, damping: 26 }}
           />
         </svg>
-        <span className="absolute inset-0 grid place-items-center text-xs font-bold tabular-nums text-[var(--text-main)]">
-          {pct}%
-        </span>
+        <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+          <span className="text-[11px] font-extrabold tabular-nums text-[var(--text-main)]">{pct}%</span>
+          <span className="mt-0.5 text-[10px] font-semibold tabular-nums" style={{ color: fgColor }}>
+            {num(grams)}g
+          </span>
+        </div>
       </div>
-      <span className="mt-2 text-xs font-bold tabular-nums text-[var(--text-main)]">{num(grams)} g</span>
-      <span className="text-[11px] font-medium text-[var(--text-muted)]">{label}</span>
+      <span className="mt-2 text-xs font-bold text-[var(--text-main)]">{label}</span>
     </div>
   );
 }
@@ -120,21 +117,12 @@ export function RecipeModal({
 
   const n = meal.nutrition;
   const saleCount = meal.ingredients.filter((i) => i.deal).length;
-  const portionSavings = meal.ingredients.reduce((acc, i) => {
-    if (i.deal && i.deal.originalPrice && i.deal.originalPrice > i.deal.price) {
-      return acc + ((i.deal.originalPrice - i.deal.price) / i.deal.packGrams) * i.grams;
-    }
-    return acc;
-  }, 0);
-  const roundedSavings = Math.round(portionSavings * persons);
-  const nextStepIdx = activeSteps.findIndex((_, i) => !checkedSteps.has(i));
-  const stepsProgressPct = activeSteps.length > 0 ? Math.round((checkedSteps.size / activeSteps.length) * 100) : 0;
 
   const hasTips = Boolean(
     meal.zeroWasteBadge || (meal.seasoning && meal.seasoning.length > 0) || meal.chefTip,
   );
 
-  // Energetické rozložení maker pro mini prstence
+  // Energetické rozložení maker pro pastelové mini-prstence
   const pKcal = n.protein * 4;
   const cKcal = n.carbs * 4;
   const fKcal = n.fat * 9;
@@ -149,7 +137,7 @@ export function RecipeModal({
         type="button"
         onClick={onClose}
         aria-label="Zavřít recept"
-        className="grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-main)] transition hover:opacity-85 active:scale-95"
+        className="grid h-10 w-10 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-main)] transition hover:opacity-85 active:scale-95"
       >
         <X className="h-4.5 w-4.5" />
       </button>
@@ -166,7 +154,7 @@ export function RecipeModal({
             aria-label={isHidden ? 'Obnovit recept do nabídky' : 'Vyřadit recept z nabídky'}
             title={isHidden ? 'Vrátit recept zpět do jídelníčku' : 'Vyřadit recept z nabídky'}
             className={cx(
-              'grid h-11 w-11 cursor-pointer place-items-center rounded-full transition active:scale-95',
+              'grid h-10 w-10 place-items-center rounded-full transition active:scale-95',
               isHidden
                 ? 'bg-[var(--brand-600)] text-white'
                 : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-rose-fg)]',
@@ -179,7 +167,7 @@ export function RecipeModal({
           <FavoriteHeart
             active={Boolean(isFavorite)}
             onToggle={() => onToggleFavorite(meal.recipeId)}
-            className="h-11 w-11"
+            className="h-10 w-10"
             inactiveClassName="bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-rose-fg)]"
             iconClassName="h-4.5 w-4.5"
           />
@@ -189,21 +177,14 @@ export function RecipeModal({
   );
 
   const footer = (
-    <footer className="flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 sm:px-6">
-      <div className="min-w-0 text-xs text-[var(--text-muted)] tabular-nums">
-        <div>
-          Cena za {persons} {persons === 1 ? 'porci' : persons < 5 ? 'porce' : 'porcí'}:{' '}
-          <strong className="text-sm font-bold text-[var(--text-main)]">
-            {czk(meal.cost * persons)}
-          </strong>
-        </div>
-        {roundedSavings >= 1 && (
-          <div className="text-[11px] font-semibold text-[var(--accent-mint-fg)]">
-            V akcích ušetříš {roundedSavings} Kč
-          </div>
-        )}
+    <footer className="flex items-center justify-between border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 sm:px-6">
+      <div className="text-xs text-[var(--text-muted)]">
+        Cena za {persons} {persons === 1 ? 'porci' : persons < 5 ? 'porce' : 'porcí'}:{' '}
+        <strong className="text-sm font-extrabold text-[var(--brand-700)] tabular-nums">
+          {czk(meal.cost * persons)}
+        </strong>
       </div>
-      <button type="button" onClick={onClose} className="btn-primary shrink-0 cursor-pointer py-2 px-6 text-xs">
+      <button type="button" onClick={onClose} className="btn-primary py-2 px-6 text-xs">
         Hotovo
       </button>
     </footer>
@@ -212,7 +193,7 @@ export function RecipeModal({
   const tabs: { id: 'ingredients' | 'steps' | 'tips'; label: string }[] = [
     { id: 'ingredients', label: `Suroviny (${meal.ingredients.length})` },
     { id: 'steps', label: `Postup (${activeSteps.length})` },
-    ...(hasTips ? [{ id: 'tips' as const, label: 'Tipy a koření' }] : []),
+    ...(hasTips ? [{ id: 'tips' as const, label: 'Tipy & Koření' }] : []),
   ];
 
   return (
@@ -225,30 +206,30 @@ export function RecipeModal({
     >
       {/* Varianta pro meal prep várku nebo poznámka k ohřevu */}
       {meal.mealPrepBatchSize && meal.mealPrepBatchSize > 1 && (
-        <div className="rounded-2xl border border-[var(--brand-200)] bg-[var(--brand-50)] px-4 py-3 text-xs leading-relaxed font-medium text-[var(--brand-700)]">
+        <div className="rounded-2xl bg-[var(--brand-50)] px-4 py-3 text-xs font-medium text-[var(--brand-700)]">
           {meal.mealPrepDayIndex === 1 ? (
             <span>
-              Příprava do krabiček: vaříš najednou{' '}
+              Příprava do krabiček: vaříte najednou{' '}
               <strong className="font-bold tabular-nums">
                 {meal.mealPrepBatchSize * persons}{' '}
                 {meal.mealPrepBatchSize * persons < 5 ? 'porce' : 'porcí'}
               </strong>{' '}
-              (na {meal.mealPrepBatchSize} {meal.mealPrepBatchSize < 5 ? 'dny' : 'dní'}). Suroviny níže platí pro jedno vaření. V nákupním seznamu už máš sečtenou celou várku.
+              (na {meal.mealPrepBatchSize} {meal.mealPrepBatchSize < 5 ? 'dny' : 'dní'}). Suroviny níže jsou pro 1 vaření jedné porce – v Nákupu je už celá várka sečtená.
             </span>
           ) : (
             <span>
-              {meal.zeroWasteBadge ?? `Krabička (${meal.mealPrepDayIndex}/${meal.mealPrepBatchSize})`}. Stačí vytáhnout z lednice a ohřát.
+              {meal.zeroWasteBadge ?? `Krabička (${meal.mealPrepDayIndex}/${meal.mealPrepBatchSize})`} – stačí vytáhnout z lednice a ohřát nebo servírovat.
             </span>
           )}
         </div>
       )}
 
-      {/* Vzdušná hlavička receptu ve stylu Mealime s plynulým vplutím */}
-      <div className="space-y-3 text-center">
+      {/* Centrovaný zaoblený medailon, název a barevné pilulky */}
+      <div className="text-center space-y-3">
         <motion.div
-          initial={{ scale: 0.6, opacity: 0, rotate: -10 }}
+          initial={{ scale: 0.5, opacity: 0, rotate: -12 }}
           animate={{ scale: 1, opacity: 1, rotate: 0 }}
-          transition={{ ...springBouncy, delay: 0.05 }}
+          transition={{ ...springBouncy, delay: 0.06 }}
           className="mx-auto w-fit"
         >
           <DishMedallion name={meal.name} slot={meal.slot} size="lg" className="mx-auto" />
@@ -257,33 +238,33 @@ export function RecipeModal({
           id="recipe-dialog-title"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}
-          className="text-xl font-bold leading-snug tracking-tight text-[var(--text-main)] sm:text-2xl"
+          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
+          className="text-xl font-extrabold leading-tight tracking-tight text-[var(--text-main)] sm:text-2xl"
         >
           {meal.name}
         </motion.h2>
 
         <motion.div
-          className="flex flex-wrap items-center justify-center gap-2 tabular-nums"
+          className="flex flex-wrap items-center justify-center gap-2"
           initial="hidden"
           animate="show"
-          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.04, delayChildren: 0.12 } } }}
+          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.045, delayChildren: 0.16 } } }}
         >
           {[
-            <span key="kcal" className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)]">
-              <Flame className="h-3.5 w-3.5 text-[var(--accent-coral-fg)]" aria-hidden="true" />
+            <span key="kcal" className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-coral-bg)] px-3 py-1 text-xs font-bold text-[var(--accent-coral-fg)] tabular-nums">
+              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
               {num(n.kcal)} kcal
             </span>,
-            <span key="time" className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)]">
-              <Clock className="h-3.5 w-3.5 text-[var(--accent-amber-fg)]" aria-hidden="true" />
+            <span key="time" className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-amber-bg)] px-3 py-1 text-xs font-bold text-[var(--accent-amber-fg)] tabular-nums">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
               {meal.prepMinutes} min
             </span>,
-            <span key="cost" className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)]">
+            <span key="cost" className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-mint-bg)] px-3 py-1 text-xs font-bold text-[var(--accent-mint-fg)] tabular-nums">
               {czk(meal.cost)} / porce
             </span>,
             ...(saleCount > 0
               ? [
-                  <span key="sale" className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-mint-bg)] px-3 py-1 text-xs font-semibold text-[var(--accent-mint-fg)]">
+                  <span key="sale" className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-50)] px-3 py-1 text-xs font-bold text-[var(--brand-700)] tabular-nums">
                     <Tag className="h-3 w-3" aria-hidden="true" />
                     {saleCount}× v akci
                   </span>,
@@ -293,7 +274,7 @@ export function RecipeModal({
             <motion.span
               key={pill.key}
               className="inline-flex"
-              variants={{ hidden: { opacity: 0, scale: 0.86, y: 6 }, show: { opacity: 1, scale: 1, y: 0 } }}
+              variants={{ hidden: { opacity: 0, scale: 0.8, y: 6 }, show: { opacity: 1, scale: 1, y: 0 } }}
               transition={springBouncy}
             >
               {pill}
@@ -302,29 +283,29 @@ export function RecipeModal({
         </motion.div>
       </div>
 
-      {/* 3 čisté karty maker s animovanými prstenci */}
+      {/* 3 pastelové karty maker s mini prstenci */}
       <motion.div
         className="grid grid-cols-3 gap-2.5 sm:gap-3"
         initial="hidden"
         animate="show"
-        variants={{ hidden: {}, show: { transition: { staggerChildren: 0.055, delayChildren: 0.16 } } }}
+        variants={{ hidden: {}, show: { transition: { staggerChildren: 0.06, delayChildren: 0.22 } } }}
       >
         {[
-          { label: 'Bílkoviny', grams: n.protein, pct: pPct, bg: 'bg-[var(--bg-elevated)]', fg: 'var(--accent-rose-fg)' },
-          { label: 'Sacharidy', grams: n.carbs, pct: cPct, bg: 'bg-[var(--bg-elevated)]', fg: 'var(--brand-600)' },
-          { label: 'Tuky', grams: n.fat, pct: fPct, bg: 'bg-[var(--bg-elevated)]', fg: 'var(--accent-amber-fg)' },
+          { label: 'Bílkoviny', grams: n.protein, pct: pPct, bg: 'bg-[var(--accent-rose-bg)]', fg: 'var(--accent-rose-fg)' },
+          { label: 'Sacharidy', grams: n.carbs, pct: cPct, bg: 'bg-[var(--accent-mint-bg)]', fg: 'var(--accent-mint-fg)' },
+          { label: 'Tuky', grams: n.fat, pct: fPct, bg: 'bg-[var(--accent-amber-bg)]', fg: 'var(--accent-amber-fg)' },
         ].map((m) => (
           <motion.div
             key={m.label}
-            variants={{ hidden: { opacity: 0, y: 12, scale: 0.95 }, show: { opacity: 1, y: 0, scale: 1 } }}
-            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            variants={{ hidden: { opacity: 0, y: 14, scale: 0.94 }, show: { opacity: 1, y: 0, scale: 1 } }}
+            transition={{ type: 'spring', stiffness: 380, damping: 26 }}
           >
-            <MacroRingCard label={m.label} grams={m.grams} pct={m.pct} bgClass={m.bg} fgColor={m.fg} />
+            <PastelMacroCard label={m.label} grams={m.grams} pct={m.pct} bgClass={m.bg} fgColor={m.fg} />
           </motion.div>
         ))}
       </motion.div>
 
-      {/* Podtržené taby bez layoutId pro okamžité přepínání */}
+      {/* Podtržené taby (Suroviny · Postup · Tipy & Koření) */}
       <div
         role="tablist"
         aria-label="Sekce receptu"
@@ -341,13 +322,21 @@ export function RecipeModal({
               aria-selected={selected}
               onClick={() => setActiveTab(tab.id)}
               className={cx(
-                'tab-underline relative min-h-[44px] shrink-0 cursor-pointer py-2.5 text-sm font-semibold transition-colors',
+                'relative shrink-0 py-2.5 text-sm font-semibold transition-colors',
                 selected
                   ? 'text-[var(--text-main)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)]',
               )}
             >
               {tab.label}
+              {selected && (
+                <motion.span
+                  layoutId={`recipe-tab-underline-${meal.recipeId}`}
+                  transition={{ type: 'spring', stiffness: 500, damping: 36 }}
+                  className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[var(--brand-600)]"
+                  aria-hidden="true"
+                />
+              )}
             </button>
           );
         })}
@@ -355,245 +344,185 @@ export function RecipeModal({
 
       {/* Panel aktivní záložky */}
       <AnimatePresence mode="wait" initial={false}>
-      {activeTab === 'ingredients' && (
-        <motion.div
-          key="tab-ingredients"
-          role="tabpanel"
-          aria-labelledby="recipe-tab-ingredients"
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.16 }}
-          className="space-y-2.5"
-        >
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="label mb-0">
-              Suroviny pro {persons} {persons === 1 ? 'osobu' : persons < 5 ? 'osoby' : 'osob'}
-              {persons > 1 && (
-                <span className="ml-1.5 font-normal text-[var(--brand-700)]">
-                  (celkem, v závorce 1 porce)
-                </span>
-              )}
-            </h3>
-            <span className="shrink-0 text-xs font-medium text-[var(--text-muted)] tabular-nums">
-              {checkedIngredients.size > 0
-                ? `${checkedIngredients.size}/${meal.ingredients.length} připraveno`
-                : 'Klepnutím odškrtneš'}
-            </span>
-          </div>
+        {activeTab === 'ingredients' && (
+          <motion.div
+            key="tab-ingredients"
+            role="tabpanel"
+            aria-labelledby="recipe-tab-ingredients"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-2.5"
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="label mb-0">
+                Suroviny pro {persons} {persons === 1 ? 'osobu' : persons < 5 ? 'osoby' : 'osob'}
+                {persons > 1 && (
+                  <span className="ml-2 font-normal normal-case text-[var(--brand-700)]">
+                    (celkem · v závorce 1 porce)
+                  </span>
+                )}
+              </h3>
+              <span className="text-[11px] text-[var(--text-faint)]">Odškrtnete kliknutím</span>
+            </div>
 
-          <ul className="grouped-list">
-            {meal.ingredients.map((ing) => {
-              const done = checkedIngredients.has(ing.key);
-              const scaledGrams = Math.round(ing.grams * persons);
-              const disc = ing.deal && discountPct(ing.deal.price, ing.deal.originalPrice);
-              const hasDeal = Boolean(ing.deal);
+            <ul className="grouped-list">
+              {meal.ingredients.map((ing) => {
+                const done = checkedIngredients.has(ing.key);
+                const scaledGrams = Math.round(ing.grams * persons);
+                const disc = ing.deal && discountPct(ing.deal.price, ing.deal.originalPrice);
 
-              return (
-                <li
-                  key={ing.key}
-                  className={cx(
-                    'transition-colors duration-150',
-                    hasDeal && !done && 'bg-[var(--brand-50)]/55',
-                  )}
-                >
-                  <label className="flex min-h-[54px] cursor-pointer items-start gap-3.5 px-4 py-3 text-sm transition hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-subtle)]">
-                    <input
-                      type="checkbox"
-                      checked={done}
-                      onChange={() => {
-                        haptic(6);
-                        toggleIngredient(ing.key);
-                      }}
-                      className="mt-0.5 h-5 w-5 shrink-0 rounded accent-[var(--brand-600)]"
-                    />
-                    <span
-                      className={cx(
-                        'min-w-0 flex-1',
-                        done ? 'text-[var(--text-faint)]' : 'text-[var(--text-main)]',
-                      )}
-                    >
-                      <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                        <strong className={cx('font-semibold', done && 'line-through')}>{ing.name}</strong>
-                        <span className={cx('font-medium text-[var(--text-muted)] tabular-nums', done && 'line-through')}>
+                return (
+                  <li key={ing.key}>
+                    <label className="flex min-h-[48px] cursor-pointer items-start gap-3 px-3.5 py-2.5 text-sm transition hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-subtle)]">
+                      <input
+                        type="checkbox"
+                        checked={done}
+                        onChange={() => {
+                          haptic(6);
+                          toggleIngredient(ing.key);
+                        }}
+                        className="mt-0.5 h-4 w-4 rounded accent-[var(--brand-600)]"
+                      />
+                      <span
+                        className={cx(
+                          'flex-1 min-w-0',
+                          done ? 'line-through text-[var(--text-faint)]' : 'text-[var(--text-main)]',
+                        )}
+                      >
+                        <strong className="font-semibold">{ing.name}</strong>
+                        <span className="ml-1.5 font-medium text-[var(--text-muted)]">
                           {persons > 1 ? (
                             <>
-                              <strong className={done ? 'text-[var(--text-faint)]' : 'text-[var(--text-main)]'}>
-                                {scaledGrams} g
-                              </strong>
+                              <strong className="text-[var(--text-main)]">{scaledGrams} g</strong>
                               <span className="ml-1 text-xs font-normal text-[var(--text-faint)]">
-                                ({ing.displayAmount})
+                                ({ing.displayAmount} / porce)
                               </span>
                             </>
                           ) : (
                             ing.displayAmount
                           )}
                         </span>
-                      </span>
-
-                      {ing.deal && (
-                        <span className="mt-1.5 inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-xl bg-[var(--bg-card)] px-2.5 py-1 text-xs font-semibold text-[var(--brand-700)] ring-1 ring-inset ring-[var(--brand-200)] tabular-nums">
-                          <Tag className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          <span>{ing.deal.store}</span>
-                          <span className="opacity-45" aria-hidden="true">·</span>
-                          <span>
-                            {czk(ing.deal.price, true)} / {ing.deal.unitLabel}
+                        {ing.deal && (
+                          <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-[var(--brand-700)]">
+                            <Tag className="h-3 w-3 shrink-0" />
+                            {ing.deal.store}: {czk(ing.deal.price, true)} / {ing.deal.unitLabel}
+                            {disc ? ` (−${disc} %)` : ''}
                           </span>
-                          {ing.deal.originalPrice && ing.deal.originalPrice > ing.deal.price && (
-                            <span className="font-normal text-[var(--text-faint)] line-through">
-                              {czk(ing.deal.originalPrice, true)}
-                            </span>
-                          )}
-                          {disc ? (
-                            <span className="text-[var(--accent-mint-fg)]">−{disc} %</span>
-                          ) : null}
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 pt-0.5 text-xs font-semibold text-[var(--text-muted)] tabular-nums">
-                      ~{czk(ing.cost * persons)}
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        </motion.div>
-      )}
+                        )}
+                      </span>
+                      <span className="shrink-0 text-xs font-semibold text-[var(--text-muted)] tabular-nums">
+                        ~{czk(ing.cost * persons)}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </motion.div>
+        )}
 
-      {activeTab === 'steps' && (
-        <motion.div
-          key="tab-steps"
-          role="tabpanel"
-          aria-labelledby="recipe-tab-steps"
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.16 }}
-          className="space-y-3"
-        >
-          <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="label mb-0">Režim vaření</h3>
-              <span className="text-xs font-semibold text-[var(--brand-700)] tabular-nums">
-                {checkedSteps.size > 0
-                  ? `Hotovo ${checkedSteps.size} z ${activeSteps.length}`
-                  : 'Klepnutím odškrtneš krok'}
-              </span>
+        {activeTab === 'steps' && (
+          <motion.div
+            key="tab-steps"
+            role="tabpanel"
+            aria-labelledby="recipe-tab-steps"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-2.5"
+          >
+            <div className="flex items-baseline justify-between">
+              <h3 className="label mb-0">Postup přípravy</h3>
+              <span className="text-[11px] text-[var(--text-faint)]">Klepnutím označíte hotový</span>
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]" aria-hidden="true">
-              <div
-                className="h-full rounded-full bg-[var(--brand-600)] transition-[width] duration-200 ease-out"
-                style={{ width: `${stepsProgressPct}%` }}
-              />
-            </div>
-          </div>
-
-          <ol className="space-y-2.5">
-            {activeSteps.map((step, idx) => {
-              const done = checkedSteps.has(idx);
-              const isCurrent = idx === nextStepIdx && checkedSteps.size > 0;
-              return (
-                <li key={idx}>
-                  <button
-                    type="button"
+            <ol className="space-y-2">
+              {activeSteps.map((step, idx) => {
+                const done = checkedSteps.has(idx);
+                return (
+                  <li
+                    key={idx}
                     onClick={() => {
                       haptic(done ? 6 : [6, 24, 8]);
                       toggleStep(idx);
                     }}
-                    aria-pressed={done}
                     className={cx(
-                      'flex w-full cursor-pointer items-start gap-3.5 rounded-[20px] border p-4 text-left transition-[background-color,border-color,transform] duration-150 active:scale-[0.99]',
+                      'flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-[background-color,border-color,transform] duration-150 active:scale-[0.99]',
                       done
-                        ? 'border-transparent bg-[var(--brand-50)]/70 text-[var(--text-faint)]'
-                        : isCurrent
-                          ? 'border-[var(--brand-500)] bg-[var(--brand-50)]/35 text-[var(--text-main)]'
-                          : 'border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-main)] hover:border-[var(--border-strong)]',
+                        ? 'border-transparent bg-[var(--brand-50)] text-[var(--text-faint)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-main)] hover:border-[var(--border-strong)]',
                     )}
                   >
                     <span
                       className={cx(
-                        'mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums transition-colors duration-150',
+                        'grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold transition-[background-color,color,transform] duration-150',
                         done
-                          ? 'bg-[var(--brand-600)] text-white'
-                          : isCurrent
-                            ? 'bg-[var(--brand-600)] text-white'
-                            : 'bg-[var(--bg-subtle)] text-[var(--text-main)]',
+                          ? 'scale-105 bg-[var(--brand-600)] text-white'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
                       )}
                     >
-                      {done ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : idx + 1}
-                    </span>
-                    <span className="min-w-0 flex-1 space-y-1">
-                      {isCurrent && (
-                        <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--brand-700)]">
-                          Další krok
-                        </span>
-                      )}
-                      <span
-                        className={cx(
-                          'block text-[15px] leading-[1.6]',
-                          done && 'line-through',
-                        )}
-                      >
-                        {step}
+                      <span className="inline-flex transition-transform duration-150">
+                        {done ? <Check className="h-3.5 w-3.5" /> : idx + 1}
                       </span>
                     </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </motion.div>
-      )}
+                    <span className={cx('text-sm leading-relaxed transition-colors duration-150', done && 'line-through')}>{step}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </motion.div>
+        )}
 
-      {activeTab === 'tips' && hasTips && (
-        <motion.div
-          key="tab-tips"
-          role="tabpanel"
-          aria-labelledby="recipe-tab-tips"
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.16 }}
-          className="space-y-3"
-        >
-          {meal.zeroWasteBadge && (
-            <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--brand-200)] bg-[var(--brand-50)] px-4 py-3 text-xs font-semibold text-[var(--brand-700)]">
-              <Utensils className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{meal.zeroWasteBadge}</span>
-            </div>
-          )}
+        {activeTab === 'tips' && hasTips && (
+          <motion.div
+            key="tab-tips"
+            role="tabpanel"
+            aria-labelledby="recipe-tab-tips"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-3"
+          >
+            {meal.zeroWasteBadge && (
+              <div className="flex items-center gap-2.5 rounded-2xl bg-[var(--brand-50)] px-4 py-3 text-xs font-semibold text-[var(--brand-700)]">
+                <Utensils className="h-4 w-4 shrink-0" />
+                <span>{meal.zeroWasteBadge}</span>
+              </div>
+            )}
 
-          {meal.seasoning && meal.seasoning.length > 0 && (
-            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4">
-              <div className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-[var(--brand-700)]">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Dochucení a koření</span>
+            {meal.seasoning && meal.seasoning.length > 0 && (
+              <div className="rounded-2xl bg-[var(--bg-subtle)] p-4">
+                <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[var(--brand-700)]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Dochucení a koření</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {meal.seasoning.map((s, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 text-xs font-medium text-[var(--text-main)]"
+                    >
+                      {s}
+                    </span>
+                  ))}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {meal.seasoning.map((s, idx) => (
-                  <span
-                    key={idx}
-                    className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-1 text-xs font-medium text-[var(--text-main)]"
-                  >
-                    {s}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+            )}
 
-          {meal.chefTip && (
-            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--accent-amber-bg)] p-4 text-xs">
-              <div className="mb-1 flex items-center gap-1.5 font-bold text-[var(--accent-amber-fg)]">
-                <ChefHat className="h-4 w-4" aria-hidden="true" />
-                <span>Tip do kuchyně</span>
+            {meal.chefTip && (
+              <div className="rounded-2xl bg-[var(--accent-amber-bg)] p-4 text-xs">
+                <div className="mb-1 flex items-center gap-1.5 font-bold text-[var(--accent-amber-fg)]">
+                  <ChefHat className="h-4 w-4" />
+                  <span>Trik šéfkuchaře</span>
+                </div>
+                <p className="leading-relaxed text-[var(--text-main)]">{meal.chefTip}</p>
               </div>
-              <p className="text-[13px] leading-relaxed text-[var(--text-main)]">{meal.chefTip}</p>
-            </div>
-          )}
-        </motion.div>
-      )}
+            )}
+          </motion.div>
+        )}
       </AnimatePresence>
     </Sheet>
   );

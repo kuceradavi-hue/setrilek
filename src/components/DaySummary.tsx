@@ -6,17 +6,7 @@ import { czk, num } from '../lib/format';
 import { AnimatedNumber } from './AnimatedNumber';
 import { ProgressBar } from './ProgressBar';
 
-export function DaySummary({
-  day,
-  dayName,
-  targets,
-  persons,
-}: {
-  day: DayPlan;
-  dayName?: string;
-  targets: Nutrition;
-  persons: number;
-}) {
+export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: Nutrition; persons: number }) {
   const [expanded, setExpanded] = useState(false);
   const t = day.totals;
   const dev = targets.kcal > 0 ? (t.kcal - targets.kcal) / targets.kcal : 0;
@@ -32,28 +22,23 @@ export function DaySummary({
     }
     return s;
   }, 0);
-  const roundedSavings = Math.round(totalSavings);
-  const regularDayCost =
-    roundedSavings >= 1 && Math.round(day.cost + totalSavings) > Math.round(day.cost)
-      ? day.cost + totalSavings
-      : null;
 
   return (
     <section
       className="hero-surface"
-      aria-label={`Souhrn dne ${dayName ?? `Den ${day.day}`}`}
+      aria-label={`Souhrn dne ${day.day}`}
     >
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="relative z-10 block w-full cursor-pointer px-4 py-4 text-left transition hover:bg-white/[0.03] sm:px-6 sm:py-5"
+        className="relative z-10 block w-full px-4 py-4 text-left transition hover:bg-white/[0.03] sm:px-6 sm:py-5"
       >
-        {/* Horní řádek: název dne + rozbalovací tlačítko pro detail živin */}
+        {/* Horní řádek: Den + rozbalovací tlačítko pro detail živin */}
         <div className="flex items-center justify-between gap-2 pb-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-white/16 px-3 py-1 text-xs font-semibold text-white tabular-nums">
-              {dayName ? `${dayName} · Den ${day.day}` : `Den ${day.day}`}
+            <span className="rounded-full bg-white/18 px-3 py-1 text-xs font-semibold text-white">
+              Den {day.day}
             </span>
             {persons > 1 && (
               <span className="text-xs font-medium text-white/80 tabular-nums">
@@ -62,8 +47,8 @@ export function DaySummary({
             )}
           </div>
 
-          <span className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-medium text-white/85">
-            <span>{expanded ? 'Skrýt makra' : 'Detail maker'}</span>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/80">
+            <span>{expanded ? 'Skrýt živiny' : 'Detail živin'}</span>
             <motion.span
               animate={{ rotate: expanded ? 180 : 0 }}
               transition={{ type: 'spring', stiffness: 360, damping: 28 }}
@@ -75,26 +60,21 @@ export function DaySummary({
           </span>
         </div>
 
-        {/* Hlavní dominanta ve stylu Wise/Rohlík: cena dne vs. běžná cena + úspora */}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
-            <span className="text-3xl font-bold leading-none tracking-tight text-white sm:text-4xl">
+        {/* Hlavní dominanta karty: cena za den a reálná úspora ze slev */}
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="text-3xl font-semibold leading-none tracking-tight text-white sm:text-4xl tabular-nums">
               <AnimatedNumber value={day.cost} duration={0.25} format={(v) => czk(v)} />
             </span>
-            {regularDayCost !== null && (
-              <span className="text-sm font-medium text-white/55 line-through">
-                {czk(regularDayCost)}
-              </span>
-            )}
             <span className="text-sm font-medium text-white/75">/ den</span>
           </div>
 
-          {(roundedSavings >= 1 || salePct > 0) && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--hero-pill-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--hero-sale-fg)] tabular-nums">
+          {(totalSavings >= 1 || salePct > 0) && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--hero-pill-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--hero-sale-fg)] shadow-xs tabular-nums">
               <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {roundedSavings >= 1 ? (
+              {totalSavings >= 1 ? (
                 <span>
-                  Ušetříš <AnimatedNumber value={roundedSavings} duration={0.25} /> Kč · {salePct} % ze slev
+                  Ušetřeno <AnimatedNumber value={Math.round(totalSavings)} duration={0.25} /> Kč · {salePct} % ze slev
                 </span>
               ) : (
                 <span>{salePct} % nákupu v akci</span>
@@ -103,25 +83,25 @@ export function DaySummary({
           )}
         </div>
 
-        {/* Sekundární klidný řádek výživových hodnot */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/14 pt-3 text-xs text-white/85 tabular-nums">
-          <span className="font-semibold text-white">
+        {/* Sekundární kompaktní řádek výživových hodnot */}
+        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/15 pt-2.5 text-xs text-white/80 tabular-nums">
+          <span>
             <AnimatedNumber value={t.kcal} duration={0.25} format={(v) => `${num(v)} kcal`} />
           </span>
-          <span className="opacity-45" aria-hidden="true">·</span>
+          <span className="opacity-50" aria-hidden="true">·</span>
           <span>
             <AnimatedNumber value={Math.round(t.protein)} duration={0.25} format={(v) => `${v} g bílkovin`} />
           </span>
-          <span className="hidden sm:inline opacity-45" aria-hidden="true">·</span>
-          <span className="hidden sm:inline text-white/75">
+          <span className="hidden sm:inline opacity-50" aria-hidden="true">·</span>
+          <span className="hidden sm:inline text-white/70">
             S {Math.round(t.carbs)} g · T {Math.round(t.fat)} g
           </span>
           {in5Pct ? (
-            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-white/16 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-              <Check className="h-3 w-3" aria-hidden="true" /> Cíl sedí
+            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white">
+              <Check className="h-3 w-3" aria-hidden="true" /> Porce sedí
             </span>
           ) : in10Pct ? (
-            <span className="ml-auto inline-flex items-center rounded-full bg-[var(--hero-warn-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--hero-warn-fg)]">
+            <span className="ml-auto inline-flex items-center rounded-full bg-[var(--hero-warn-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--hero-warn-fg)]">
               V normě
             </span>
           ) : null}
