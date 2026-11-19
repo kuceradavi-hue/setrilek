@@ -1,8 +1,9 @@
 import { Check, ChefHat, Clock, Flame, Sparkles, Tag, Trash2, Utensils, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import type { PlannedMeal } from '../types';
 import { cx, czk, discountPct, num } from '../lib/format';
-import { haptic } from '../lib/motion';
+import { haptic, springBouncy } from '../lib/motion';
 import { cleanAndMergeSteps } from '../lib/planner';
 import { RECIPES } from '../data/recipes';
 import { DishMedallion } from './DishMedallion';
@@ -47,7 +48,7 @@ function MacroRingCard({
             style={{ color: fgColor }}
             strokeWidth={stroke}
           />
-          <circle
+          <motion.circle
             cx={size / 2}
             cy={size / 2}
             r={r}
@@ -56,7 +57,9 @@ function MacroRingCard({
             strokeWidth={stroke}
             strokeLinecap="round"
             strokeDasharray={c}
-            strokeDashoffset={dash}
+            initial={{ strokeDashoffset: c }}
+            animate={{ strokeDashoffset: dash }}
+            transition={{ type: 'spring', stiffness: 210, damping: 26, delay: 0.14 }}
           />
         </svg>
         <span className="absolute inset-0 grid place-items-center text-xs font-bold tabular-nums text-[var(--text-main)]">
@@ -240,47 +243,86 @@ export function RecipeModal({
         </div>
       )}
 
-      {/* Vzdušná hlavička receptu ve stylu Mealime */}
+      {/* Vzdušná hlavička receptu ve stylu Mealime s plynulým vplutím */}
       <div className="space-y-3 text-center">
-        <DishMedallion name={meal.name} slot={meal.slot} size="lg" className="mx-auto" />
-        <h2
+        <motion.div
+          initial={{ scale: 0.6, opacity: 0, rotate: -10 }}
+          animate={{ scale: 1, opacity: 1, rotate: 0 }}
+          transition={{ ...springBouncy, delay: 0.05 }}
+          className="mx-auto w-fit"
+        >
+          <DishMedallion name={meal.name} slot={meal.slot} size="lg" className="mx-auto" />
+        </motion.div>
+        <motion.h2
           id="recipe-dialog-title"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}
           className="text-xl font-bold leading-snug tracking-tight text-[var(--text-main)] sm:text-2xl"
         >
           {meal.name}
-        </h2>
+        </motion.h2>
 
-        <div className="flex flex-wrap items-center justify-center gap-2 tabular-nums">
-          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)]">
-            <Flame className="h-3.5 w-3.5 text-[var(--accent-coral-fg)]" aria-hidden="true" />
-            {num(n.kcal)} kcal
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)]">
-            <Clock className="h-3.5 w-3.5 text-[var(--accent-amber-fg)]" aria-hidden="true" />
-            {meal.prepMinutes} min
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)]">
-            {czk(meal.cost)} / porce
-          </span>
-          {saleCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-mint-bg)] px-3 py-1 text-xs font-semibold text-[var(--accent-mint-fg)]">
-              <Tag className="h-3 w-3" aria-hidden="true" />
-              {saleCount}× v akci
-            </span>
-          )}
-        </div>
+        <motion.div
+          className="flex flex-wrap items-center justify-center gap-2 tabular-nums"
+          initial="hidden"
+          animate="show"
+          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.04, delayChildren: 0.12 } } }}
+        >
+          {[
+            <span key="kcal" className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)]">
+              <Flame className="h-3.5 w-3.5 text-[var(--accent-coral-fg)]" aria-hidden="true" />
+              {num(n.kcal)} kcal
+            </span>,
+            <span key="time" className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)]">
+              <Clock className="h-3.5 w-3.5 text-[var(--accent-amber-fg)]" aria-hidden="true" />
+              {meal.prepMinutes} min
+            </span>,
+            <span key="cost" className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)]">
+              {czk(meal.cost)} / porce
+            </span>,
+            ...(saleCount > 0
+              ? [
+                  <span key="sale" className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-mint-bg)] px-3 py-1 text-xs font-semibold text-[var(--accent-mint-fg)]">
+                    <Tag className="h-3 w-3" aria-hidden="true" />
+                    {saleCount}× v akci
+                  </span>,
+                ]
+              : []),
+          ].map((pill) => (
+            <motion.span
+              key={pill.key}
+              className="inline-flex"
+              variants={{ hidden: { opacity: 0, scale: 0.86, y: 6 }, show: { opacity: 1, scale: 1, y: 0 } }}
+              transition={springBouncy}
+            >
+              {pill}
+            </motion.span>
+          ))}
+        </motion.div>
       </div>
 
-      {/* 3 čisté karty maker s prstenci */}
-      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+      {/* 3 čisté karty maker s animovanými prstenci */}
+      <motion.div
+        className="grid grid-cols-3 gap-2.5 sm:gap-3"
+        initial="hidden"
+        animate="show"
+        variants={{ hidden: {}, show: { transition: { staggerChildren: 0.055, delayChildren: 0.16 } } }}
+      >
         {[
           { label: 'Bílkoviny', grams: n.protein, pct: pPct, bg: 'bg-[var(--bg-elevated)]', fg: 'var(--accent-rose-fg)' },
           { label: 'Sacharidy', grams: n.carbs, pct: cPct, bg: 'bg-[var(--bg-elevated)]', fg: 'var(--brand-600)' },
           { label: 'Tuky', grams: n.fat, pct: fPct, bg: 'bg-[var(--bg-elevated)]', fg: 'var(--accent-amber-fg)' },
         ].map((m) => (
-          <MacroRingCard key={m.label} label={m.label} grams={m.grams} pct={m.pct} bgClass={m.bg} fgColor={m.fg} />
+          <motion.div
+            key={m.label}
+            variants={{ hidden: { opacity: 0, y: 12, scale: 0.95 }, show: { opacity: 1, y: 0, scale: 1 } }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+          >
+            <MacroRingCard label={m.label} grams={m.grams} pct={m.pct} bgClass={m.bg} fgColor={m.fg} />
+          </motion.div>
         ))}
-      </div>
+      </motion.div>
 
       {/* Podtržené taby bez layoutId pro okamžité přepínání */}
       <div
@@ -312,11 +354,17 @@ export function RecipeModal({
       </div>
 
       {/* Panel aktivní záložky */}
+      <AnimatePresence mode="wait" initial={false}>
       {activeTab === 'ingredients' && (
-        <div
+        <motion.div
+          key="tab-ingredients"
           role="tabpanel"
           aria-labelledby="recipe-tab-ingredients"
-          className="space-y-2.5 fade-in-panel"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.16 }}
+          className="space-y-2.5"
         >
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="label mb-0">
@@ -410,14 +458,19 @@ export function RecipeModal({
               );
             })}
           </ul>
-        </div>
+        </motion.div>
       )}
 
       {activeTab === 'steps' && (
-        <div
+        <motion.div
+          key="tab-steps"
           role="tabpanel"
           aria-labelledby="recipe-tab-steps"
-          className="space-y-3 fade-in-panel"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.16 }}
+          className="space-y-3"
         >
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-2">
@@ -490,14 +543,19 @@ export function RecipeModal({
               );
             })}
           </ol>
-        </div>
+        </motion.div>
       )}
 
       {activeTab === 'tips' && hasTips && (
-        <div
+        <motion.div
+          key="tab-tips"
           role="tabpanel"
           aria-labelledby="recipe-tab-tips"
-          className="space-y-3 fade-in-panel"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.16 }}
+          className="space-y-3"
         >
           {meal.zeroWasteBadge && (
             <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--brand-200)] bg-[var(--brand-50)] px-4 py-3 text-xs font-semibold text-[var(--brand-700)]">
@@ -534,8 +592,9 @@ export function RecipeModal({
               <p className="text-[13px] leading-relaxed text-[var(--text-main)]">{meal.chefTip}</p>
             </div>
           )}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </Sheet>
   );
 }
