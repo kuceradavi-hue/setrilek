@@ -12,94 +12,97 @@
 
 :root {
   color-scheme: light dark;
-  --brand-50-l: #eef3ed;
-  --brand-50-d: #1c261d;
-  --brand-100-l: #dbe5da;
-  --brand-100-d: #263628;
-  --brand-200-l: #c2d3c0;
-  --brand-200-d: #354c38;
-  --brand-500-l: #5e8161;
-  --brand-500-d: #739976;
-  --brand-600-l: #4f6f52;
-  --brand-600-d: #5c8260;
-  --brand-700-l: #3b563e;
-  --brand-700-d: #9bc19e;
+  --brand-50-l: #edf5ef;
+  --brand-50-d: #18251c;
+  --brand-100-l: #d9eadc;
+  --brand-100-d: #223628;
+  --brand-200-l: #bcd9c3;
+  --brand-200-d: #304d39;
+  --brand-500-l: #457c59;
+  --brand-500-d: #63a47b;
+  --brand-600-l: #336647;
+  --brand-600-d: #3c7854;
+  --brand-700-l: #244f35;
+  --brand-700-d: #93d4a8;
 
-  --bg-app-l: #f8f6f1;
-  --bg-app-d: #0f1210;
+  --bg-app-l: #f7f5f0;
+  --bg-app-d: #0c0f0d;
   --bg-card-l: #ffffff;
-  --bg-card-d: #181c19;
-  --bg-subtle-l: #f1eee7;
-  --bg-subtle-d: #222723;
-  --bg-elevated-l: #fcfbf8;
-  --bg-elevated-d: #1e221f;
+  --bg-card-d: #161a17;
+  --bg-subtle-l: #f0ede6;
+  --bg-subtle-d: #212723;
+  --bg-elevated-l: #faf9f5;
+  --bg-elevated-d: #1c211e;
 
-  --text-main-l: #151816;
+  --text-main-l: #141815;
   --text-main-d: #f3f5f2;
-  --text-muted-l: #596058;
-  --text-muted-d: #a6ada5;
-  --text-faint-l: #838a81;
-  --text-faint-d: #737a72;
+  --text-muted-l: #505851;
+  --text-muted-d: #a9b2aa;
+  --text-faint-l: #636b63;
+  --text-faint-d: #8b948c;
 
-  --border-hairline-l: rgba(21, 24, 22, 0.075);
-  --border-hairline-d: rgba(243, 245, 242, 0.09);
-  --border-strong-l: rgba(21, 24, 22, 0.14);
-  --border-strong-d: rgba(243, 245, 242, 0.16);
+  --border-hairline-l: rgba(20, 24, 21, 0.08);
+  --border-hairline-d: rgba(243, 245, 242, 0.095);
+  --border-strong-l: rgba(20, 24, 21, 0.16);
+  --border-strong-d: rgba(243, 245, 242, 0.18);
 
-  --glass-bg-l: rgba(248, 246, 241, 0.96);
-  --glass-bg-d: rgba(19, 22, 20, 0.96);
-  --glass-pill-l: rgba(255, 255, 255, 0.96);
-  --glass-pill-d: rgba(31, 36, 32, 0.96);
-  --glass-border-l: rgba(255, 255, 255, 0.72);
+  --glass-bg-l: rgba(247, 245, 240, 0.96);
+  --glass-bg-d: rgba(15, 19, 16, 0.96);
+  --glass-pill-l: rgba(255, 255, 255, 0.97);
+  --glass-pill-d: rgba(29, 34, 30, 0.97);
+  --glass-border-l: rgba(255, 255, 255, 0.78);
   --glass-border-d: rgba(255, 255, 255, 0.1);
-  --glass-shadow-l: 0 14px 34px -10px rgba(21, 24, 22, 0.16), 0 1px 3px rgba(21, 24, 22, 0.06);
-  --glass-shadow-d: 0 16px 36px -10px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --glass-shadow-l: 0 12px 30px -10px rgba(20, 24, 21, 0.14), 0 1px 2px rgba(20, 24, 21, 0.05);
+  --glass-shadow-d: 0 16px 36px -10px rgba(0, 0, 0, 0.62), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
 
-  --hero-gradient-l: linear-gradient(135deg, #2d6247 0%, #3d7b5a 52%, #599573 100%);
-  --hero-gradient-d: linear-gradient(135deg, #1b3828 0%, #244a35 55%, #2e5d43 100%);
-  --hero-pill-bg-l: #25573d;
-  --hero-pill-bg-d: #183a28;
+  --card-shadow-l: 0 1px 2px rgba(20, 24, 21, 0.035), 0 8px 24px -14px rgba(20, 24, 21, 0.09);
+  --card-shadow-d: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 10px 26px -16px rgba(0, 0, 0, 0.55);
+
+  --hero-gradient-l: linear-gradient(140deg, #24533b 0%, #316c4d 54%, #458562 100%);
+  --hero-gradient-d: linear-gradient(140deg, #173425 0%, #204632 54%, #2a5940 100%);
+  --hero-pill-bg-l: rgba(18, 47, 32, 0.55);
+  --hero-pill-bg-d: rgba(12, 31, 21, 0.65);
   --hero-pill-fg-l: #ffffff;
   --hero-pill-fg-d: #ecfdf5;
-  --hero-sale-fg-l: #bbf7d0;
-  --hero-sale-fg-d: #a7f3d0;
+  --hero-sale-fg-l: #c8fad6;
+  --hero-sale-fg-d: #b5f5c8;
   --hero-warn-bg-l: #fef3c7;
   --hero-warn-bg-d: rgba(254, 243, 199, 0.2);
   --hero-warn-fg-l: #92400e;
   --hero-warn-fg-d: #fde68a;
   --hero-flame-fg-l: #fdba74;
   --hero-flame-fg-d: #fdba74;
-  --dock-bg-l: rgba(22, 25, 23, 0.98);
-  --dock-bg-d: rgba(28, 33, 29, 0.98);
-  --dock-pill-l: #3d7b5a;
-  --dock-pill-d: #4f8f6c;
+  --dock-bg-l: rgba(20, 24, 21, 0.98);
+  --dock-bg-d: rgba(26, 31, 28, 0.98);
+  --dock-pill-l: #357050;
+  --dock-pill-d: #43845e;
   --badge-alert-l: #ea580c;
   --badge-alert-d: #f97316;
 
-  --accent-amber-bg-l: #fff3e3;
-  --accent-amber-bg-d: rgba(235, 168, 72, 0.15);
-  --accent-amber-fg-l: #b45309;
-  --accent-amber-fg-d: #f3c16c;
+  --accent-amber-bg-l: #fdf3e4;
+  --accent-amber-bg-d: rgba(235, 168, 72, 0.14);
+  --accent-amber-fg-l: #9a4708;
+  --accent-amber-fg-d: #f3c474;
 
-  --accent-coral-bg-l: #fff0ea;
-  --accent-coral-bg-d: rgba(242, 118, 73, 0.16);
-  --accent-coral-fg-l: #d95326;
-  --accent-coral-fg-d: #f59471;
+  --accent-coral-bg-l: #fdf0ea;
+  --accent-coral-bg-d: rgba(242, 118, 73, 0.15);
+  --accent-coral-fg-l: #b8421b;
+  --accent-coral-fg-d: #f69b7a;
 
-  --accent-rose-bg-l: #fdeef0;
-  --accent-rose-bg-d: rgba(232, 107, 127, 0.16);
-  --accent-rose-fg-l: #be3e55;
-  --accent-rose-fg-d: #f28d9e;
+  --accent-rose-bg-l: #fceef0;
+  --accent-rose-bg-d: rgba(232, 107, 127, 0.15);
+  --accent-rose-fg-l: #a83349;
+  --accent-rose-fg-d: #f495a5;
 
-  --accent-mint-bg-l: #eaf7ee;
-  --accent-mint-bg-d: rgba(84, 178, 120, 0.15);
-  --accent-mint-fg-l: #266b46;
-  --accent-mint-fg-d: #7ed49f;
+  --accent-mint-bg-l: #e7f6ec;
+  --accent-mint-bg-d: rgba(84, 178, 120, 0.14);
+  --accent-mint-fg-l: #1f5c3a;
+  --accent-mint-fg-d: #86dba5;
 
-  --accent-sky-bg-l: #ecf4fb;
-  --accent-sky-bg-d: rgba(112, 176, 224, 0.15);
-  --accent-sky-fg-l: #28618c;
-  --accent-sky-fg-d: #87c4ef;
+  --accent-sky-bg-l: #eaf3fb;
+  --accent-sky-bg-d: rgba(112, 176, 224, 0.14);
+  --accent-sky-fg-l: #215780;
+  --accent-sky-fg-d: #8dc8f2;
 
   /* Výchozí světlé tokeny jako fallback před @supports(light-dark) */
   --brand-50: var(--brand-50-l);
@@ -121,6 +124,7 @@
   --glass-pill: var(--glass-pill-l);
   --glass-border: var(--glass-border-l);
   --glass-shadow: var(--glass-shadow-l);
+  --card-shadow: var(--card-shadow-l);
   --hero-gradient: var(--hero-gradient-l);
   --hero-pill-bg: var(--hero-pill-bg-l);
   --hero-pill-fg: var(--hero-pill-fg-l);
@@ -162,6 +166,7 @@
     --glass-pill: var(--glass-pill-d);
     --glass-border: var(--glass-border-d);
     --glass-shadow: var(--glass-shadow-d);
+    --card-shadow: var(--card-shadow-d);
     --hero-gradient: var(--hero-gradient-d);
     --hero-pill-bg: var(--hero-pill-bg-d);
     --hero-pill-fg: var(--hero-pill-fg-d);
@@ -234,6 +239,7 @@
   &:has(> head > meta[name='color-scheme'][content='dark']) {
     color-scheme: dark;
     --glass-shadow: var(--glass-shadow-d);
+    --card-shadow: var(--card-shadow-d);
     --hero-gradient: var(--hero-gradient-d);
     --hero-pill-bg: var(--hero-pill-bg-d);
     --hero-pill-fg: var(--hero-pill-fg-d);
@@ -248,6 +254,7 @@
   &:has(> head > meta[name='color-scheme'][content='light']) {
     color-scheme: light;
     --glass-shadow: var(--glass-shadow-l);
+    --card-shadow: var(--card-shadow-l);
     --hero-gradient: var(--hero-gradient-l);
     --hero-pill-bg: var(--hero-pill-bg-l);
     --hero-pill-fg: var(--hero-pill-fg-l);
@@ -282,7 +289,7 @@
     overflow-x: clip;
     min-height: 100dvh;
     background-color: var(--bg-app);
-    background-image: radial-gradient(ellipse 95% 40% at 50% -6%, color-mix(in srgb, var(--brand-500) 11%, transparent), transparent);
+    background-image: radial-gradient(ellipse 95% 36% at 50% -8%, color-mix(in oklab, var(--brand-500) 9%, transparent), transparent);
     color: var(--text-main);
     overflow-wrap: anywhere;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
@@ -348,36 +355,37 @@ dialog::backdrop {
 }
 
 @layer components {
-  /* Vrstva obsahu: čisté teplé povrchy bez skla (HIG Content Layer) */
+  /* Vrstva obsahu: čisté teplé povrchy s jemnými 1px oddělovači (HIG Content Layer) */
   .card {
     background-color: var(--bg-card);
     border: 1px solid var(--border-hairline);
-    box-shadow: 0 3px 10px -2px rgba(21, 24, 22, 0.04), 0 14px 32px -14px rgba(21, 24, 22, 0.08);
-    @apply rounded-[26px] transition-colors duration-200;
+    box-shadow: var(--card-shadow);
+    @apply rounded-[24px] transition-colors duration-150;
   }
 
   .card-subtle {
     background-color: var(--bg-subtle);
     border: 1px solid var(--border-hairline);
-    @apply rounded-[22px];
+    @apply rounded-[20px];
   }
 
   .grouped-list {
     background-color: var(--bg-card);
     border: 1px solid var(--border-hairline);
-    box-shadow: 0 2px 6px rgba(21, 24, 22, 0.03);
-    @apply rounded-[24px] overflow-hidden divide-y;
+    box-shadow: var(--card-shadow);
+    @apply rounded-[22px] overflow-hidden divide-y;
     border-color: var(--border-hairline);
   }
   .grouped-list > * {
     border-color: var(--border-hairline);
   }
 
-  /* Atmosférická hlavní hero karta dne */
+  /* Hlavní lesně zelená hero karta dne / nákupu */
   .hero-surface {
     background-image: var(--hero-gradient);
-    box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--brand-600) 42%, transparent);
-    @apply relative overflow-hidden rounded-[28px] text-white;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 14px 34px -16px color-mix(in oklab, var(--brand-600) 44%, transparent);
+    @apply relative overflow-hidden rounded-[26px] text-white;
   }
 
   /* Funkční vrstva: na mobilu bez těžkého backdrop-blur pro okamžitý 60 FPS scroll/tap, na desktopu lehké sklo */
@@ -443,12 +451,25 @@ dialog::backdrop {
     .glass-bar,
     .glass-pill,
     .card,
+    .grouped-list,
     .dock-capsule {
       border-color: var(--border-strong);
     }
     .glass-bar,
     .glass-pill {
       background-color: var(--bg-card);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .card,
+    .card-subtle,
+    .grouped-list,
+    .hero-surface,
+    .glass-bar,
+    .glass-pill,
+    .dock-capsule {
+      border: 1px solid CanvasText;
     }
   }
 
@@ -460,12 +481,12 @@ dialog::backdrop {
   .btn-primary {
     background-color: var(--brand-600);
     color: #ffffff;
-    box-shadow: 0 3px 12px -2px color-mix(in srgb, var(--brand-600) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    box-shadow: 0 3px 12px -2px color-mix(in oklab, var(--brand-600) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.18);
     transition-timing-function: var(--spring-bounce);
     @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition-all duration-200 hover:brightness-105 active:scale-[0.95] active:translate-y-[1.5px] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary:active {
-    box-shadow: 0 1px 4px -1px color-mix(in srgb, var(--brand-600) 40%, transparent);
+    box-shadow: 0 1px 4px -1px color-mix(in oklab, var(--brand-600) 36%, transparent);
   }
 
   .btn-ghost {

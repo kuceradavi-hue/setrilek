@@ -25,7 +25,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ShopDepartment } from '../../data/nutritionDb';
 import type { MealPlan } from '../../types';
-import { cx, czk } from '../../lib/format';
+import { cx, czk, discountPct } from '../../lib/format';
 import { haptic, useAppReducedMotion } from '../../lib/motion';
 import { buildShoppingPdfHtml } from '../../lib/pdfExport';
 import {
@@ -302,6 +302,9 @@ export function ShoppingView({
   }, [storeGroups, activeStore]);
 
   const completedCost = completedItems.reduce((s, i) => s + i.price, 0);
+  const remainingCost = activeItems.reduce((s, i) => s + i.price, 0);
+  const progressPct =
+    summary.items.length > 0 ? Math.round((completedItems.length / summary.items.length) * 100) : 0;
 
   return (
     <div className="space-y-5">
@@ -469,7 +472,7 @@ export function ShoppingView({
         )}
       </AnimatePresence>
 
-      {/* Zaoblený botanický cenový hero přehled (sladěný s DaySummary, optimalizovaný i pro 360px Android) */}
+      {/* Zaoblený lesně zelený cenový hero přehled s průběhem nákupu (Wise / Rohlík / Bring!) */}
       <section className="hero-surface p-3.5 sm:p-5">
         <div
           aria-hidden="true"
@@ -477,11 +480,11 @@ export function ShoppingView({
         />
         <div className="relative grid grid-cols-3 gap-2 sm:gap-3.5">
           <div className="rounded-[18px] sm:rounded-[20px] bg-white/14 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-xs">
+            <p className="text-[11px] font-medium text-white/80 sm:text-xs">
               <span className="sm:hidden">Celkem</span>
               <span className="hidden sm:inline">Celkem nákup</span>
             </p>
-            <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-white sm:text-2xl">
+            <p className="mt-1 text-[16px] leading-tight font-bold tabular-nums whitespace-nowrap text-white sm:text-2xl">
               <AnimatedNumber value={summary.total} duration={0.25} format={(v) => czk(v)} />
             </p>
             <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">
@@ -489,25 +492,51 @@ export function ShoppingView({
             </p>
           </div>
           <div className="rounded-[18px] sm:rounded-[20px] bg-white/14 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-xs">
+            <p className="text-[11px] font-medium text-white/80 sm:text-xs">
               Osoba / den
             </p>
-            <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-white sm:text-2xl">
+            <p className="mt-1 text-[16px] leading-tight font-bold tabular-nums whitespace-nowrap text-white sm:text-2xl">
               <AnimatedNumber value={summary.perPersonPerDay} duration={0.25} format={(v) => czk(v)} />
             </p>
             <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">Dle spotřeby</p>
           </div>
           <div className="rounded-[18px] sm:rounded-[20px] bg-white/18 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80 sm:text-xs">
-              <span className="sm:hidden">Úspora</span>
-              <span className="hidden sm:inline">Úspora v akcích</span>
+            <p className="text-[11px] font-medium text-white/85 sm:text-xs">
+              <span className="sm:hidden">Ušetříš</span>
+              <span className="hidden sm:inline">Ušetříš v akcích</span>
             </p>
-            <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-[#B4F5C8] sm:text-2xl">
+            <p className="mt-1 text-[16px] leading-tight font-bold tabular-nums whitespace-nowrap text-[var(--hero-sale-fg)] sm:text-2xl">
               <AnimatedNumber value={summary.savings} duration={0.25} format={(v) => czk(v)} />
             </p>
-            <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">Oproti regálovým cenám</p>
+            <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">Oproti běžným cenám</p>
           </div>
         </div>
+
+        {summary.items.length > 0 && (
+          <div className="relative mt-3 border-t border-white/14 pt-3">
+            <div className="flex items-center justify-between gap-2 text-xs text-white/85 tabular-nums">
+              <span className="font-medium">
+                V košíku <strong className="font-bold text-white">{completedItems.length}</strong> z {summary.items.length}
+              </span>
+              <span className="font-semibold text-white">
+                {activeItems.length === 0 ? 'Vše v košíku' : `Zbývá ${czk(remainingCost)}`}
+              </span>
+            </div>
+            <div
+              className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/18"
+              role="progressbar"
+              aria-label="Průběh nákupu"
+              aria-valuenow={completedItems.length}
+              aria-valuemin={0}
+              aria-valuemax={summary.items.length}
+            >
+              <div
+                className="h-full rounded-full bg-[var(--hero-sale-fg)] transition-[width] duration-200 ease-out"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Apple Grouped Inset: Spíž & domácí zásoby */}
@@ -700,16 +729,15 @@ export function ShoppingView({
         </section>
       )}
 
-      {/* Filtr obchodů s plynulou pilulkou */}
+      {/* Filtr obchodů – velké palcové pilulky bez layoutId */}
       {storeGroups.length > 1 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
           {[
-            { store: 'all', label: `Vše (${activeItems.length})`, dot: undefined as string | undefined, isDeal: false },
+            { store: 'all', label: `Vše (${activeItems.length})`, dot: undefined as string | undefined },
             ...storeGroups.map((g) => ({
               store: g.store,
               label: `${g.store} (${g.itemCount})`,
               dot: STORE_DOT[g.store],
-              isDeal: g.isDealStore,
             })),
           ].map((tab) => {
             const active = activeStore === tab.store;
@@ -719,15 +747,15 @@ export function ShoppingView({
                 type="button"
                 onClick={() => setSelectedStore(tab.store)}
                 className={cx(
-                  'relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-95',
+                  'relative flex min-h-[42px] shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold tabular-nums transition-[background-color,color,border-color,transform] duration-150 active:scale-95',
                   active
                     ? 'bg-[var(--brand-600)] text-white shadow-2xs'
-                    : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-hairline)] hover:text-[var(--text-main)]',
+                    : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:text-[var(--text-main)]',
                 )}
               >
                 {tab.dot ? (
                   <span
-                    className="h-2 w-2 rounded-full"
+                    className="h-2.5 w-2.5 rounded-full"
                     style={{ backgroundColor: active ? '#ffffff' : tab.dot }}
                     aria-hidden="true"
                   />
@@ -741,33 +769,33 @@ export function ShoppingView({
         </div>
       )}
 
-      {/* Aktivní položky k nákupu */}
+      {/* Aktivní položky k nákupu (Bring! & Rohlík ergonomie na jednu ruku) */}
       {displayedStoreGroups.length > 0 && (
         <div className="space-y-4">
           {displayedStoreGroups.map((sg) => {
             const dot = STORE_DOT[sg.store] ?? (sg.isDealStore ? 'var(--accent-amber-fg)' : 'var(--text-faint)');
             return (
               <section key={sg.store} className="card overflow-hidden">
-                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3 sm:px-5">
+                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3.5 sm:px-5">
                   <div className="flex items-center gap-2.5">
                     <span
                       className="h-2.5 w-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: dot }}
                       aria-hidden="true"
                     />
-                    <span className="text-sm font-bold text-[var(--text-main)]">{sg.store}</span>
-                    <span className="text-xs text-[var(--text-faint)]">
+                    <span className="text-[15px] font-bold text-[var(--text-main)]">{sg.store}</span>
+                    <span className="text-xs font-medium text-[var(--text-muted)] tabular-nums">
                       {sg.itemCount} {sg.itemCount === 1 ? 'položka' : sg.itemCount < 5 ? 'položky' : 'položek'}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {sg.totalSavings > 0 && (
-                      <span className="chip bg-[var(--brand-50)] text-[var(--brand-700)] tabular-nums">
+                  <div className="flex items-center gap-2 tabular-nums">
+                    {sg.totalSavings >= 1 && (
+                      <span className="inline-flex items-center rounded-full bg-[var(--accent-mint-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-mint-fg)]">
                         Ušetříš {czk(sg.totalSavings)}
                       </span>
                     )}
-                    <span className="text-sm font-bold text-[var(--text-main)] tabular-nums">
+                    <span className="text-[15px] font-bold text-[var(--text-main)]">
                       {czk(sg.totalPrice)}
                     </span>
                   </div>
@@ -778,10 +806,12 @@ export function ShoppingView({
                     const DeptIcon = DEPT_ICON[dept.department] ?? Package;
                     const deptLabel = DEPARTMENT_CONFIG[dept.department]?.label ?? dept.title;
                     return (
-                    <div key={dept.department} className="p-3 sm:p-4 space-y-1.5">
-                      <div className="flex items-center justify-between px-1 pb-1.5">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                          <DeptIcon className="h-3.5 w-3.5 text-[var(--brand-700)]" aria-hidden="true" />
+                    <div key={dept.department} className="p-2.5 sm:p-4 space-y-1">
+                      <div className="flex items-center justify-between px-2 pt-1 pb-2">
+                        <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                          <span className="grid h-6 w-6 place-items-center rounded-lg bg-[var(--brand-50)] text-[var(--brand-700)]">
+                            <DeptIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
                           <span>{deptLabel}</span>
                         </span>
                         <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-muted)] tabular-nums">
@@ -792,54 +822,76 @@ export function ShoppingView({
                       <ul className="relative divide-y divide-[var(--border-hairline)]">
                           {dept.items.map((item) => {
                             const isEditing = editingKey === item.key;
+                            const quantityText =
+                              item.deal && item.packs ? `${item.packs}× ${item.deal.unitLabel}` : item.amountLabel;
+                            const hasSavings = item.savings >= 1;
+                            const regularPrice =
+                              hasSavings && Math.round(item.price + item.savings) > Math.round(item.price)
+                                ? item.price + item.savings
+                                : null;
+                            const disc = item.deal ? discountPct(item.deal.price, item.deal.originalPrice) : null;
+
                             return (
                             <li key={item.key}>
-                              <div className="flex items-center gap-1">
+                              <div className="flex items-center gap-1 py-0.5">
                                 <button
                                   type="button"
                                   onClick={() => checkOffInstant(item.key)}
-                                  className="group flex min-h-[52px] min-w-0 flex-1 items-center gap-3.5 rounded-2xl px-2.5 py-2.5 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-[var(--bg-elevated)] active:scale-[0.985]"
+                                  className="group flex min-h-[60px] min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-2xl px-2.5 py-2.5 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-[var(--bg-elevated)] active:scale-[0.985] active:bg-[var(--bg-subtle)]"
                                 >
                                   <span
                                     aria-hidden="true"
-                                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-[var(--border-strong)] transition-colors duration-150 group-hover:border-[var(--brand-600)]"
+                                    className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full border-2 border-[var(--border-strong)] bg-[var(--bg-card)] transition-colors duration-150 group-hover:border-[var(--brand-600)] group-active:bg-[var(--brand-50)]"
                                   />
-                                  <span className="min-w-0 flex-1 text-sm">
-                                    <span className="flex flex-wrap items-baseline gap-x-1.5">
-                                      <span className="font-semibold text-[var(--text-main)]">
+                                  <span className="min-w-0 flex-1">
+                                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                      <span className="text-[15px] font-semibold leading-snug text-[var(--text-main)]">
                                         {item.name}
                                       </span>
-                                      <span className="font-bold text-[var(--text-main)] tabular-nums">
-                                        · {item.deal && item.packs ? `${item.packs}× ${item.deal.unitLabel}` : item.amountLabel}
+                                      <span className="inline-flex items-center rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-bold text-[var(--text-main)] tabular-nums">
+                                        {quantityText}
                                       </span>
                                     </span>
 
-                                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
-                                      {(item.leftoverGrams > 0 || (item.deal && item.packs)) && (
-                                        <span>Spotřeba: {formatGramsHuman(item.grams)}</span>
-                                      )}
+                                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-muted)] tabular-nums">
                                       {item.deal && (
-                                        <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-amber-fg)]">
-                                          <Tag className="h-3 w-3 shrink-0" />
+                                        <span className="inline-flex items-center gap-1 font-medium text-[var(--brand-700)]">
+                                          <Tag className="h-3 w-3 shrink-0" aria-hidden="true" />
                                           {item.packs
-                                            ? `${item.deal.store} (${czk(item.deal.price, true)}/ks)`
-                                            : `${item.deal.store}: ${czk(item.deal.price, true)} / ${item.deal.unitLabel}`}
+                                            ? `${item.deal.store} · ${czk(item.deal.price, true)}/ks`
+                                            : `${item.deal.store} · ${czk(item.deal.price, true)} / ${item.deal.unitLabel}`}
                                         </span>
+                                      )}
+                                      {disc ? (
+                                        <span className="inline-flex items-center rounded-full bg-[var(--accent-mint-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-mint-fg)]">
+                                          −{disc} %
+                                        </span>
+                                      ) : null}
+                                      {(item.leftoverGrams > 0 || (item.deal && item.packs)) && (
+                                        <span>Spotřeba {formatGramsHuman(item.grams)}</span>
                                       )}
                                       {item.homeUsedGrams && (
                                         <span className="inline-flex items-center gap-1 font-medium text-[var(--brand-700)]">
-                                          <Home className="h-3 w-3 shrink-0" /> −{formatGramsHuman(item.homeUsedGrams)} doma
+                                          <Home className="h-3 w-3 shrink-0" aria-hidden="true" /> −{formatGramsHuman(item.homeUsedGrams)} doma
                                         </span>
                                       )}
                                       {item.leftoverGrams > 0 && (
-                                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-50)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-700)] tabular-nums">
-                                          <Home className="h-2.5 w-2.5 shrink-0" /> +{formatGramsHuman(item.leftoverGrams)} na příště
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-50)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-700)]">
+                                          <Home className="h-2.5 w-2.5 shrink-0" aria-hidden="true" /> +{formatGramsHuman(item.leftoverGrams)} zbyde
                                         </span>
                                       )}
                                     </span>
                                   </span>
-                                  <span className="shrink-0 text-right text-sm font-bold text-[var(--text-main)] tabular-nums">
-                                    {czk(item.price)}
+
+                                  <span className="shrink-0 pl-1 text-right tabular-nums">
+                                    <span className="block text-[15px] font-bold leading-tight text-[var(--text-main)]">
+                                      {czk(item.price)}
+                                    </span>
+                                    {regularPrice !== null && (
+                                      <span className="mt-0.5 block text-[11px] font-medium text-[var(--text-faint)] line-through">
+                                        {czk(regularPrice)}
+                                      </span>
+                                    )}
                                   </span>
                                 </button>
 
@@ -850,13 +902,13 @@ export function ShoppingView({
                                   aria-label={`Upravit koupenou hmotnost pro ${item.name}`}
                                   aria-expanded={isEditing}
                                   className={cx(
-                                    'grid h-9 w-9 shrink-0 place-items-center rounded-xl transition active:scale-95',
+                                    'grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl transition active:scale-95',
                                     isEditing || item.isBoughtCustom
                                       ? 'bg-[var(--brand-50)] text-[var(--brand-700)]'
                                       : 'text-[var(--text-faint)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-main)]',
                                   )}
                                 >
-                                  <Scale className="h-3.5 w-3.5" />
+                                  <Scale className="h-4 w-4" aria-hidden="true" />
                                 </button>
                               </div>
 
@@ -881,17 +933,17 @@ export function ShoppingView({
         </div>
       )}
 
-      {/* Sbalitelná spodní sekce: V košíku */}
+      {/* Sbalitelná spodní sekce: V košíku (okamžitá bez animovaného sekání při rychlém odškrtávání) */}
       {completedItems.length > 0 && (
         <section className="card overflow-hidden">
           <button
             type="button"
             onClick={() => setShowCompleted((v) => !v)}
             aria-expanded={showCompleted}
-            className="flex min-h-[52px] w-full items-center justify-between bg-[var(--brand-50)] px-4 py-3 text-sm font-bold text-[var(--brand-700)] transition hover:brightness-95"
+            className="flex min-h-[54px] w-full cursor-pointer items-center justify-between bg-[var(--brand-50)] px-4 py-3 text-sm font-bold text-[var(--brand-700)] transition hover:brightness-95"
           >
-            <span className="flex items-center gap-2.5">
-              <ShoppingBag className="h-4 w-4" />
+            <span className="flex items-center gap-2.5 tabular-nums">
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               <span>
                 V košíku ({completedItems.length}{' '}
                 {completedItems.length === 1 ? 'položka' : completedItems.length < 5 ? 'položky' : 'položek'})
@@ -899,58 +951,48 @@ export function ShoppingView({
             </span>
             <div className="flex items-center gap-3">
               <span className="text-xs font-bold tabular-nums">{czk(completedCost)}</span>
-              <motion.span
-                animate={{ rotate: showCompleted ? 180 : 0 }}
-                transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-              >
-                <ChevronDown className="h-4 w-4" />
-              </motion.span>
+              <ChevronDown
+                className={cx('h-4 w-4 transition-transform duration-150', showCompleted && 'rotate-180')}
+                aria-hidden="true"
+              />
             </div>
           </button>
 
-          <AnimatePresence initial={false}>
-            {showCompleted && (
-              <motion.ul
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.14 }}
-                className="relative divide-y divide-[var(--border-hairline)]"
-              >
-                {completedItems.map((item) => (
-                  <li key={item.key}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        haptic(6);
-                        toggle(item.key);
-                      }}
-                      className="flex min-h-[50px] w-full items-center gap-3.5 px-4 py-2.5 text-left opacity-55 transition-[transform,opacity] duration-150 hover:opacity-85 active:scale-[0.985]"
-                    >
-                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--brand-600)] text-white">
-                        <Check className="h-3.5 w-3.5" />
+          {showCompleted && (
+            <ul className="relative divide-y divide-[var(--border-hairline)]">
+              {completedItems.map((item) => (
+                <li key={item.key}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic(6);
+                      toggle(item.key);
+                    }}
+                    className="flex min-h-[54px] w-full cursor-pointer items-center gap-3.5 px-4 py-2.5 text-left opacity-65 transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.985]"
+                  >
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--brand-600)] text-white">
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1 text-sm text-[var(--text-muted)]">
+                      <span className="line-through font-medium">{item.name}</span>
+                      <span className="line-through text-[var(--text-faint)] tabular-nums"> · {item.amountLabel}</span>
+                      <span className="ml-2 text-xs font-normal text-[var(--text-faint)]">
+                        ({item.deal?.store ?? 'Běžný nákup'})
                       </span>
-                      <span className="min-w-0 flex-1 text-sm text-[var(--text-muted)]">
-                        <span className="line-through font-medium">{item.name}</span>
-                        <span className="line-through text-[var(--text-faint)]"> · {item.amountLabel}</span>
-                        <span className="ml-2 text-xs text-[var(--text-faint)] font-normal">
-                          ({item.deal?.store ?? 'Běžný nákup'})
+                      {item.leftoverGrams > 0 && (
+                        <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-[var(--brand-50)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-700)] tabular-nums">
+                          +{formatGramsHuman(item.leftoverGrams)} doma
                         </span>
-                        {item.leftoverGrams > 0 && (
-                          <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-[var(--brand-50)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-700)] tabular-nums">
-                            +{formatGramsHuman(item.leftoverGrams)} → Co mám doma
-                          </span>
-                        )}
-                      </span>
-                      <span className="shrink-0 text-right text-sm font-semibold line-through text-[var(--text-faint)] tabular-nums">
-                        {czk(item.price)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </motion.ul>
-            )}
-          </AnimatePresence>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-right text-sm font-semibold line-through text-[var(--text-faint)] tabular-nums">
+                      {czk(item.price)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
     </div>
