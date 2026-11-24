@@ -36,23 +36,63 @@ export interface FlyerParseResult {
   mode: 'mock' | 'remote';
 }
 
+const VALID_CATEGORIES = new Set<NutritionCategory>(['bílkoviny', 'sacharidy', 'tuky', 'zelenina/ovoce']);
+const MAX_DEALS_PER_FLYER = 200;
+
+function sanitizeText(raw: unknown, maxLen: number): string {
+  return String(raw ?? '')
+    .replace(/[\u0000-\u001F\u007F<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
 /** Převede surové položky z LLM na doménové Deal a spáruje je se surovinami. */
 export function normalizeFlyerDeals(raw: RawFlyerDeal[], store: string, validUntil?: string): Deal[] {
+  if (!Array.isArray(raw)) return [];
+  const cleanStore = sanitizeText(store, 40) || 'Neznámý obchod';
+  const cleanValidUntil =
+    typeof validUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(validUntil.trim())
+      ? validUntil.trim()
+      : undefined;
+
   return raw
-    .filter((r) => r && r.name && Number.isFinite(r.price) && r.price > 0)
-    .map((r) => ({
-      id: uid('up'),
-      store,
-      name: r.name.trim(),
-      ingredientKey: matchIngredient(r.name)?.key,
-      price: Math.round(r.price * 100) / 100,
-      originalPrice: r.originalPrice && r.originalPrice > r.price ? r.originalPrice : undefined,
-      packGrams: r.packGrams > 0 ? r.packGrams : 1000,
-      unitLabel: r.unitLabel || `${r.packGrams} g`,
-      nutritionCategory: r.nutritionCategory ?? 'bílkoviny',
-      validUntil,
-      source: 'upload' as const,
-    }));
+    .slice(0, MAX_DEALS_PER_FLYER)
+    .filter((r) => {
+      if (!r || typeof r !== 'object') return false;
+      const name = sanitizeText(r.name, 120);
+      return Boolean(name) && Number.isFinite(r.price) && r.price > 0 && r.price <= 50000;
+    })
+    .map((r) => {
+      const name = sanitizeText(r.name, 120);
+      const packGrams =
+        Number.isFinite(r.packGrams) && r.packGrams > 0
+          ? Math.min(50000, Math.max(1, Math.round(r.packGrams)))
+          : 1000;
+      const unitLabel = sanitizeText(r.unitLabel, 40) || `${packGrams} g`;
+      const nutritionCategory = VALID_CATEGORIES.has(r.nutritionCategory) ? r.nutritionCategory : 'bílkoviny';
+      const orig =
+        r.originalPrice !== undefined &&
+        Number.isFinite(r.originalPrice) &&
+        r.originalPrice > r.price &&
+        r.originalPrice <= 50000
+          ? Math.round(r.originalPrice * 100) / 100
+          : undefined;
+
+      return {
+        id: uid('up'),
+        store: cleanStore,
+        name,
+        ingredientKey: matchIngredient(name)?.key,
+        price: Math.round(r.price * 100) / 100,
+        originalPrice: orig,
+        packGrams,
+        unitLabel,
+        nutritionCategory,
+        validUntil: cleanValidUntil,
+        source: 'upload' as const,
+      };
+    });
 }
 
 // ---------------------------------------------------------------------------

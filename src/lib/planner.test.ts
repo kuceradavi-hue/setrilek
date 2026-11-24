@@ -7,9 +7,11 @@ import { DIET_CONFIG, QUICK_BLACKLIST, isBlacklisted, matchIngredient } from './
 import { generateMealPlan, isRecipeAllowed, recipeNutrition, swapMeal, validatePlan } from './planner';
 import { DEFAULT_PROFILE, GOAL_PRESETS } from './presets';
 import { buildShoppingList, computeRolloverHomeStock } from './shopping';
-import { fromLLMResponse } from './llm/client';
+import { fromLLMResponse, verifyFlyerMagicBytes } from './llm/client';
 import { normalizeFlyerDeals } from './llm/flyer';
 import { buildMealPlanPrompt } from './llm/prompts';
+import { buildPlanPdfHtml } from './pdfExport';
+import { safeParseStoredValue } from '../hooks/useLocalStorage';
 
 const base: UserProfile = { ...DEFAULT_PROFILE, days: 7 };
 
@@ -492,5 +494,63 @@ describe('nákupní seznam & prompt', () => {
     for (const item of shopping.items) {
       expect(item.grams).toBeCloseTo(totalNeededByKey.get(item.key) ?? 0, 2);
     }
+  });
+
+  it('bezpečnost: ověří binární magic bytes letáku, sanitizuje HTML/prototype pollution a vkládá CSP do PDF náhledu', async () => {
+    const validPng = new File(
+      [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00])],
+      'letak.png',
+      { type: 'image/png' },
+    );
+    const validPdf = new File([new TextEncoder().encode('%PDF-1.7\n')], 'letak.pdf', {
+      type: 'application/pdf',
+    });
+    const spoofedHtmlAsPng = new File(
+      [new TextEncoder().encode('<html><script>alert(1)</script></html>')],
+      'letak.png',
+      { type: 'image/png' },
+    );
+
+    expect(await verifyFlyerMagicBytes(validPng)).toBeUndefined();
+    expect(await verifyFlyerMagicBytes(validPdf)).toBeUndefined();
+    expect(await verifyFlyerMagicBytes(spoofedHtmlAsPng)).toContain('neodpovídá platnému PDF');
+
+    // Sanitizace surových dat z letáku proti XSS značkám a extrémním hodnotám
+    const sanitized = normalizeFlyerDeals(
+      [
+        {
+          name: 'Kuřecí prsa <script>alert(1)</script>',
+          price: 99.9,
+          packGrams: 999999,
+          unitLabel: '<b>1 kg</b>',
+          nutritionCategory: 'bílkoviny',
+        },
+      ],
+      'Lidl<img src=x>',
+      'javascript:alert(1)',
+    );
+    expect(sanitized).toHaveLength(1);
+    expect(sanitized[0].name).not.toContain('<');
+    expect(sanitized[0].store).not.toContain('<');
+    expect(sanitized[0].unitLabel).not.toContain('<');
+    expect(sanitized[0].packGrams).toBe(50000);
+    expect(sanitized[0].validUntil).toBeUndefined();
+
+    // Ochrana localStorage proti prototype pollution a podvrženému typu
+    const polluted = safeParseStoredValue(
+      '{"__proto__":{"polluted":true},"dailyKcal":2200}',
+      DEFAULT_PROFILE,
+    );
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(polluted.dailyKcal).toBe(2200);
+    expect(safeParseStoredValue('"corrupted-array"', SEED_DEALS)).toEqual(SEED_DEALS);
+
+    // PDF export obsahuje striktní CSP (script-src 'none') a escapuje případné HTML značky
+    const plan = generateMealPlan({ ...base, days: 1 }, SEED_DEALS, { seed: 1 });
+    plan.days[0].meals[0].name = 'Jídlo <img src=x onerror=alert(1)>';
+    const html = buildPlanPdfHtml(plan, { ...base, days: 1 });
+    expect(html).toContain("script-src 'none'");
+    expect(html).not.toContain('<img src=x');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
   });
 });

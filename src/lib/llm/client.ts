@@ -15,20 +15,80 @@ import { FLYER_SCHEMA, MEAL_PLAN_SCHEMA, buildFlyerPrompt, buildMealPlanPrompt }
 
 /**
  * Konfigurace multimodálního LLM backendu.
- * Když VITE_LLM_ENDPOINT chybí, běží aplikace v mock režimu
+ * Když VITE_LLM_ENDPOINT chybí (nebo má nebezpečné URL schéma), běží aplikace v mock režimu
  * (lokální algoritmus + simulovaný parsing letáků).
  */
-const ENDPOINT = (import.meta.env.VITE_LLM_ENDPOINT as string | undefined)?.replace(/\/$/, '');
+function resolveSafeEndpoint(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim().replace(/\/$/, '');
+  try {
+    const parsed = new URL(trimmed);
+    const isHttps = parsed.protocol === 'https:';
+    const isLocalHttp =
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+    return isHttps || isLocalHttp ? trimmed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const ENDPOINT = resolveSafeEndpoint(import.meta.env.VITE_LLM_ENDPOINT as string | undefined);
 export const LLM_MODE: 'remote' | 'mock' = ENDPOINT ? 'remote' : 'mock';
 
 export const ACCEPTED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 export const MAX_FILE_MB = 20;
 
 export function validateFlyerFile(file: File): string | undefined {
+  if (!file || file.size <= 0) return 'Soubor je prázdný.';
   const okType = ACCEPTED_TYPES.includes(file.type) || /\.(pdf|jpe?g|png)$/i.test(file.name);
   if (!okType) return 'Nepodporovaný formát. Nahrajte PDF, JPG nebo PNG.';
   if (file.size > MAX_FILE_MB * 1024 * 1024) return `Soubor je větší než ${MAX_FILE_MB} MB.`;
   return undefined;
+}
+
+/**
+ * Kontrola binární hlavičky (magic bytes) nahraného souboru, aby nebylo možné
+ * podvrhnout HTML/SVG/spustitelný soubor přejmenováním přípony na .png nebo .pdf.
+ */
+export async function verifyFlyerMagicBytes(file: File): Promise<string | undefined> {
+  const basicErr = validateFlyerFile(file);
+  if (basicErr) return basicErr;
+  try {
+    const buf = await file.slice(0, 8).arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    if (bytes.length < 4) return 'Soubor je poškozený nebo neúplný.';
+
+    // PDF: %PDF- (25 50 44 46 2D)
+    const isPdf =
+      bytes[0] === 0x25 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x44 &&
+      bytes[3] === 0x46 &&
+      bytes[4] === 0x2d;
+
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    const isPng =
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a;
+
+    // JPEG: FF D8 FF
+    const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+
+    if (!isPdf && !isPng && !isJpeg) {
+      return 'Obsah souboru neodpovídá platnému PDF, JPG ani PNG.';
+    }
+    return undefined;
+  } catch {
+    return 'Nepodařilo se ověřit integritu souboru.';
+  }
 }
 
 // ---------------------------------------------------------------------------

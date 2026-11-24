@@ -45,6 +45,7 @@ export function buildPlanPdfHtml(
 <html lang="cs">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; form-action 'none';">
   <title>Šetřílek – Jídelníček a recepty (PDF)</title>
   <style>
     @page {
@@ -226,9 +227,9 @@ export function buildPlanPdfHtml(
       <div class="brand">🥗 Šetřílek <span>jídelníček ze slev</span></div>
       <div class="meta-pills">
         <span class="pill">Cíl: ${num(plan.targets.kcal)} kcal / den</span>
-        <span class="pill">Bílkoviny: ${plan.targets.protein} g · Sacharidy: ${plan.targets.carbs} g · Tuky: ${plan.targets.fat} g</span>
+        <span class="pill">Bílkoviny: ${num(plan.targets.protein)} g · Sacharidy: ${num(plan.targets.carbs)} g · Tuky: ${num(plan.targets.fat)} g</span>
         <span class="pill">Strava: ${dietLabel}</span>
-        <span class="pill">Osob: ${profile.persons}</span>
+        <span class="pill">Osob: ${Number(profile.persons) || 1}</span>
       </div>
     </div>
     <div style="text-align: right; font-size: 9pt; color: #64748b;">
@@ -241,7 +242,7 @@ export function buildPlanPdfHtml(
       (day) => `
     <div class="day-block">
       <div class="day-title">
-        <span>Den ${day.day}</span>
+        <span>Den ${Number(day.day) || 1}</span>
         <span style="font-size: 11pt; font-weight: normal; color: #475569;">
           Celkem: <strong>${num(day.totals.kcal)} kcal</strong> (B ${num(day.totals.protein)} g · S ${num(day.totals.carbs)} g · T ${num(day.totals.fat)} g) · orientačně ${czk(day.cost * profile.persons)}
         </span>
@@ -255,7 +256,7 @@ export function buildPlanPdfHtml(
             <div>
               <span class="recipe-slot">${escapeHtml(m.slotLabel)}</span>
               <span class="recipe-name">${escapeHtml(m.name)}</span>
-              <span style="font-size: 9pt; color: #64748b; margin-left: 6px;">⏱ ${m.prepMinutes} min</span>
+              <span style="font-size: 9pt; color: #64748b; margin-left: 6px;">⏱ ${Number(m.prepMinutes) || 0} min</span>
             </div>
             <div class="macros">
               ${num(m.nutrition.kcal)} kcal (B: ${num(m.nutrition.protein)} g, S: ${num(m.nutrition.carbs)} g, T: ${num(m.nutrition.fat)} g)
@@ -264,7 +265,7 @@ export function buildPlanPdfHtml(
 
           <div class="two-col">
             <div>
-              <div class="subhead">Suroviny (${profile.persons} ${profile.persons === 1 ? 'osoba' : 'osoby'}):</div>
+              <div class="subhead">Suroviny (${Number(profile.persons) || 1} ${profile.persons === 1 ? 'osoba' : 'osoby'}):</div>
               <ul>
                 ${m.ingredients
                   .map(
@@ -368,6 +369,7 @@ export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingLi
 <html lang="cs">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; form-action 'none';">
   <title>Šetřílek – Nákupní seznam (PDF)</title>
   <style>
     @page {

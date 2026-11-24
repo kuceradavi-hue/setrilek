@@ -4,14 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <script>
-      try {
-        var storedScheme = localStorage.getItem('setrilek:color-scheme');
-        if (storedScheme === 'light' || storedScheme === 'dark') {
-          document.querySelector('meta[name="color-scheme"]').content = storedScheme;
-        }
-      } catch (e) {}
-    </script>
+    <script src="/theme-init.js"></script>
     <meta name="description" content="Šetřílek – chytrý jídelníček na míru podle aktuálních akčních letáků a slev." />
     <meta name="theme-color" content="#25573D" />
     <meta property="og:type" content="website" />

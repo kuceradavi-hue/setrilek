@@ -109,7 +109,15 @@ export async function scrapeKupi() {
           if (!nameMatch) continue;
           name = nameMatch[1].trim();
         }
-        name = name.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
+        name = name
+          .replace(/&amp;/g, '&')
+          .replace(/&quot;/g, '"')
+          .replace(/&#0?39;/g, "'")
+          .replace(/[\u0000-\u001F\u007F<>]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 120);
+        if (!name) continue;
 
         let store = 'Akce';
         for (const s of KNOWN_STORES) {
@@ -203,6 +211,13 @@ export async function scrapeKupi() {
           else if (/jogurt/i.test(name)) { packGrams = 150; unitLabel = '150 g'; }
           else if (/špenát|spenat/i.test(name)) { packGrams = 150; unitLabel = '150 g'; }
         }
+
+        packGrams = Number.isFinite(packGrams) ? Math.min(25000, Math.max(1, Math.round(packGrams))) : 1000;
+        unitLabel = String(unitLabel || '1 kg')
+          .replace(/[\u0000-\u001F\u007F<>]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 40);
 
         const matched = matchIngredient(name);
 

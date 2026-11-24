@@ -12,6 +12,7 @@ permissions:
 jobs:
   update-deals:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -23,6 +24,21 @@ jobs:
 
       - name: Scrape latest Kupi.cz deals
         run: node scripts/scrapeKupi.js
+
+      - name: Validate scraped JSON integrity
+        run: |
+          node -e "
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync('src/data/kupiDeals.json', 'utf8'));
+            if (!Array.isArray(data) || data.length < 15) {
+              throw new Error('Neplatný výstup scraperu');
+            }
+            for (const item of data) {
+              if (!item || typeof item.name !== 'string' || /[<>]/.test(item.name) || !Number.isFinite(item.price) || item.price <= 0) {
+                throw new Error('Podezřelá položka v kupiDeals.json: ' + JSON.stringify(item));
+              }
+            }
+          "
 
       - name: Commit and push updated deals
         run: |
