@@ -254,7 +254,7 @@ export function PlanView({
           <button
             type="button"
             onClick={onNavigateShopping}
-            className="ml-auto inline-flex min-h-[36px] shrink-0 items-center gap-2 rounded-full bg-[var(--brand-50)] px-3 py-1 text-xs font-semibold text-[var(--brand-700)] transition hover:brightness-95 active:scale-95"
+            className="ml-auto hidden min-h-[36px] shrink-0 items-center gap-2 rounded-full bg-[var(--brand-50)] px-3 py-1 text-xs font-semibold text-[var(--brand-700)] transition hover:brightness-95 active:scale-95 sm:inline-flex"
           >
             <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="tabular-nums">

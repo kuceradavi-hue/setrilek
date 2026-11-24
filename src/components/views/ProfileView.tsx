@@ -461,7 +461,9 @@ export function ProfileView({
                   <Flame className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
-                  <p className="text-sm font-semibold text-[var(--text-main)]">Denní energie (kcal)</p>
+                  <label htmlFor="p-kcal" className="block text-sm font-semibold text-[var(--text-main)]">
+                    Denní energie (kcal)
+                  </label>
                   <p className="text-xs text-[var(--text-muted)]">Gramáže surovin v receptech upravíme automaticky</p>
                 </div>
               </div>

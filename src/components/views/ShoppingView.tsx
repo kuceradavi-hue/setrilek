@@ -33,6 +33,7 @@ import {
   type ShoppingItem,
   buildShoppingList,
   formatGramsHuman,
+  formatUnitLabelCs,
   getCheckedLeftovers,
   groupShoppingByStoreAndDepartment,
   shoppingListToText,
@@ -71,7 +72,7 @@ function BoughtWeightEditor({
     <div className="mx-2 mb-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[var(--text-muted)]">
-          Spotřeba v plánu: <strong className="text-[var(--text-main)]">{formatGramsHuman(item.grams)}</strong> · Koupím reálně:
+          Spotřeba v plánu: <strong className="text-[var(--text-main)]">{formatGramsHuman(item.grams, item.key)}</strong> · Koupím reálně:
         </span>
         <div className="flex items-center gap-1.5">
           <input
@@ -289,7 +290,15 @@ export function ShoppingView({
     [summary.items, activeChecked],
   );
 
-  const storeGroups = useMemo(() => groupShoppingByStoreAndDepartment(activeItems), [activeItems]);
+  const stableStoreOrder = useMemo(
+    () => groupShoppingByStoreAndDepartment(summary.items).map((g) => g.store),
+    [summary.items],
+  );
+
+  const storeGroups = useMemo(
+    () => groupShoppingByStoreAndDepartment(activeItems, stableStoreOrder),
+    [activeItems, stableStoreOrder],
+  );
 
   const activeStore = useMemo(
     () => (selectedStore === 'all' || storeGroups.some((g) => g.store === selectedStore) ? selectedStore : 'all'),
@@ -442,7 +451,7 @@ export function ShoppingView({
                 type="button"
                 onClick={() => {
                   setShowShareSheet(false);
-                  setPdfHtml(buildShoppingPdfHtml(summary, persons));
+                  setPdfHtml(buildShoppingPdfHtml(summary, persons, Array.from(activeChecked)));
                 }}
                 className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
               >
@@ -477,35 +486,41 @@ export function ShoppingView({
         />
         <div className="relative grid grid-cols-3 gap-2 sm:gap-3.5">
           <div className="rounded-[18px] sm:rounded-[20px] bg-white/14 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-xs">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80 sm:text-xs">
               <span className="sm:hidden">Celkem</span>
               <span className="hidden sm:inline">Celkem nákup</span>
             </p>
             <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-white sm:text-2xl">
               <AnimatedNumber value={summary.total} duration={0.25} format={(v) => czk(v)} />
             </p>
-            <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">
-              {activeHidePantry ? 'Bez spížních základů' : 'Celá akční balení'}
+            <p className="mt-0.5 text-[10px] leading-tight text-white/80 sm:text-[11px]">
+              <span className="sm:hidden">{activeHidePantry ? 'Bez spíže' : 'Celá balení'}</span>
+              <span className="hidden sm:inline">
+                {activeHidePantry ? 'Bez spížních základů' : 'Celá akční balení'}
+              </span>
             </p>
           </div>
           <div className="rounded-[18px] sm:rounded-[20px] bg-white/14 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-xs">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80 sm:text-xs">
               Osoba / den
             </p>
             <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-white sm:text-2xl">
               <AnimatedNumber value={summary.perPersonPerDay} duration={0.25} format={(v) => czk(v)} />
             </p>
-            <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">Dle spotřeby</p>
+            <p className="mt-0.5 text-[10px] leading-tight text-white/80 sm:text-[11px]">Dle spotřeby</p>
           </div>
-          <div className="rounded-[18px] sm:rounded-[20px] bg-white/18 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80 sm:text-xs">
+          <div className="rounded-[18px] sm:rounded-[20px] bg-[#163d28]/55 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/90 sm:text-xs">
               <span className="sm:hidden">Úspora</span>
               <span className="hidden sm:inline">Úspora v akcích</span>
             </p>
-            <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-[#B4F5C8] sm:text-2xl">
+            <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-[#DCFCE7] sm:text-2xl">
               <AnimatedNumber value={summary.savings} duration={0.25} format={(v) => czk(v)} />
             </p>
-            <p className="mt-0.5 hidden text-[11px] text-white/75 sm:block">Oproti regálovým cenám</p>
+            <p className="mt-0.5 text-[10px] leading-tight text-white/85 sm:text-[11px]">
+              <span className="sm:hidden">Oproti běžné</span>
+              <span className="hidden sm:inline">Oproti regálovým cenám</span>
+            </p>
           </div>
         </div>
       </section>
@@ -523,8 +538,8 @@ export function ShoppingView({
               </div>
               <p className="text-xs text-[var(--text-muted)]">
                 {activeHidePantry
-                  ? 'Olej, máslo, sůl, pepř, koření, cibule a česnek jsou skryté.'
-                  : 'Skrýt olej, máslo, sůl, koření, cibuli a česnek ze seznamu.'}
+                  ? 'Olivový olej, máslo, cibule, česnek, med a sójová omáčka jsou skryté.'
+                  : 'Skrýt olivový olej, máslo, cibuli, česnek, med a sójovou omáčku ze seznamu.'}
               </p>
             </div>
           </div>
@@ -634,7 +649,7 @@ export function ShoppingView({
                       key={leftover.key}
                       className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-card)] px-2.5 py-1 text-xs font-semibold text-[var(--brand-700)] ring-1 ring-inset ring-[var(--brand-200)] tabular-nums"
                     >
-                      + {leftover.name}: {formatGramsHuman(leftover.leftoverGrams)}
+                      + {leftover.name}: {formatGramsHuman(leftover.leftoverGrams, leftover.key)}
                     </span>
                   ))}
                 </div>
@@ -693,7 +708,7 @@ export function ShoppingView({
                 key={leftover.key}
                 className="inline-flex items-center rounded-full bg-[var(--bg-card)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-700)] ring-1 ring-inset ring-[var(--brand-200)] tabular-nums"
               >
-                + {leftover.name}: {formatGramsHuman(leftover.leftoverGrams)}
+                + {leftover.name}: {formatGramsHuman(leftover.leftoverGrams, leftover.key)}
               </span>
             ))}
           </div>
@@ -810,30 +825,30 @@ export function ShoppingView({
                                         {item.name}
                                       </span>
                                       <span className="font-bold text-[var(--text-main)] tabular-nums">
-                                        · {item.deal && item.packs ? `${item.packs}× ${item.deal.unitLabel}` : item.amountLabel}
+                                        · {item.deal && item.packs ? `${item.packs}× ${formatUnitLabelCs(item.deal.unitLabel)}` : item.amountLabel}
                                       </span>
                                     </span>
 
                                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)]">
                                       {(item.leftoverGrams > 0 || (item.deal && item.packs)) && (
-                                        <span>Spotřeba: {formatGramsHuman(item.grams)}</span>
+                                        <span>Spotřeba: {formatGramsHuman(item.grams, item.key)}</span>
                                       )}
                                       {item.deal && (
                                         <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-amber-fg)]">
                                           <Tag className="h-3 w-3 shrink-0" />
                                           {item.packs
                                             ? `${item.deal.store} (${czk(item.deal.price, true)}/ks)`
-                                            : `${item.deal.store}: ${czk(item.deal.price, true)} / ${item.deal.unitLabel}`}
+                                            : `${item.deal.store}: ${czk(item.deal.price, true)} / ${formatUnitLabelCs(item.deal.unitLabel)}`}
                                         </span>
                                       )}
                                       {item.homeUsedGrams && (
                                         <span className="inline-flex items-center gap-1 font-medium text-[var(--brand-700)]">
-                                          <Home className="h-3 w-3 shrink-0" /> −{formatGramsHuman(item.homeUsedGrams)} doma
+                                          <Home className="h-3 w-3 shrink-0" /> −{formatGramsHuman(item.homeUsedGrams, item.key)} doma
                                         </span>
                                       )}
                                       {item.leftoverGrams > 0 && (
                                         <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-50)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-700)] tabular-nums">
-                                          <Home className="h-2.5 w-2.5 shrink-0" /> +{formatGramsHuman(item.leftoverGrams)} na příště
+                                          <Home className="h-2.5 w-2.5 shrink-0" /> +{formatGramsHuman(item.leftoverGrams, item.key)} na příště
                                         </span>
                                       )}
                                     </span>
@@ -938,7 +953,7 @@ export function ShoppingView({
                         </span>
                         {item.leftoverGrams > 0 && (
                           <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-[var(--brand-50)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-700)] tabular-nums">
-                            +{formatGramsHuman(item.leftoverGrams)} → Co mám doma
+                            +{formatGramsHuman(item.leftoverGrams, item.key)} → Co mám doma
                           </span>
                         )}
                       </span>

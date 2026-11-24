@@ -90,7 +90,7 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
           </span>
           <span className="opacity-50" aria-hidden="true">·</span>
           <span>
-            <AnimatedNumber value={Math.round(t.protein)} duration={0.25} format={(v) => `${v} g bílkovin`} />
+            <AnimatedNumber value={Math.round(t.protein)} duration={0.25} format={(v) => `${Math.round(v)} g bílkovin`} />
           </span>
           <span className="hidden sm:inline opacity-50" aria-hidden="true">·</span>
           <span className="hidden sm:inline text-white/70">

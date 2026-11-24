@@ -5,6 +5,7 @@ import {
   buildShoppingList,
   CATEGORY_LABEL,
   CATEGORY_ORDER,
+  formatUnitLabelCs,
   groupShoppingByStoreAndDepartment,
 } from './shopping';
 
@@ -115,9 +116,14 @@ export function buildPlanPdfHtml(
       border-radius: 8px;
       margin-bottom: 14px;
       display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
       justify-content: space-between;
       align-items: center;
       border-left: 4px solid #059669;
+    }
+    .day-title > span:first-child {
+      white-space: nowrap;
     }
     .recipe-card {
       page-break-inside: avoid;
@@ -362,8 +368,19 @@ export function buildPlanPdfHtml(
 </html>`;
 }
 
-export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingList>, persons: number): string {
-  const storeGroups = groupShoppingByStoreAndDepartment(shopping.items);
+export function buildShoppingPdfHtml(
+  shopping: ReturnType<typeof buildShoppingList>,
+  persons: number,
+  checkedKeys: string[] = [],
+): string {
+  const checkedSet = new Set(checkedKeys);
+  const remainingItems = checkedSet.size > 0
+    ? shopping.items.filter((i) => !checkedSet.has(i.key))
+    : shopping.items;
+  const checkedCount = shopping.items.length - remainingItems.length;
+  const remainingTotal = remainingItems.reduce((s, i) => s + i.price, 0);
+  const remainingSavings = remainingItems.reduce((s, i) => s + i.savings, 0);
+  const storeGroups = groupShoppingByStoreAndDepartment(remainingItems);
 
   return `<!DOCTYPE html>
 <html lang="cs">
@@ -394,19 +411,25 @@ export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingLi
       padding-bottom: 12px;
       margin-bottom: 16px;
       display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
       justify-content: space-between;
       align-items: flex-end;
     }
     .brand {
-      font-size: 22pt;
+      font-size: 20pt;
       font-weight: 800;
       color: #065f46;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 8px;
     }
     .brand span {
       color: #059669;
       font-size: 12pt;
       font-weight: 500;
-      margin-left: 6px;
+      white-space: nowrap;
     }
     .summary-cards {
       display: grid;
@@ -495,7 +518,7 @@ export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingLi
     <div>
       <div class="brand">🛒 Šetřílek <span>Nákupní seznam</span></div>
       <div style="font-size: 9pt; color: #475569; margin-top: 4px;">
-        Rozpis pro <strong>${Number(persons) || 1} ${persons === 1 ? 'osobu' : persons < 5 ? 'osoby' : 'osob'}</strong> na <strong>${Number(shopping.days) || 1} ${shopping.days === 1 ? 'den' : shopping.days < 5 ? 'dny' : 'dní'}</strong> stravování
+        Rozpis pro <strong>${Number(persons) || 1} ${persons === 1 ? 'osobu' : persons < 5 ? 'osoby' : 'osob'}</strong> na <strong>${Number(shopping.days) || 1} ${shopping.days === 1 ? 'den' : shopping.days < 5 ? 'dny' : 'dní'}</strong> stravování${checkedCount > 0 ? ` · již v košíku ${checkedCount} ${checkedCount === 1 ? 'položka' : checkedCount < 5 ? 'položky' : 'položek'}` : ''}
       </div>
     </div>
     <div style="text-align: right; font-size: 9pt; color: #64748b;">
@@ -505,8 +528,8 @@ export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingLi
 
   <div class="summary-cards">
     <div class="summary-card">
-      <div class="summary-label">Odhadovaná cena nákupu</div>
-      <div class="summary-val">${czk(shopping.total)}</div>
+      <div class="summary-label">${checkedCount > 0 ? 'Zbývá dokoupit' : 'Odhadovaná cena nákupu'}</div>
+      <div class="summary-val">${czk(remainingTotal)}</div>
     </div>
     <div class="summary-card">
       <div class="summary-label">Cena / osoba / den</div>
@@ -514,7 +537,7 @@ export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingLi
     </div>
     <div class="summary-card">
       <div class="summary-label">Úspora z akcí</div>
-      <div class="summary-val savings">${czk(shopping.savings)}</div>
+      <div class="summary-val savings">${czk(remainingSavings)}</div>
     </div>
   </div>
 
@@ -523,7 +546,7 @@ export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingLi
       .map(
         (sg) => `
       <div class="store-section" style="margin-bottom: 20px; page-break-inside: avoid;">
-        <div style="background: #0f172a; color: white; padding: 7px 12px; border-radius: 6px; font-weight: 700; font-size: 11pt; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <div style="background: #0f172a; color: white; padding: 7px 12px; border-radius: 6px; font-weight: 700; font-size: 11pt; display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: center; margin-bottom: 10px;">
           <span>${sg.isDealStore ? '🏷️' : '🛒'} ${escapeHtml(sg.store)} (${Number(sg.itemCount) || 0} ${sg.itemCount === 1 ? 'položka' : 'položek'})</span>
           <span style="font-size: 9.5pt;">Mezisoučet: <strong>${czk(sg.totalPrice)}</strong> ${
             sg.totalSavings > 0
@@ -536,7 +559,7 @@ export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingLi
             .map(
               (dept) => `
             <div class="category-block">
-              <div class="category-title">${escapeHtml(dept.emoji)} ${escapeHtml(dept.title)} (${dept.items.length})</div>
+              <div class="category-title">${escapeHtml(dept.title)} (${dept.items.length})</div>
               ${dept.items
                 .map(
                   (i) => `
@@ -547,7 +570,7 @@ export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingLi
                     <span style="color: #64748b;"> · ${escapeHtml(i.amountLabel)}</span>
                     ${
                       i.deal
-                        ? `<span class="item-deal">🔥 AKCE ${escapeHtml(i.deal.store)}: ${i.packs ? `${Number(i.packs) || 1}× ${escapeHtml(i.deal.unitLabel)}` : 'akce'} (${czk(i.deal.price, true)})</span>`
+                        ? `<span class="item-deal">🔥 AKCE ${escapeHtml(i.deal.store)}: ${i.packs ? `${Number(i.packs) || 1}× ${escapeHtml(formatUnitLabelCs(i.deal.unitLabel))}` : 'akce'} (${czk(i.deal.price, true)})</span>`
                         : ''
                     }
                   </div>

@@ -56,20 +56,14 @@ export function MealCard({
 
   return (
     <>
-      <article
-        onClick={() => setShowRecipeModal(true)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setShowRecipeModal(true);
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        aria-label={`${meal.name}, ${meal.slotLabel}, ${num(n.kcal)} kcal, ${czk(meal.cost)}. Otevřít recept`}
-        className="card card-interactive group flex w-full cursor-pointer flex-col justify-between p-4 sm:p-5 text-left outline-none"
-      >
-          <div>
+      <article className="card card-interactive group relative flex w-full flex-col justify-between p-4 sm:p-5 text-left">
+        <button
+          type="button"
+          onClick={() => setShowRecipeModal(true)}
+          aria-label={`${meal.name}, ${meal.slotLabel}, ${num(n.kcal)} kcal, ${czk(meal.cost)}. Otevřít recept`}
+          className="absolute inset-0 z-0 cursor-pointer rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-500)]"
+        />
+          <div className="pointer-events-none relative z-10">
             {/* Horní řádek: zaoblená ikona jídla + slot/čas + oblíbené */}
             <div className="flex items-start justify-between gap-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
@@ -86,6 +80,11 @@ export function MealCard({
                   {meal.isCookOnceChild && (
                     <span className="rounded-full bg-[var(--brand-50)] px-2.5 py-1 text-[11px] font-semibold text-[var(--brand-700)]">
                       2. porce
+                    </span>
+                  )}
+                  {meal.mealPrepBatchSize === 1 && (
+                    <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+                      Čerstvé · 1 porce
                     </span>
                   )}
                   {meal.mealPrepBatchSize && meal.mealPrepBatchSize > 1 && (
@@ -105,12 +104,14 @@ export function MealCard({
               </div>
 
               {onToggleFavorite && (
-                <FavoriteHeart
-                  active={fav}
-                  onToggle={() => onToggleFavorite(meal.recipeId)}
-                  className="h-9 w-9"
-                  label={{ on: 'Odebrat z oblíbených jídel', off: 'Přidat do oblíbených jídel' }}
-                />
+                <div className="pointer-events-auto relative z-20 shrink-0">
+                  <FavoriteHeart
+                    active={fav}
+                    onToggle={() => onToggleFavorite(meal.recipeId)}
+                    className="h-9 w-9"
+                    label={{ on: 'Odebrat z oblíbených jídel', off: 'Přidat do oblíbených jídel' }}
+                  />
+                </div>
               )}
             </div>
 
@@ -142,7 +143,7 @@ export function MealCard({
           </div>
 
           {/* Zaoblená patička: cena + vyměnit + detail */}
-          <footer className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
+          <footer className="pointer-events-none relative z-10 mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
             <div className="text-sm text-[var(--text-muted)]">
               <strong className="text-base font-semibold text-[var(--text-main)] tabular-nums">
                 {czk(meal.cost)}
@@ -155,7 +156,7 @@ export function MealCard({
                 <button
                   type="button"
                   onClick={handleSwapClick}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-main)] transition-[transform,opacity] duration-150 hover:opacity-85 active:scale-95"
+                  className="pointer-events-auto relative z-20 inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-main)] transition-[transform,opacity] duration-150 hover:opacity-85 active:scale-95"
                   title="Vyměnit toto jídlo za jinou variantu ze slev"
                 >
                   <motion.span

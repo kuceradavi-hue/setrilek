@@ -309,24 +309,21 @@ export function RecipesView({
               <article
                 key={r.id}
                 style={{ '--stagger-idx': Math.min(idx, 11) } as CSSProperties}
-                onClick={() => {
-                  haptic(6);
-                  setSelectedMealModal(recipeToPlannedMeal(r, deals));
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setSelectedMealModal(recipeToPlannedMeal(r, deals));
-                  }
-                }}
-                role="button"
-                tabIndex={0}
                 className={cx(
-                  'card card-interactive card-stagger group flex cursor-pointer flex-col justify-between p-4.5 sm:p-5 text-left outline-none',
+                  'card card-interactive card-stagger group relative flex flex-col justify-between p-4.5 sm:p-5 text-left',
                   isHidden && 'opacity-70',
                 )}
               >
-                <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic(6);
+                    setSelectedMealModal(recipeToPlannedMeal(r, deals));
+                  }}
+                  aria-label={`${r.name}, ${TYPE_LABELS[r.type]}, ${num(n.kcal)} kcal. Otevřít recept`}
+                  className="absolute inset-0 z-0 cursor-pointer rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-500)]"
+                />
+                <div className="pointer-events-none relative z-10">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <DishMedallion name={r.name} slot={r.type} size="md" />
@@ -339,7 +336,7 @@ export function RecipesView({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="pointer-events-auto relative z-20 flex items-center gap-1 shrink-0">
                       <FavoriteHeart
                         active={isFav}
                         onToggle={() => handleToggleFav(r.id)}
@@ -393,9 +390,10 @@ export function RecipesView({
                   </div>
                 </div>
 
-                <footer className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs">
-                  <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)]">
-                    {sourceLabel} · {r.ingredients.length} surovin
+                <footer className="pointer-events-none relative z-10 mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs">
+                  <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+                    {sourceLabel} · {r.ingredients.length}{' '}
+                    {r.ingredients.length === 1 ? 'surovina' : r.ingredients.length < 5 ? 'suroviny' : 'surovin'}
                   </span>
                   <span
                     aria-hidden="true"

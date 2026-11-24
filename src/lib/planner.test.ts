@@ -6,11 +6,17 @@ import type { UserProfile } from '../types';
 import { DIET_CONFIG, QUICK_BLACKLIST, isBlacklisted, matchIngredient } from './blacklist';
 import { generateMealPlan, isRecipeAllowed, recipeNutrition, swapMeal, validatePlan } from './planner';
 import { DEFAULT_PROFILE, GOAL_PRESETS } from './presets';
-import { buildShoppingList, computeRolloverHomeStock } from './shopping';
+import {
+  buildShoppingList,
+  computeRolloverHomeStock,
+  formatGramsHuman,
+  formatUnitLabelCs,
+  groupShoppingByStoreAndDepartment,
+} from './shopping';
 import { fromLLMResponse, verifyFlyerMagicBytes } from './llm/client';
 import { normalizeFlyerDeals } from './llm/flyer';
 import { buildMealPlanPrompt } from './llm/prompts';
-import { buildPlanPdfHtml } from './pdfExport';
+import { buildPlanPdfHtml, buildShoppingPdfHtml } from './pdfExport';
 import { safeParseStoredValue } from '../hooks/useLocalStorage';
 
 const base: UserProfile = { ...DEFAULT_PROFILE, days: 7 };
@@ -581,5 +587,47 @@ describe('nákupní seznam & prompt', () => {
     expect(html).toContain("script-src 'none'");
     expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  });
+
+  it('UX & PDF opravy: tekutiny v ml/l, stabilní pořadí obchodů, PDF bez odškrtnutých a zdvojených emoji, 7. den meal prepu', () => {
+    // 1. Tekutiny v ml/l a česká desetinná čárka
+    expect(formatGramsHuman(190, 'mleko')).toBe('190 ml');
+    expect(formatGramsHuman(1500, 'mleko')).toBe('1,5 l');
+    expect(formatGramsHuman(111, 'olivovy_olej')).toBe('111 ml');
+    expect(formatGramsHuman(250, 'kureci_prsa')).toBe('250 g');
+    expect(formatUnitLabelCs('0.5 l')).toBe('0,5 l');
+
+    // 2. Stabilní pořadí obchodů i po odškrtnutí většiny položek v prvním obchodě
+    const plan = generateMealPlan({ ...base, days: 5 }, SEED_DEALS, { seed: 7 });
+    const shopping = buildShoppingList(plan, 1);
+    const fullGroups = groupShoppingByStoreAndDepartment(shopping.items);
+    const stableOrder = fullGroups.map((g) => g.store);
+    if (fullGroups.length >= 2) {
+      const firstStore = fullGroups[0].store;
+      const firstStoreItems = shopping.items.filter((i) => (i.deal?.store ?? 'Běžný nákup (kdekoliv)') === firstStore);
+      // Necháme v prvním obchodě jen 1 položku – s `stableOrder` nesmí přeskočit níže
+      const toRemove = new Set(firstStoreItems.slice(1).map((i) => i.key));
+      const remaining = shopping.items.filter((i) => !toRemove.has(i.key));
+      const reordered = groupShoppingByStoreAndDepartment(remaining, stableOrder);
+      expect(reordered[0].store).toBe(firstStore);
+    }
+
+    // 3. PDF nákupu bez zdvojeného emoji a bez již odškrtnutých položek
+    const firstItem = shopping.items[0];
+    const shopPdf = buildShoppingPdfHtml(shopping, 1, [firstItem.key]);
+    expect(shopPdf).not.toContain('🍏 🍏');
+    expect(shopPdf).not.toContain('🥩 🥩');
+    expect(shopPdf).not.toContain('🧀 🧀');
+    expect(shopPdf).not.toContain('🍞 🍞');
+    expect(shopPdf).toContain('již v košíku 1 položka');
+
+    // 4. 7. samostatný den v 3denním meal prepu dostane štítek 1 porce (mealPrepBatchSize === 1)
+    const mpPlan = generateMealPlan(
+      { ...base, days: 7, cookingMode: 'meal-prep', mealPrepDays: 3, mealPrepSlots: ['lunch'] },
+      SEED_DEALS,
+      { seed: 42 },
+    );
+    const day7Lunch = mpPlan.days[6].meals.find((m) => m.slot === 'lunch');
+    expect(day7Lunch?.mealPrepBatchSize).toBe(1);
   });
 });

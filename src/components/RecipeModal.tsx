@@ -1,5 +1,5 @@
 import { Check, ChefHat, Clock, Flame, Sparkles, Tag, Trash2, Utensils, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import type { PlannedMeal } from '../types';
 import { cx, czk, discountPct, num } from '../lib/format';
@@ -342,19 +342,14 @@ export function RecipeModal({
         })}
       </div>
 
-      {/* Panel aktivní záložky */}
-      <AnimatePresence mode="wait" initial={false}>
-        {activeTab === 'ingredients' && (
-          <motion.div
-            key="tab-ingredients"
-            role="tabpanel"
-            aria-labelledby="recipe-tab-ingredients"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.16 }}
-            className="space-y-2.5"
-          >
+      {/* Panel aktivní záložky (okamžité přepnutí bez prázdného probliknutí) */}
+      {activeTab === 'ingredients' && (
+        <div
+          key="tab-ingredients"
+          role="tabpanel"
+          aria-labelledby="recipe-tab-ingredients"
+          className="space-y-2.5 fade-in-panel"
+        >
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="label mb-0">
                 Suroviny pro {persons} {persons === 1 ? 'osobu' : persons < 5 ? 'osoby' : 'osob'}
@@ -420,19 +415,15 @@ export function RecipeModal({
                 );
               })}
             </ul>
-          </motion.div>
+          </div>
         )}
 
         {activeTab === 'steps' && (
-          <motion.div
+          <div
             key="tab-steps"
             role="tabpanel"
             aria-labelledby="recipe-tab-steps"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.16 }}
-            className="space-y-2.5"
+            className="space-y-2.5 fade-in-panel"
           >
             <div className="flex items-baseline justify-between">
               <h3 className="label mb-0">Postup přípravy</h3>
@@ -472,19 +463,15 @@ export function RecipeModal({
                 );
               })}
             </ol>
-          </motion.div>
+          </div>
         )}
 
         {activeTab === 'tips' && hasTips && (
-          <motion.div
+          <div
             key="tab-tips"
             role="tabpanel"
             aria-labelledby="recipe-tab-tips"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.16 }}
-            className="space-y-3"
+            className="space-y-3 fade-in-panel"
           >
             {meal.zeroWasteBadge && (
               <div className="flex items-center gap-2.5 rounded-2xl bg-[var(--brand-50)] px-4 py-3 text-xs font-semibold text-[var(--brand-700)]">
@@ -521,9 +508,8 @@ export function RecipeModal({
                 <p className="leading-relaxed text-[var(--text-main)]">{meal.chefTip}</p>
               </div>
             )}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
     </Sheet>
   );
 }

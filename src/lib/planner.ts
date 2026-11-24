@@ -769,6 +769,10 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
           prepStartName = DAY_GENITIVE[(d - 1) % 7];
           const unit = actualBatchSize < 5 ? 'porce' : 'porcí';
           badge = `Příprava várky (${actualBatchSize} ${unit} do krabiček)`;
+        } else if (isMealPrepCookSlot(slot) && actualBatchSize === 1) {
+          prepBatchSize = 1;
+          prepDayIndex = 1;
+          badge = 'Čerstvé · 1 porce (samostatný den)';
         }
 
         const materialized = materializeMeal(

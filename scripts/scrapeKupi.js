@@ -60,6 +60,26 @@ function loadIngredientMatcher() {
   };
 }
 
+function classifyNutritionCategory(name, fallbackCat) {
+  if (/(olej|máslo|maslo|sádlo|sadlo|margarín|margarin|ořech|orech|avokád|avokad|majonéz|majonez|smetana)/i.test(name)) {
+    return 'tuky';
+  }
+  if (/(kondenzované|kondenzovane|salko|cukr|med\b|džem|dzem|mouka|rýž|ryz|těstovin|testovin|chléb|chleb|pečiv|peciv|rohlík|rohlik|vločk|vlock)/i.test(name)) {
+    return 'sacharidy';
+  }
+  if (/(kuřec|kurec|krůt|krut|hověz|hovez|vepř|vepr|šunk|sunk|salám|salam|losos|tresk|tuňák|tunak|ryb|krevet|vejc|tvaroh|skyr|cottage|eidam|sýr|syr|tofu|jogurt|mléko|mleko|kefír|kefir)/i.test(name)) {
+    return 'bílkoviny';
+  }
+  if (/(jablk|banán|banan|hrozn|borůvk|boruvk|jahod|rajč|rajc|okurk|paprik|brokolic|květák|kvetak|špenát|spenat|cuket|mrkev|cibul|česnek|cesnek|salát|salat|zelenin|ovoc)/i.test(name)) {
+    return 'zelenina/ovoce';
+  }
+  return fallbackCat;
+}
+
+function formatCzechNum(val) {
+  return String(val).replace('.', ',');
+}
+
 function toIsoDate(offsetDays = 0) {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + offsetDays);
@@ -117,15 +137,16 @@ export async function scrapeKupi() {
           .replace(/\s+/g, ' ')
           .trim()
           .slice(0, 120);
-        if (!name) continue;
+        if (!name || /(bujon|masox)/i.test(name)) continue;
 
-        let store = 'Akce';
+        let store = '';
         for (const s of KNOWN_STORES) {
           if (new RegExp(`\\b${s}\\b`, 'i').test(block)) {
             store = s;
             break;
           }
         }
+        if (!store) continue;
 
         const priceValMatch =
           block.match(/<strong class="discount_price_value"[^>]*>([\s\S]*?)<\/strong>/i) ||
@@ -182,14 +203,14 @@ export async function scrapeKupi() {
         } else if (kgMatch) {
           const kgVal = parseFloat(kgMatch[1].replace(',', '.'));
           packGrams = Math.round(kgVal * 1000);
-          unitLabel = kgVal < 1 ? `${packGrams} g` : `${kgVal} kg`;
+          unitLabel = kgVal < 1 ? `${packGrams} g` : `${formatCzechNum(kgVal)} kg`;
         } else if (mlMatch) {
           packGrams = parseInt(mlMatch[1], 10);
           unitLabel = `${packGrams} ml`;
         } else if (lMatch) {
           const lVal = parseFloat(lMatch[1].replace(',', '.'));
           packGrams = Math.round(lVal * 1000);
-          unitLabel = `${lVal} l`;
+          unitLabel = `${formatCzechNum(lVal)} l`;
         } else if (ksMatch) {
           const ks = parseInt(ksMatch[1], 10);
           if (/vejce/i.test(name)) packGrams = ks * 60;
@@ -230,7 +251,7 @@ export async function scrapeKupi() {
           originalPrice,
           packGrams,
           unitLabel,
-          nutritionCategory: cat.nutr,
+          nutritionCategory: classifyNutritionCategory(name, cat.nutr),
           validUntil,
           updatedAt,
           source: 'seed',

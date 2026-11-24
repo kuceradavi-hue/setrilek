@@ -67,11 +67,26 @@ export const CATEGORY_LABEL: Record<ShopCategory, string> = {
 };
 export const CATEGORY_ORDER: ShopCategory[] = ['maso', 'ryby', 'vejce', 'mlecne', 'lusteniny', 'prilohy', 'pecivo', 'zelenina', 'ovoce', 'tuky', 'ostatni'];
 
+const LIQUID_KEYS = new Set([
+  'mleko',
+  'sojove_mleko',
+  'olivovy_olej',
+  'kokosove_mleko',
+  'sojova_omacka',
+]);
+
+export function formatUnitLabelCs(label: string): string {
+  return label.replace(/(\d)\.(\d)/g, '$1,$2');
+}
+
 /**
  * Lidsky srozumitelné zobrazení množství a kusů:
- * např. "Cibule ~350 g (cca 3–4 ks)", "Vejce 6 ks (360 g)", "Brambory 1,2 kg".
+ * např. "Cibule ~350 g (cca 3–4 ks)", "Vejce 6 ks (360 g)", "Brambory 1,2 kg", "Mléko 500 ml".
  */
 export function formatShopAmount(key: string, grams: number): string {
+  if (LIQUID_KEYS.has(key)) {
+    return formatGramsHuman(grams, key);
+  }
   const item = NUTRITION_DB[key];
   if (item?.pieceGrams) {
     const rawPcs = grams / item.pieceGrams;
@@ -180,13 +195,14 @@ export function formatShopAmount(key: string, grams: number): string {
   return `${Math.round(grams)} g`;
 }
 
-export function formatGramsHuman(grams: number): string {
+export function formatGramsHuman(grams: number, key?: string): string {
   const g = Math.round(grams);
+  const isLiquid = Boolean(key && LIQUID_KEYS.has(key));
   if (g >= 1000) {
-    const kg = (g / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
-    return `${kg} kg`;
+    const big = (g / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
+    return isLiquid ? `${big} l` : `${big} kg`;
   }
-  return `${g} g`;
+  return isLiquid ? `${g} ml` : `${g} g`;
 }
 
 const STANDARD_PACK_GRAMS: Record<string, number> = {
@@ -349,7 +365,7 @@ export function buildShoppingList(
           ? Math.round(packs * (it.deal.originalPrice - it.deal.price) * 10) / 10
           : 0;
         const leftoverGrams = calcLeftover(boughtGrams);
-        const amountLabel = formatShopAmount(it.key, boughtGrams);
+        const amountLabel = `${packs}× ${formatUnitLabelCs(it.deal.unitLabel)}`;
         return {
           ...it,
           amountLabel,
@@ -506,8 +522,12 @@ export interface StoreShoppingGroup {
 /**
  * Rozdělí položky nákupního seznamu primárně podle jednotlivých obchodů (např. Lidl, Kaufland, Albert)
  * a uvnitř každého obchodu sekundárně podle 5 supermarketových oddělení (ovoce/zelenina, maso, mléčné...).
+ * Volitelný parametr `storeOrder` zafixuje pořadí obchodů, aby sekce během odškrtávání nepřeskakovaly.
  */
-export function groupShoppingByStoreAndDepartment(items: ShoppingItem[]): StoreShoppingGroup[] {
+export function groupShoppingByStoreAndDepartment(
+  items: ShoppingItem[],
+  storeOrder?: string[],
+): StoreShoppingGroup[] {
   const storeMap = new Map<string, ShoppingItem[]>();
 
   for (const item of items) {
@@ -516,12 +536,19 @@ export function groupShoppingByStoreAndDepartment(items: ShoppingItem[]): StoreS
     storeMap.get(store)!.push(item);
   }
 
-  // Seřadíme obchody: akční supermarkety s nejvíce položkami nejdříve, běžný nákup na konec
+  const orderIndex = storeOrder ? new Map(storeOrder.map((s, idx) => [s, idx])) : null;
+
+  // Seřadíme obchody: pokud máme stabilní pořadí z celého seznamu, držíme ho; jinak podle počtu položek
   const storeNames = Array.from(storeMap.keys()).sort((a, b) => {
     const aIsCommon = a.startsWith('Běžný nákup');
     const bIsCommon = b.startsWith('Běžný nákup');
     if (aIsCommon && !bIsCommon) return 1;
     if (!aIsCommon && bIsCommon) return -1;
+    if (orderIndex) {
+      const aIdx = orderIndex.get(a);
+      const bIdx = orderIndex.get(b);
+      if (aIdx !== undefined && bIdx !== undefined && aIdx !== bIdx) return aIdx - bIdx;
+    }
     const aCount = storeMap.get(a)!.length;
     const bCount = storeMap.get(b)!.length;
     if (bCount !== aCount) return bCount - aCount;

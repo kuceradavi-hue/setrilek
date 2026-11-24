@@ -37,18 +37,6 @@
     "source": "seed"
   },
   {
-    "id": "kupi-4",
-    "store": "Akce",
-    "name": "Uherský salám Pick",
-    "price": 459,
-    "packGrams": 1000,
-    "unitLabel": "1000 g",
-    "nutritionCategory": "bílkoviny",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
     "id": "kupi-5",
     "store": "Globus",
     "name": "Losos obecný filety",
@@ -151,36 +139,11 @@
     "source": "seed"
   },
   {
-    "id": "kupi-13",
-    "store": "Akce",
-    "name": "Kuřecí prsní řízky",
-    "ingredientKey": "kureci_prsa",
-    "price": 94.9,
-    "packGrams": 600,
-    "unitLabel": "600 g",
-    "nutritionCategory": "bílkoviny",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
     "id": "kupi-14",
     "store": "Kaufland",
     "name": "Vepřová krkovice bez kosti",
     "ingredientKey": "veprova_krkovice",
     "price": 89.9,
-    "packGrams": 1000,
-    "unitLabel": "1 kg",
-    "nutritionCategory": "bílkoviny",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
-    "id": "kupi-15",
-    "store": "Akce",
-    "name": "Vepřová plec bez kosti",
-    "price": 79.9,
     "packGrams": 1000,
     "unitLabel": "1 kg",
     "nutritionCategory": "bílkoviny",
@@ -303,18 +266,6 @@
     "source": "seed"
   },
   {
-    "id": "kupi-25",
-    "store": "Akce",
-    "name": "Vepřový bok bez kosti",
-    "price": 94.9,
-    "packGrams": 1000,
-    "unitLabel": "1 kg",
-    "nutritionCategory": "bílkoviny",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
     "id": "kupi-26",
     "store": "Lidl",
     "name": "Vepřový bok s kostí",
@@ -334,7 +285,7 @@
     "price": 26.9,
     "packGrams": 250,
     "unitLabel": "250 g",
-    "nutritionCategory": "bílkoviny",
+    "nutritionCategory": "tuky",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -346,7 +297,7 @@
     "price": 39.9,
     "packGrams": 400,
     "unitLabel": "400 g",
-    "nutritionCategory": "bílkoviny",
+    "nutritionCategory": "tuky",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -383,7 +334,7 @@
     "price": 34.9,
     "packGrams": 250,
     "unitLabel": "250 g",
-    "nutritionCategory": "bílkoviny",
+    "nutritionCategory": "tuky",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -396,7 +347,7 @@
     "price": 24.9,
     "packGrams": 250,
     "unitLabel": "250 g",
-    "nutritionCategory": "bílkoviny",
+    "nutritionCategory": "tuky",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -428,18 +379,6 @@
     "source": "seed"
   },
   {
-    "id": "kupi-35",
-    "store": "Akce",
-    "name": "Smetana ke šlehání Mlékárna Kunín 31%",
-    "price": 93.9,
-    "packGrams": 1000,
-    "unitLabel": "1000 ml",
-    "nutritionCategory": "bílkoviny",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
     "id": "kupi-36",
     "store": "Tesco",
     "name": "Vejce M Tesco",
@@ -465,19 +404,6 @@
     "source": "seed"
   },
   {
-    "id": "kupi-38",
-    "store": "Akce",
-    "name": "Máslo",
-    "ingredientKey": "maslo",
-    "price": 44.9,
-    "packGrams": 250,
-    "unitLabel": "250 g",
-    "nutritionCategory": "bílkoviny",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
     "id": "kupi-39",
     "store": "Albert",
     "name": "Mléko trvanlivé Jihočeské Madeta - 1,5% polotučné",
@@ -496,19 +422,6 @@
     "name": "Mléko trvanlivé Tatra - 1,5% polotučné",
     "ingredientKey": "mleko",
     "price": 9.9,
-    "packGrams": 1000,
-    "unitLabel": "1 l",
-    "nutritionCategory": "bílkoviny",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
-    "id": "kupi-41",
-    "store": "Akce",
-    "name": "Mléko trvanlivé Mlékárna Kunín - 1,5% polotučné",
-    "ingredientKey": "mleko",
-    "price": 19.9,
     "packGrams": 1000,
     "unitLabel": "1 l",
     "nutritionCategory": "bílkoviny",
@@ -549,7 +462,7 @@
     "price": 29.9,
     "packGrams": 250,
     "unitLabel": "250 g",
-    "nutritionCategory": "bílkoviny",
+    "nutritionCategory": "tuky",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -568,25 +481,13 @@
     "source": "seed"
   },
   {
-    "id": "kupi-46",
-    "store": "Akce",
-    "name": "Sýr tvarůžky olomoucké A.W.",
-    "price": 44.9,
-    "packGrams": 167,
-    "unitLabel": "167 g",
-    "nutritionCategory": "bílkoviny",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
     "id": "kupi-47",
     "store": "Kaufland",
     "name": "Margarín Classic Rama",
     "price": 89.9,
     "packGrams": 950,
     "unitLabel": "950 g",
-    "nutritionCategory": "bílkoviny",
+    "nutritionCategory": "tuky",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -612,7 +513,7 @@
     "price": 34.9,
     "packGrams": 397,
     "unitLabel": "397 g",
-    "nutritionCategory": "bílkoviny",
+    "nutritionCategory": "sacharidy",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -623,7 +524,7 @@
     "name": "Mandarinky Tesco",
     "price": 109.9,
     "packGrams": 2300,
-    "unitLabel": "2.3 kg",
+    "unitLabel": ", kg",
     "nutritionCategory": "zelenina/ovoce",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
@@ -949,7 +850,7 @@
     "price": 9.9,
     "packGrams": 80,
     "unitLabel": "80 g",
-    "nutritionCategory": "sacharidy",
+    "nutritionCategory": "zelenina/ovoce",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -1028,36 +929,12 @@
     "source": "seed"
   },
   {
-    "id": "kupi-83",
-    "store": "Akce",
-    "name": "Dalamánek",
-    "price": 7.9,
-    "packGrams": 70,
-    "unitLabel": "70 g",
-    "nutritionCategory": "sacharidy",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
     "id": "kupi-84",
     "store": "Albert",
     "name": "Anglický rohlík",
     "price": 19.9,
     "packGrams": 100,
     "unitLabel": "100 g",
-    "nutritionCategory": "sacharidy",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
-    "id": "kupi-85",
-    "store": "Akce",
-    "name": "Pletenec plněný",
-    "price": 11.9,
-    "packGrams": 78,
-    "unitLabel": "78 g",
     "nutritionCategory": "sacharidy",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
@@ -1101,18 +978,6 @@
     "source": "seed"
   },
   {
-    "id": "kupi-89",
-    "store": "Akce",
-    "name": "Rolka čokoládová",
-    "price": 14.9,
-    "packGrams": 75,
-    "unitLabel": "75 g",
-    "nutritionCategory": "sacharidy",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
     "id": "kupi-90",
     "store": "Kaufland",
     "name": "Toustový celozrnný Sandwich Soft chléb ÖLZ",
@@ -1145,7 +1010,7 @@
     "price": 25.9,
     "packGrams": 1000,
     "unitLabel": "1 l",
-    "nutritionCategory": "sacharidy",
+    "nutritionCategory": "tuky",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -1157,7 +1022,7 @@
     "price": 25.9,
     "packGrams": 1000,
     "unitLabel": "1 l",
-    "nutritionCategory": "sacharidy",
+    "nutritionCategory": "tuky",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -1182,7 +1047,7 @@
     "price": 24.9,
     "packGrams": 1000,
     "unitLabel": "1 l",
-    "nutritionCategory": "sacharidy",
+    "nutritionCategory": "tuky",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -1194,18 +1059,6 @@
     "price": 44.9,
     "packGrams": 405,
     "unitLabel": "405 ml",
-    "nutritionCategory": "sacharidy",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
-    "id": "kupi-97",
-    "store": "Akce",
-    "name": "Cukr krystal Cukrovar Vrbátky",
-    "price": 21.9,
-    "packGrams": 1000,
-    "unitLabel": "1 kg",
     "nutritionCategory": "sacharidy",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
@@ -1230,7 +1083,7 @@
     "price": 44.9,
     "packGrams": 405,
     "unitLabel": "405 ml",
-    "nutritionCategory": "sacharidy",
+    "nutritionCategory": "tuky",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -1279,8 +1132,8 @@
     "ingredientKey": "olivovy_olej",
     "price": 109.9,
     "packGrams": 500,
-    "unitLabel": "0.5 l",
-    "nutritionCategory": "sacharidy",
+    "unitLabel": ", l",
+    "nutritionCategory": "tuky",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
     "source": "seed"
@@ -1376,31 +1229,6 @@
     "price": 19.9,
     "packGrams": 250,
     "unitLabel": "250 g",
-    "nutritionCategory": "sacharidy",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
-    "id": "kupi-112",
-    "store": "Akce",
-    "name": "Těstoviny semolinové Adriana",
-    "ingredientKey": "testoviny",
-    "price": 24.9,
-    "packGrams": 500,
-    "unitLabel": "500 g",
-    "nutritionCategory": "sacharidy",
-    "validUntil": "2026-11-25",
-    "updatedAt": "2026-11-19",
-    "source": "seed"
-  },
-  {
-    "id": "kupi-113",
-    "store": "Lidl",
-    "name": "Bujon Masox Vitana",
-    "price": 19.9,
-    "packGrams": 1500,
-    "unitLabel": "10 ks",
     "nutritionCategory": "sacharidy",
     "validUntil": "2026-11-25",
     "updatedAt": "2026-11-19",
