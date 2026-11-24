@@ -61,6 +61,7 @@ export async function verifyFlyerMagicBytes(file: File): Promise<string | undefi
 
     // PDF: %PDF- (25 50 44 46 2D)
     const isPdf =
+      bytes.length >= 5 &&
       bytes[0] === 0x25 &&
       bytes[1] === 0x50 &&
       bytes[2] === 0x44 &&
@@ -82,7 +83,14 @@ export async function verifyFlyerMagicBytes(file: File): Promise<string | undefi
     // JPEG: FF D8 FF
     const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 
-    if (!isPdf && !isPng && !isJpeg) {
+    const expectsPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    const expectsPng = file.type === 'image/png' || /\.png$/i.test(file.name);
+    const expectsJpeg = file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name);
+
+    const matchesExpected =
+      (expectsPdf && isPdf) || (expectsPng && isPng) || (expectsJpeg && isJpeg);
+
+    if (!matchesExpected) {
       return 'Obsah souboru neodpovídá platnému PDF, JPG ani PNG.';
     }
     return undefined;
@@ -96,6 +104,9 @@ export async function verifyFlyerMagicBytes(file: File): Promise<string | undefi
 // ---------------------------------------------------------------------------
 
 export async function parseFlyer(file: File, onProgress: (p: ParseProgress) => void, signal?: AbortSignal): Promise<FlyerParseResult> {
+  const fileErr = await verifyFlyerMagicBytes(file);
+  if (fileErr) throw new Error(fileErr);
+
   if (!ENDPOINT) return mockParseFlyer(file, onProgress, signal);
 
   const prompt = buildFlyerPrompt(file.name);

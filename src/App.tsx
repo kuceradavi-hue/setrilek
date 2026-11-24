@@ -104,6 +104,15 @@ export default function App() {
   const [plan, setPlan] = useLocalStorage<MealPlan>(
     'setrilek:plan:v9',
     () => generateMealPlan(profile, deals, { seed: 101 }),
+    (v): v is MealPlan =>
+      typeof v === 'object' &&
+      v !== null &&
+      !Array.isArray(v) &&
+      Array.isArray((v as MealPlan).days) &&
+      (v as MealPlan).days.length > 0 &&
+      typeof (v as MealPlan).targets === 'object' &&
+      (v as MealPlan).targets !== null &&
+      Array.isArray((v as MealPlan).issues),
   );
   const [generating, setGenerating] = useState(false);
 

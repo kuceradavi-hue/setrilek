@@ -322,7 +322,7 @@ export function buildPlanPdfHtml(
 
   <div class="day-block shopping-section">
     <div class="day-title">
-      <span>🛒 Souhrnný nákupní seznam (${shopping.days} dní, ${profile.persons} os.)</span>
+      <span>🛒 Souhrnný nákupní seznam (${Number(shopping.days) || 1} dní, ${Number(profile.persons) || 1} os.)</span>
       <span style="font-size: 11pt; font-weight: normal; color: #475569;">
         Odhad nákupu: <strong>${czk(shopping.total)}</strong>
       </span>
@@ -344,7 +344,7 @@ export function buildPlanPdfHtml(
                   [ ] ${escapeHtml(i.name)} – <strong>${escapeHtml(i.amountLabel)}</strong>
                   ${
                     i.deal
-                      ? `<span class="action-badge">(${escapeHtml(i.deal.store)} ${i.packs}×)</span>`
+                      ? `<span class="action-badge">(${escapeHtml(i.deal.store)} ${Number(i.packs) || 1}×)</span>`
                       : ''
                   }
                 </li>
@@ -495,7 +495,7 @@ export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingLi
     <div>
       <div class="brand">🛒 Šetřílek <span>Nákupní seznam</span></div>
       <div style="font-size: 9pt; color: #475569; margin-top: 4px;">
-        Rozpis pro <strong>${persons} ${persons === 1 ? 'osobu' : persons < 5 ? 'osoby' : 'osob'}</strong> na <strong>${shopping.days} ${shopping.days === 1 ? 'den' : shopping.days < 5 ? 'dny' : 'dní'}</strong> stravování
+        Rozpis pro <strong>${Number(persons) || 1} ${persons === 1 ? 'osobu' : persons < 5 ? 'osoby' : 'osob'}</strong> na <strong>${Number(shopping.days) || 1} ${shopping.days === 1 ? 'den' : shopping.days < 5 ? 'dny' : 'dní'}</strong> stravování
       </div>
     </div>
     <div style="text-align: right; font-size: 9pt; color: #64748b;">
@@ -524,7 +524,7 @@ export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingLi
         (sg) => `
       <div class="store-section" style="margin-bottom: 20px; page-break-inside: avoid;">
         <div style="background: #0f172a; color: white; padding: 7px 12px; border-radius: 6px; font-weight: 700; font-size: 11pt; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-          <span>${sg.isDealStore ? '🏷️' : '🛒'} ${escapeHtml(sg.store)} (${sg.itemCount} ${sg.itemCount === 1 ? 'položka' : 'položek'})</span>
+          <span>${sg.isDealStore ? '🏷️' : '🛒'} ${escapeHtml(sg.store)} (${Number(sg.itemCount) || 0} ${sg.itemCount === 1 ? 'položka' : 'položek'})</span>
           <span style="font-size: 9.5pt;">Mezisoučet: <strong>${czk(sg.totalPrice)}</strong> ${
             sg.totalSavings > 0
               ? `<span style="color: #fda4af; margin-left: 8px;">(Úspora ${czk(sg.totalSavings)})</span>`
@@ -547,7 +547,7 @@ export function buildShoppingPdfHtml(shopping: ReturnType<typeof buildShoppingLi
                     <span style="color: #64748b;"> · ${escapeHtml(i.amountLabel)}</span>
                     ${
                       i.deal
-                        ? `<span class="item-deal">🔥 AKCE ${escapeHtml(i.deal.store)}: ${i.packs ? `${i.packs}× ${escapeHtml(i.deal.unitLabel)}` : 'akce'} (${czk(i.deal.price, true)})</span>`
+                        ? `<span class="item-deal">🔥 AKCE ${escapeHtml(i.deal.store)}: ${i.packs ? `${Number(i.packs) || 1}× ${escapeHtml(i.deal.unitLabel)}` : 'akce'} (${czk(i.deal.price, true)})</span>`
                         : ''
                     }
                   </div>

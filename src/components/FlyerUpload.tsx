@@ -2,7 +2,7 @@ import { AlertCircle, CheckCircle2, FileText, UploadCloud, X } from 'lucide-reac
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { Deal } from '../types';
 import { cx, czk, discountPct } from '../lib/format';
-import { LLM_MODE, MAX_FILE_MB, parseFlyer, validateFlyerFile, verifyFlyerMagicBytes } from '../lib/llm/client';
+import { LLM_MODE, MAX_FILE_MB, parseFlyer, verifyFlyerMagicBytes } from '../lib/llm/client';
 import { PARSE_STAGES, type FlyerParseResult, type ParseProgress } from '../lib/llm/flyer';
 import { INGREDIENTS } from '../data/ingredients';
 
@@ -26,7 +26,7 @@ export function FlyerUpload({ onAdd }: { onAdd: (deals: Deal[]) => void }) {
   }, [preview]);
 
   const start = async (f: File) => {
-    const err = validateFlyerFile(f) ?? (await verifyFlyerMagicBytes(f));
+    const err = await verifyFlyerMagicBytes(f);
     if (err) {
       setState({ kind: 'error', message: err });
       return;

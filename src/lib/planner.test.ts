@@ -510,10 +510,14 @@ describe('nákupní seznam & prompt', () => {
       'letak.png',
       { type: 'image/png' },
     );
+    const pdfRenamedToPng = new File([new TextEncoder().encode('%PDF-1.7\n')], 'letak.png', {
+      type: 'image/png',
+    });
 
     expect(await verifyFlyerMagicBytes(validPng)).toBeUndefined();
     expect(await verifyFlyerMagicBytes(validPdf)).toBeUndefined();
     expect(await verifyFlyerMagicBytes(spoofedHtmlAsPng)).toContain('neodpovídá platnému PDF');
+    expect(await verifyFlyerMagicBytes(pdfRenamedToPng)).toContain('neodpovídá platnému PDF');
 
     // Sanitizace surových dat z letáku proti XSS značkám a extrémním hodnotám
     const sanitized = normalizeFlyerDeals(
@@ -536,14 +540,39 @@ describe('nákupní seznam & prompt', () => {
     expect(sanitized[0].packGrams).toBe(50000);
     expect(sanitized[0].validUntil).toBeUndefined();
 
-    // Ochrana localStorage proti prototype pollution a podvrženému typu
+    // Ochrana localStorage proti prototype pollution, poškozeným vnořeným polím a línému fallbacku
     const polluted = safeParseStoredValue(
-      '{"__proto__":{"polluted":true},"dailyKcal":2200}',
+      '{"__proto__":{"polluted":true},"dailyKcal":2200,"stores":null,"macros":"bad"}',
       DEFAULT_PROFILE,
     );
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(polluted.dailyKcal).toBe(2200);
+    expect(Array.isArray(polluted.stores)).toBe(true);
+    expect(polluted.macros).toEqual(DEFAULT_PROFILE.macros);
     expect(safeParseStoredValue('"corrupted-array"', SEED_DEALS)).toEqual(SEED_DEALS);
+
+    let lazyCalled = 0;
+    const lazyValid = safeParseStoredValue(
+      '{"days":[1]}',
+      () => {
+        lazyCalled++;
+        return { days: [99] };
+      },
+      (v): v is { days: number[] } => typeof v === 'object' && v !== null && Array.isArray((v as { days: unknown }).days),
+    );
+    expect(lazyCalled).toBe(0);
+    expect(lazyValid.days).toEqual([1]);
+
+    const lazyInvalid = safeParseStoredValue(
+      '{"days":"rozbito"}',
+      () => {
+        lazyCalled++;
+        return { days: [99] };
+      },
+      (v): v is { days: number[] } => typeof v === 'object' && v !== null && Array.isArray((v as { days: unknown }).days),
+    );
+    expect(lazyCalled).toBe(1);
+    expect(lazyInvalid.days).toEqual([99]);
 
     // PDF export obsahuje striktní CSP (script-src 'none') a escapuje případné HTML značky
     const plan = generateMealPlan({ ...base, days: 1 }, SEED_DEALS, { seed: 1 });

@@ -3,13 +3,59 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 const STORAGE_DEBOUNCE_MS = 250;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function mergeSafeObject(
+  fallbackObj: Record<string, unknown>,
+  parsedObj: Record<string, unknown>,
+): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...fallbackObj };
+  for (const [key, val] of Object.entries(parsedObj)) {
+    if (FORBIDDEN_KEYS.has(key)) continue;
+    const expected = fallbackObj[key];
+    if (expected === undefined) {
+      result[key] = val;
+    } else if (Array.isArray(expected)) {
+      if (Array.isArray(val)) result[key] = val;
+    } else if (typeof expected === 'boolean') {
+      if (typeof val === 'boolean') result[key] = val;
+    } else if (typeof expected === 'number') {
+      if (typeof val === 'number' && Number.isFinite(val)) result[key] = val;
+    } else if (typeof expected === 'string') {
+      if (typeof val === 'string') result[key] = val;
+    } else if (isPlainObject(expected)) {
+      if (isPlainObject(val)) result[key] = mergeSafeObject(expected, val);
+    } else {
+      result[key] = val;
+    }
+  }
+  return result;
+}
+
 /**
- * Bezpečný JSON.parse s ochranou proti prototype pollution a validací struktury
- * vůči očekávanému výchozímu typu (pole, boolean, číslo, objekt).
+ * Bezpečný JSON.parse s ochranou proti prototype pollution a validací struktury.
+ * Pokud je `fallback` funkce, vyhodnotí se líně jen když data chybí nebo neprojdou kontrolou.
  */
-export function safeParseStoredValue<T>(raw: string, fallback: T): T {
+export function safeParseStoredValue<T>(
+  raw: string,
+  fallback: T | (() => T),
+  validate?: (value: unknown) => value is T,
+): T {
   const parsed: unknown = JSON.parse(raw, (k, v) => (FORBIDDEN_KEYS.has(k) ? undefined : v));
-  if (parsed === null || parsed === undefined) return fallback;
+  const resolveFallback = () =>
+    typeof fallback === 'function' ? (fallback as () => T)() : fallback;
+
+  if (parsed === null || parsed === undefined) return resolveFallback();
+
+  if (validate) {
+    return validate(parsed) ? parsed : resolveFallback();
+  }
+
+  if (typeof fallback === 'function') {
+    return parsed as T;
+  }
 
   if (Array.isArray(fallback)) {
     return (Array.isArray(parsed) ? parsed : fallback) as T;
@@ -23,9 +69,9 @@ export function safeParseStoredValue<T>(raw: string, fallback: T): T {
   if (typeof fallback === 'string') {
     return (typeof parsed === 'string' ? parsed : fallback) as T;
   }
-  if (typeof fallback === 'object' && fallback !== null) {
-    if (typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
-    return { ...(fallback as Record<string, unknown>), ...(parsed as Record<string, unknown>) } as T;
+  if (isPlainObject(fallback)) {
+    if (!isPlainObject(parsed)) return fallback;
+    return mergeSafeObject(fallback, parsed) as T;
   }
   return parsed as T;
 }
@@ -34,16 +80,19 @@ export function safeParseStoredValue<T>(raw: string, fallback: T): T {
  * useState synchronizovaný s localStorage (s verzí klíče a 250ms debounce zápisu,
  * aby rychlé klikání na mobilu neblokovalo hlavní vlákno serializací velkých objektů).
  */
-export function useLocalStorage<T>(key: string, initial: T | (() => T)) {
+export function useLocalStorage<T>(
+  key: string,
+  initial: T | (() => T),
+  validate?: (value: unknown) => value is T,
+) {
   const [value, setValue] = useState<T>(() => {
-    const fallback = typeof initial === 'function' ? (initial as () => T)() : initial;
     try {
       const raw = localStorage.getItem(key);
-      if (raw != null) return safeParseStoredValue(raw, fallback);
+      if (raw != null) return safeParseStoredValue(raw, initial, validate);
     } catch {
       /* poškozená data – použij výchozí */
     }
-    return fallback;
+    return typeof initial === 'function' ? (initial as () => T)() : initial;
   });
 
   const latestRef = useRef(value);
