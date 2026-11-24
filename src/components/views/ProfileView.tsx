@@ -2,6 +2,7 @@ import {
   BookOpen,
   CalendarPlus,
   Check,
+  ChevronRight,
   Dumbbell,
   Flame,
   Heart,
@@ -354,14 +355,16 @@ export function ProfileView({
         </p>
       </header>
 
-      {/* Vzhled aplikace (Apple Settings Grouped Section) */}
-      {onThemeMode && (
+      {/* Vzhled a aplikace (Apple Settings Grouped Section) */}
+      {(onThemeMode || onOpenOnboarding) && (
         <section className="space-y-2">
-          <h2 className="label px-1">Vzhled aplikace</h2>
+          <h2 className="label px-1">Aplikace a vzhled</h2>
           <div className="grouped-list">
-            <div className="p-4">
-              <ThemeSegmented mode={themeMode} onChange={onThemeMode} />
-            </div>
+            {onThemeMode && (
+              <div className="p-4">
+                <ThemeSegmented mode={themeMode} onChange={onThemeMode} />
+              </div>
+            )}
             {onReduceMotion && (
               <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3.5 hover:bg-[var(--bg-elevated)]">
                 <div className="min-w-0">
@@ -418,6 +421,29 @@ export function ProfileView({
                   className="h-5 w-5 shrink-0 rounded-md accent-[var(--brand-600)]"
                 />
               </label>
+            )}
+            {onOpenOnboarding && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic(6);
+                  onOpenOnboarding();
+                }}
+                className="flex min-h-[56px] w-full cursor-pointer items-center justify-between gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-subtle)]"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--brand-50)] text-[var(--brand-700)]">
+                    <BookOpen className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[var(--text-main)]">Úvodní návod aplikace</div>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      Spustit znovu průvodce z prvního otevření Šetřílka
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-faint)]" aria-hidden="true" />
+              </button>
             )}
           </div>
         </section>
@@ -1509,20 +1535,8 @@ export function ProfileView({
         </button>
       </div>
 
-      {/* Právní minimum, návod a verze aplikace */}
+      {/* Právní minimum a verze aplikace */}
       <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-1 pb-2 text-center">
-        {onOpenOnboarding && (
-          <button
-            type="button"
-            onClick={onOpenOnboarding}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-[var(--text-faint)] touch-manipulation transition hover:text-[var(--text-muted)]"
-          >
-            <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="underline decoration-[var(--border-strong)] underline-offset-4">
-              Jak Šetřílek funguje
-            </span>
-          </button>
-        )}
         <button
           type="button"
           onClick={() => setShowLegal(true)}
