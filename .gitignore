@@ -8,3 +8,10 @@ dist
 !public/*.png
 verify_*.mjs
 generate_icons.mjs
+
+# cloudflare / wrangler files
+.cloudflare/
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
