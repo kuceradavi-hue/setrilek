@@ -1184,6 +1184,15 @@ export function validatePlan(
       });
     }
     for (const meal of day.meals) {
+      const mealNameTerm = blockingTerm({ name: meal.name }, effectiveBlacklist);
+      if (mealNameTerm) {
+        issues.push({
+          level: 'error',
+          kind: 'blacklist',
+          day: day.day,
+          message: `Den ${day.day}, ${meal.name}: název chodu porušuje blacklist („${mealNameTerm}“).`,
+        });
+      }
       for (const ing of meal.ingredients) {
         const known = NUTRITION_DB[ing.key];
         const term = blockingTerm(known ?? { name: ing.name }, effectiveBlacklist);

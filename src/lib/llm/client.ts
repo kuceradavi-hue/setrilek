@@ -10,6 +10,8 @@ import {
   detectStore,
   mockParseFlyer,
   normalizeFlyerDeals,
+  sanitizeFlyerText,
+  sanitizeIsoDate,
 } from './flyer';
 import { FLYER_SCHEMA, MEAL_PLAN_SCHEMA, buildFlyerPrompt, buildMealPlanPrompt } from './prompts';
 
@@ -47,17 +49,31 @@ export function validateFlyerFile(file: File): string | undefined {
   return undefined;
 }
 
+export type VerifiedFlyerMime = 'application/pdf' | 'image/png' | 'image/jpeg';
+
+const VALID_SLOTS = new Set<MealSlot>(Object.keys(SLOT_LABEL) as MealSlot[]);
+
+function combineTimeoutSignal(signal: AbortSignal | undefined, timeoutMs: number): AbortSignal | undefined {
+  const timeoutSignal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined;
+  if (signal && timeoutSignal && typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([signal, timeoutSignal]);
+  }
+  return signal ?? timeoutSignal;
+}
+
 /**
- * Kontrola binární hlavičky (magic bytes) nahraného souboru, aby nebylo možné
- * podvrhnout HTML/SVG/spustitelný soubor přejmenováním přípony na .png nebo .pdf.
+ * Kontrola binární hlavičky (magic bytes) nahraného souboru včetně shody deklarovaného
+ * MIME typu a přípony, aby nebylo možné podvrhnout neplatný nebo nesouladný formát.
  */
-export async function verifyFlyerMagicBytes(file: File): Promise<string | undefined> {
+export async function detectVerifiedFlyerMime(
+  file: File,
+): Promise<{ mime: VerifiedFlyerMime } | { error: string }> {
   const basicErr = validateFlyerFile(file);
-  if (basicErr) return basicErr;
+  if (basicErr) return { error: basicErr };
   try {
     const buf = await file.slice(0, 8).arrayBuffer();
     const bytes = new Uint8Array(buf);
-    if (bytes.length < 4) return 'Soubor je poškozený nebo neúplný.';
+    if (bytes.length < 4) return { error: 'Soubor je poškozený nebo neúplný.' };
 
     // PDF: %PDF- (25 50 44 46 2D)
     const isPdf =
@@ -83,20 +99,45 @@ export async function verifyFlyerMagicBytes(file: File): Promise<string | undefi
     // JPEG: FF D8 FF
     const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 
-    const expectsPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-    const expectsPng = file.type === 'image/png' || /\.png$/i.test(file.name);
-    const expectsJpeg = file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name);
+    const detectedMime: VerifiedFlyerMime | undefined = isPdf
+      ? 'application/pdf'
+      : isPng
+      ? 'image/png'
+      : isJpeg
+      ? 'image/jpeg'
+      : undefined;
 
-    const matchesExpected =
-      (expectsPdf && isPdf) || (expectsPng && isPng) || (expectsJpeg && isJpeg);
-
-    if (!matchesExpected) {
-      return 'Obsah souboru neodpovídá platnému PDF, JPG ani PNG.';
+    if (!detectedMime) {
+      return { error: 'Obsah souboru neodpovídá platnému PDF, JPG ani PNG.' };
     }
-    return undefined;
+
+    // Pokud prohlížeč dodal MIME typ, musí odpovídat skutečným magic bytes
+    if (file.type && file.type !== detectedMime) {
+      return { error: 'Obsah souboru neodpovídá platnému PDF, JPG ani PNG.' };
+    }
+
+    // Pokud má název souboru známou příponu, musí také odpovídat skutečným magic bytes
+    const extMime: VerifiedFlyerMime | undefined = /\.pdf$/i.test(file.name)
+      ? 'application/pdf'
+      : /\.png$/i.test(file.name)
+      ? 'image/png'
+      : /\.jpe?g$/i.test(file.name)
+      ? 'image/jpeg'
+      : undefined;
+
+    if (extMime && extMime !== detectedMime) {
+      return { error: 'Obsah souboru neodpovídá platnému PDF, JPG ani PNG.' };
+    }
+
+    return { mime: detectedMime };
   } catch {
-    return 'Nepodařilo se ověřit integritu souboru.';
+    return { error: 'Nepodařilo se ověřit integritu souboru.' };
   }
+}
+
+export async function verifyFlyerMagicBytes(file: File): Promise<string | undefined> {
+  const checked = await detectVerifiedFlyerMime(file);
+  return 'error' in checked ? checked.error : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -117,14 +158,19 @@ export async function parseFlyer(file: File, onProgress: (p: ParseProgress) => v
   form.append('responseSchema', JSON.stringify(FLYER_SCHEMA));
 
   onProgress({ stageIndex: 0, percent: 10 });
-  const res = await fetch(`${ENDPOINT}/parse-flyer`, { method: 'POST', body: form, signal });
+  const res = await fetch(`${ENDPOINT}/parse-flyer`, {
+    method: 'POST',
+    body: form,
+    signal: combineTimeoutSignal(signal, 30000),
+  });
   onProgress({ stageIndex: 2, percent: 70 });
   if (!res.ok) throw new Error(`LLM endpoint vrátil ${res.status} ${res.statusText}`);
   const json = (await res.json()) as { store?: string; validUntil?: string; deals?: RawFlyerDeal[] };
   onProgress({ stageIndex: PARSE_STAGES.length - 1, percent: 100 });
 
-  const store = json.store || detectStore(file.name) || 'Neznámý obchod';
-  return { store, validUntil: json.validUntil, deals: normalizeFlyerDeals(json.deals ?? [], store, json.validUntil), mode: 'remote' };
+  const store = sanitizeFlyerText(json.store || detectStore(file.name) || 'Neznámý obchod', 40) || 'Neznámý obchod';
+  const validUntil = sanitizeIsoDate(json.validUntil);
+  return { store, validUntil, deals: normalizeFlyerDeals(json.deals ?? [], store, validUntil), mode: 'remote' };
 }
 
 // ---------------------------------------------------------------------------
@@ -158,49 +204,81 @@ export function fromLLMResponse(json: LLMMealPlanResponse, profile: UserProfile,
     profile.stores && profile.stores.length > 0 ? deals.filter((d) => profile.stores.includes(d.store)) : deals;
   const dealById = new Map(allowedDeals.map((d) => [d.id, d]));
   const dealIndex = buildDealIndex(deals, profile.stores);
-  const days: DayPlan[] = json.days.map((d) => {
-    const meals: PlannedMeal[] = (Array.isArray(d.meals) ? d.meals : []).map((m) => {
+  const days: DayPlan[] = json.days.map((d, dayIdx) => {
+    const rawMeals = Array.isArray(d?.meals) ? d.meals : [];
+    if (rawMeals.length === 0 || rawMeals.length > 8) {
+      throw new Error(`Neplatný počet jídel v odpovědi LLM pro den ${dayIdx + 1} (${rawMeals.length}).`);
+    }
+    const dayNum = Number.isInteger(d.day) && d.day >= 1 && d.day <= profile.days ? d.day : dayIdx + 1;
+    const meals: PlannedMeal[] = rawMeals.map((m) => {
+      if (!m || typeof m !== 'object' || !VALID_SLOTS.has(m.slot)) {
+        throw new Error(`Neplatný slot chodu „${String(m?.slot ?? '')}“ v odpovědi LLM.`);
+      }
+      const mealName = sanitizeFlyerText(m.name, 120);
+      if (!mealName) {
+        throw new Error(`Chybí název chodu u slotu „${m.slot}“ v odpovědi LLM.`);
+      }
       if (
         !Number.isFinite(m.kcal) ||
         !Number.isFinite(m.protein) ||
         !Number.isFinite(m.carbs) ||
-        !Number.isFinite(m.fat)
+        !Number.isFinite(m.fat) ||
+        m.kcal < 0 ||
+        m.kcal > 5000 ||
+        m.protein < 0 ||
+        m.protein > 1000 ||
+        m.carbs < 0 ||
+        m.carbs > 1000 ||
+        m.fat < 0 ||
+        m.fat > 1000
       ) {
-        throw new Error(`Neplatné nutriční hodnoty u chodu „${m.name ?? m.slot}“ v odpovědi LLM.`);
+        throw new Error(`Neplatné nutriční hodnoty u chodu „${mealName}“ v odpovědi LLM.`);
       }
-      const ingredients = (Array.isArray(m.ingredients) ? m.ingredients : []).map((ri) => {
-        if (!Number.isFinite(ri.grams) || ri.grams <= 0) {
-          throw new Error(`Neplatná gramáž suroviny „${ri.name ?? ''}“ v odpovědi LLM.`);
+      const rawIngredients = Array.isArray(m.ingredients) ? m.ingredients.slice(0, 30) : [];
+      if (rawIngredients.length === 0) {
+        throw new Error(`Chod „${mealName}“ v odpovědi LLM neobsahuje žádné suroviny.`);
+      }
+      const ingredients = rawIngredients.map((ri) => {
+        const ingName = sanitizeFlyerText(ri?.name, 120);
+        if (!ingName || !Number.isFinite(ri?.grams) || ri.grams <= 0 || ri.grams > 5000) {
+          throw new Error(`Neplatná gramáž nebo název suroviny „${ingName}“ v odpovědi LLM.`);
         }
-        const known = matchIngredient(ri.name);
-        const deal = (ri.dealId && dealById.get(ri.dealId)) || (known ? dealIndex.get(known.key) : undefined);
+        const known = matchIngredient(ingName);
+        const deal = (typeof ri.dealId === 'string' && dealById.get(ri.dealId)) || (known ? dealIndex.get(known.key) : undefined);
         const ppg = deal ? deal.price / deal.packGrams : (known?.pricePerKg ?? 150) / 1000;
+        const grams = Math.round(ri.grams);
         return {
-          key: known?.key ?? `llm:${ri.name}`,
-          name: ri.name,
-          grams: Math.round(ri.grams),
-          displayAmount: `${Math.round(ri.grams)} g`,
+          key: known?.key ?? `llm:${ingName}`,
+          name: ingName,
+          grams,
+          displayAmount: `${grams} g`,
           shopCategory: known?.shopCategory ?? 'ostatni',
-          cost: Math.round(ri.grams * ppg * 100) / 100,
+          cost: Math.round(grams * ppg * 100) / 100,
           deal: deal
             ? { id: deal.id, store: deal.store, price: deal.price, originalPrice: deal.originalPrice, packGrams: deal.packGrams, unitLabel: deal.unitLabel }
             : undefined,
         };
       });
+      const prepMinutes = Number.isFinite(m.prepMinutes)
+        ? Math.min(240, Math.max(1, Math.round(m.prepMinutes)))
+        : 20;
+      const steps = Array.isArray(m.steps)
+        ? m.steps.slice(0, 20).map((s) => sanitizeFlyerText(s, 400)).filter(Boolean)
+        : [];
       return {
         slot: m.slot,
-        slotLabel: SLOT_LABEL[m.slot] ?? m.slot,
-        recipeId: `llm-${d.day}-${m.slot}`,
-        name: m.name,
-        prepMinutes: m.prepMinutes,
+        slotLabel: SLOT_LABEL[m.slot],
+        recipeId: `llm-${dayNum}-${m.slot}`,
+        name: mealName,
+        prepMinutes,
         nutrition: { kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat },
         ingredients,
-        steps: Array.isArray(m.steps) ? m.steps : [],
+        steps,
         cost: Math.round(ingredients.reduce((s, i) => s + i.cost, 0) * 100) / 100,
       };
     });
     return {
-      day: d.day,
+      day: dayNum,
       meals,
       totals: sumNutrition(meals.map((m) => m.nutrition)),
       cost: meals.reduce((s, m) => s + m.cost, 0),

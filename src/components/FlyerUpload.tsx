@@ -2,7 +2,7 @@ import { AlertCircle, CheckCircle2, FileText, UploadCloud, X } from 'lucide-reac
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { Deal } from '../types';
 import { cx, czk, discountPct } from '../lib/format';
-import { LLM_MODE, MAX_FILE_MB, parseFlyer, verifyFlyerMagicBytes } from '../lib/llm/client';
+import { LLM_MODE, MAX_FILE_MB, detectVerifiedFlyerMime, parseFlyer } from '../lib/llm/client';
 import { PARSE_STAGES, type FlyerParseResult, type ParseProgress } from '../lib/llm/flyer';
 import { INGREDIENTS } from '../data/ingredients';
 
@@ -26,13 +26,13 @@ export function FlyerUpload({ onAdd }: { onAdd: (deals: Deal[]) => void }) {
   }, [preview]);
 
   const start = async (f: File) => {
-    const err = await verifyFlyerMagicBytes(f);
-    if (err) {
-      setState({ kind: 'error', message: err });
+    const verified = await detectVerifiedFlyerMime(f);
+    if ('error' in verified) {
+      setState({ kind: 'error', message: verified.error });
       return;
     }
     setFile(f);
-    setPreview(f.type.startsWith('image/') ? URL.createObjectURL(f) : null);
+    setPreview(verified.mime.startsWith('image/') ? URL.createObjectURL(f) : null);
     setState({ kind: 'parsing', progress: { stageIndex: 0, percent: 0 } });
     abortRef.current?.abort();
     const ac = new AbortController();

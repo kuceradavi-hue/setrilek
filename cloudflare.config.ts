@@ -4,6 +4,7 @@ export default {
   worker: {
     "name": "setrilek",
     "compatibilityDate": "2026-11-23",
+    "previewUrls": false,
     "observability": {
       "enabled": true
     },

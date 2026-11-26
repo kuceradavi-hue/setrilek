@@ -39,7 +39,7 @@ export interface FlyerParseResult {
 const VALID_CATEGORIES = new Set<NutritionCategory>(['bílkoviny', 'sacharidy', 'tuky', 'zelenina/ovoce']);
 const MAX_DEALS_PER_FLYER = 200;
 
-function sanitizeText(raw: unknown, maxLen: number): string {
+export function sanitizeFlyerText(raw: unknown, maxLen: number): string {
   return String(raw ?? '')
     .replace(/[\u0000-\u001F\u007F<>]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -47,29 +47,30 @@ function sanitizeText(raw: unknown, maxLen: number): string {
     .slice(0, maxLen);
 }
 
+export function sanitizeIsoDate(raw: unknown): string | undefined {
+  return typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim()) ? raw.trim() : undefined;
+}
+
 /** Převede surové položky z LLM na doménové Deal a spáruje je se surovinami. */
 export function normalizeFlyerDeals(raw: RawFlyerDeal[], store: string, validUntil?: string): Deal[] {
   if (!Array.isArray(raw)) return [];
-  const cleanStore = sanitizeText(store, 40) || 'Neznámý obchod';
-  const cleanValidUntil =
-    typeof validUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(validUntil.trim())
-      ? validUntil.trim()
-      : undefined;
+  const cleanStore = sanitizeFlyerText(store, 40) || 'Neznámý obchod';
+  const cleanValidUntil = sanitizeIsoDate(validUntil);
 
   return raw
     .slice(0, MAX_DEALS_PER_FLYER)
     .filter((r) => {
       if (!r || typeof r !== 'object') return false;
-      const name = sanitizeText(r.name, 120);
+      const name = sanitizeFlyerText(r.name, 120);
       return Boolean(name) && Number.isFinite(r.price) && r.price > 0 && r.price <= 50000;
     })
     .map((r) => {
-      const name = sanitizeText(r.name, 120);
+      const name = sanitizeFlyerText(r.name, 120);
       const packGrams =
         Number.isFinite(r.packGrams) && r.packGrams > 0
           ? Math.min(50000, Math.max(1, Math.round(r.packGrams)))
           : 1000;
-      const unitLabel = sanitizeText(r.unitLabel, 40) || `${packGrams} g`;
+      const unitLabel = sanitizeFlyerText(r.unitLabel, 40) || `${packGrams} g`;
       const nutritionCategory = VALID_CATEGORIES.has(r.nutritionCategory) ? r.nutritionCategory : 'bílkoviny';
       const orig =
         r.originalPrice !== undefined &&

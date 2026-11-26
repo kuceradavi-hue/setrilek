@@ -15,6 +15,36 @@ const CATEGORIES = [
 
 const KNOWN_STORES = ['Lidl', 'Kaufland', 'Albert', 'Penny', 'Billa', 'Tesco', 'Globus'];
 const MIN_REQUIRED_DEALS = 15;
+const MAX_TOTAL_DEALS = 400;
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MB na kategorii
+
+async function readTextWithLimit(res, maxBytes) {
+  const contentLength = Number(res.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    throw new Error(`Odpověď přesáhla limit ${maxBytes} bajtů (${contentLength} B).`);
+  }
+  if (!res.body) {
+    const text = await res.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw new Error(`Odpověď přesáhla limit ${maxBytes} bajtů.`);
+    }
+    return text;
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error(`Odpověď přesáhla limit ${maxBytes} bajtů.`);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
+}
 
 function normalize(s) {
   return String(s)
@@ -111,10 +141,11 @@ export async function scrapeKupi() {
         console.error(`Kategorii ${cat.url} se nepodařilo stáhnout (HTTP ${res.status})`);
         continue;
       }
-      const html = await res.text();
+      const html = await readTextWithLimit(res, MAX_RESPONSE_BYTES);
       const blocks = html.split('<div class="product_image">');
 
       for (let i = 1; i < blocks.length; i++) {
+        if (deals.length >= MAX_TOTAL_DEALS) break;
         const block = blocks[i];
 
         const h2Match = block.match(/<h2>([\s\S]*?)<\/h2>/i);

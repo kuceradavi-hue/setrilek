@@ -15,10 +15,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
 
@@ -29,12 +29,42 @@ jobs:
         run: |
           node -e "
             const fs = require('fs');
-            const data = JSON.parse(fs.readFileSync('src/data/kupiDeals.json', 'utf8'));
-            if (!Array.isArray(data) || data.length < 15) {
-              throw new Error('Neplatný výstup scraperu');
+            const raw = fs.readFileSync('src/data/kupiDeals.json', 'utf8');
+            if (Buffer.byteLength(raw, 'utf8') > 250 * 1024) {
+              throw new Error('kupiDeals.json překročil limit 250 KB');
             }
+            const data = JSON.parse(raw);
+            if (!Array.isArray(data) || data.length < 15 || data.length > 400) {
+              throw new Error('Neplatný počet položek v kupiDeals.json: ' + (Array.isArray(data) ? data.length : 'ne-pole'));
+            }
+            const STORES = new Set(['Lidl', 'Kaufland', 'Albert', 'Penny', 'Billa', 'Tesco', 'Globus']);
+            const CATS = new Set(['bílkoviny', 'sacharidy', 'tuky', 'zelenina/ovoce']);
+            const UNSAFE_RE = /[\u0000-\u001F\u007F<>]/;
+            const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
             for (const item of data) {
-              if (!item || typeof item.name !== 'string' || /[<>]/.test(item.name) || !Number.isFinite(item.price) || item.price <= 0) {
+              if (
+                !item ||
+                typeof item !== 'object' ||
+                !STORES.has(item.store) ||
+                typeof item.name !== 'string' ||
+                item.name.length === 0 ||
+                item.name.length > 120 ||
+                UNSAFE_RE.test(item.name) ||
+                typeof item.unitLabel !== 'string' ||
+                item.unitLabel.length === 0 ||
+                item.unitLabel.length > 40 ||
+                UNSAFE_RE.test(item.unitLabel) ||
+                !Number.isFinite(item.price) ||
+                item.price <= 0 ||
+                item.price > 5000 ||
+                (item.originalPrice !== undefined && (!Number.isFinite(item.originalPrice) || item.originalPrice <= item.price || item.originalPrice > 10000)) ||
+                !Number.isInteger(item.packGrams) ||
+                item.packGrams < 1 ||
+                item.packGrams > 25000 ||
+                !CATS.has(item.nutritionCategory) ||
+                (item.validUntil !== undefined && !ISO_RE.test(item.validUntil)) ||
+                (item.updatedAt !== undefined && !ISO_RE.test(item.updatedAt))
+              ) {
                 throw new Error('Podezřelá položka v kupiDeals.json: ' + JSON.stringify(item));
               }
             }
