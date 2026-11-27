@@ -245,11 +245,17 @@ export default function App() {
 
   const handleApplyPendingLeftovers = () => {
     const rollover = computeRolloverHomeStock(plan, profile, shopSummary, checkedKeys);
-    setProfile((prev) => ({
-      ...prev,
-      homeStock: rollover.homeStock,
-      homeIngredients: rollover.homeIngredients,
-    }));
+    const stockChanged =
+      JSON.stringify(rollover.homeStock) !== JSON.stringify(profile.homeStock ?? {}) ||
+      JSON.stringify(rollover.homeIngredients) !== JSON.stringify(profile.homeIngredients ?? []);
+    if (stockChanged) {
+      skipNextStructureEffectRef.current = true;
+      setProfile((prev) => ({
+        ...prev,
+        homeStock: rollover.homeStock,
+        homeIngredients: rollover.homeIngredients,
+      }));
+    }
     setCheckedKeys([]);
     setBoughtOverrides({});
   };

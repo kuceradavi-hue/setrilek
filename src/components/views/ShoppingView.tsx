@@ -182,6 +182,7 @@ export function ShoppingView({
   const [showShareSheet, setShowShareSheet] = useState(false);
   const [pdfHtml, setPdfHtml] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [leftoversSavedMsg, setLeftoversSavedMsg] = useState<string | null>(null);
   const [showCompleted, setShowCompleted] = useState(true);
   const [selectedStore, setSelectedStore] = useState<string>('all');
   const timersRef = useRef<Set<number>>(new Set());
@@ -224,6 +225,22 @@ export function ShoppingView({
       else next.add(key);
       setLocalChecked(next);
     }
+  };
+
+  const handleSaveLeftoversOnly = () => {
+    if (!onApplyLeftoversOnly) return;
+    const count = checkedLeftovers.length;
+    onApplyLeftoversOnly();
+    setLeftoversSavedMsg(
+      count > 0
+        ? `Uloženo do „Co mám doma“ (${count} ${count === 1 ? 'surovina' : count < 5 ? 'suroviny' : 'surovin'}). Aktuální jídelníček zůstal beze změny.`
+        : 'Zásoby uloženy do „Co mám doma“. Aktuální jídelníček zůstal beze změny.',
+    );
+    const timerId = window.setTimeout(() => {
+      timersRef.current.delete(timerId);
+      setLeftoversSavedMsg(null);
+    }, 4000);
+    timersRef.current.add(timerId);
   };
 
   const checkOffInstant = (key: string) => {
@@ -668,7 +685,7 @@ export function ShoppingView({
                     {onApplyLeftoversOnly && (
                       <button
                         type="button"
-                        onClick={onApplyLeftoversOnly}
+                        onClick={handleSaveLeftoversOnly}
                         className="btn-ghost h-10 px-3.5 text-xs"
                       >
                         Jen uložit do zásob
@@ -683,6 +700,25 @@ export function ShoppingView({
       </AnimatePresence>
 
       {/* Průběžný přehled přebytků z odškrtnutých položek během nákupu */}
+      {leftoversSavedMsg && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--brand-200)] bg-[var(--brand-50)] px-4 py-3 text-xs font-medium text-[var(--brand-700)]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{leftoversSavedMsg}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setLeftoversSavedMsg(null)}
+            aria-label="Zavřít potvrzení"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-full hover:bg-black/5"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {activeItems.length > 0 && checkedLeftovers.length > 0 && (
         <section className="rounded-2xl border border-[var(--brand-200)] bg-[var(--brand-50)] px-4 py-3 text-xs text-[var(--brand-700)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -694,7 +730,7 @@ export function ShoppingView({
               {onApplyLeftoversOnly && (
                 <button
                   type="button"
-                  onClick={onApplyLeftoversOnly}
+                  onClick={handleSaveLeftoversOnly}
                   className="font-bold underline underline-offset-2 hover:opacity-80"
                 >
                   Přidat do „Co mám doma“ hned
