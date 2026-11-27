@@ -3,6 +3,7 @@ import { useContext } from 'react';
 
 export const springSnappy: Transition = { type: 'spring', stiffness: 520, damping: 34, mass: 0.7 };
 export const springBouncy: Transition = { type: 'spring', stiffness: 460, damping: 15, mass: 0.6 };
+export const springInterruptible: Transition = { type: 'spring', visualDuration: 0.2, bounce: 0.1 };
 
 export function useAppReducedMotion(): boolean {
   const { reducedMotion } = useContext(MotionConfigContext);

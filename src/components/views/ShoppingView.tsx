@@ -26,7 +26,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ShopDepartment } from '../../data/nutritionDb';
 import type { MealPlan } from '../../types';
 import { cx, czk } from '../../lib/format';
-import { haptic, useAppReducedMotion } from '../../lib/motion';
+import { haptic, springInterruptible, springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { buildShoppingPdfHtml } from '../../lib/pdfExport';
 import {
   DEPARTMENT_CONFIG,
@@ -135,6 +135,17 @@ const DEPT_ICON: Record<ShopDepartment, typeof Apple> = {
   bakery: Wheat,
   pantry: Package,
 };
+
+const CELEBRATION_DOTS = [0, 60, 120, 180, 240, 300].map((deg, i) => {
+  const rad = (deg * Math.PI) / 180;
+  const dist = i % 2 === 0 ? 34 : 28;
+  return {
+    x: Math.cos(rad) * dist,
+    y: Math.sin(rad) * dist,
+    color: ['#25573D', '#3E825E', '#E5AC52', '#4F8A6B'][i % 4],
+    size: i % 2 === 0 ? 5 : 4,
+  };
+});
 
 const STORE_DOT: Record<string, string> = {
   Lidl: '#2563eb',
@@ -606,8 +617,34 @@ export function ShoppingView({
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
             className="card flex flex-col items-center p-6 sm:p-8 text-center"
           >
-            <span className="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-[var(--brand-50)] text-[var(--brand-700)]">
-              <svg viewBox="0 0 36 36" className="h-8 w-8" fill="none" aria-hidden="true">
+            <span className="relative mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-[var(--brand-50)] text-[var(--brand-700)]">
+              {!prefersReducedMotion && (
+                <span className="pointer-events-none absolute inset-0" aria-hidden="true">
+                  <motion.span
+                    className="absolute inset-0 rounded-2xl border-2 border-[var(--brand-500)]"
+                    initial={{ scale: 0.85, opacity: 0.6 }}
+                    animate={{ scale: 1.45, opacity: 0 }}
+                    transition={{ duration: 0.45, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  />
+                  {CELEBRATION_DOTS.map((d, idx) => (
+                    <motion.span
+                      key={idx}
+                      className="absolute left-1/2 top-1/2 rounded-full"
+                      style={{
+                        width: d.size,
+                        height: d.size,
+                        marginLeft: -d.size / 2,
+                        marginTop: -d.size / 2,
+                        backgroundColor: d.color,
+                      }}
+                      initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
+                      animate={{ x: d.x, y: d.y, scale: [0, 1.15, 0], opacity: [0, 0.9, 0] }}
+                      transition={{ duration: 0.55, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    />
+                  ))}
+                </span>
+              )}
+              <svg viewBox="0 0 36 36" className="relative h-8 w-8" fill="none" aria-hidden="true">
                 <motion.circle
                   cx="18"
                   cy="18"
@@ -642,11 +679,16 @@ export function ShoppingView({
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               {summary.savings > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-50)] px-3.5 py-1.5 text-xs font-semibold text-[var(--brand-700)] tabular-nums">
+                <motion.span
+                  initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9, y: 4 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={prefersReducedMotion ? { duration: 0 } : { ...springSnappy, delay: 0.2 }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-50)] px-3.5 py-1.5 text-xs font-semibold text-[var(--brand-700)] tabular-nums"
+                >
                   <Tag className="h-3.5 w-3.5" aria-hidden="true" />
                   Ušetřeno celkem:{' '}
                   <AnimatedNumber value={summary.savings} duration={0.25} format={(v) => czk(v)} />
-                </span>
+                </motion.span>
               )}
               <span className="inline-flex items-center rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-muted)] tabular-nums">
                 Celkem v košíku:{' '}
@@ -770,22 +812,30 @@ export function ShoppingView({
                 type="button"
                 onClick={() => setSelectedStore(tab.store)}
                 className={cx(
-                  'relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-95',
+                  'relative flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-[color,transform] duration-150 active:scale-95',
                   active
-                    ? 'bg-[var(--brand-600)] text-white shadow-2xs'
+                    ? 'text-white'
                     : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-hairline)] hover:text-[var(--text-main)]',
                 )}
               >
+                {active && (
+                  <motion.span
+                    layoutId={prefersReducedMotion ? undefined : 'shopping-store-pill'}
+                    transition={springInterruptible}
+                    className="absolute inset-0 rounded-full bg-[var(--brand-600)] shadow-2xs"
+                    aria-hidden="true"
+                  />
+                )}
                 {tab.dot ? (
                   <span
-                    className="h-2 w-2 rounded-full"
+                    className="relative z-10 h-2 w-2 rounded-full"
                     style={{ backgroundColor: active ? '#ffffff' : tab.dot }}
                     aria-hidden="true"
                   />
                 ) : (
-                  <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Store className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span>{tab.label}</span>
+                <span className="relative z-10">{tab.label}</span>
               </button>
             );
           })}
@@ -911,13 +961,24 @@ export function ShoppingView({
                                 </button>
                               </div>
 
-                              {isEditing && (
-                                <BoughtWeightEditor
-                                  item={item}
-                                  onUpdate={updateBoughtOverride}
-                                  onDone={() => setEditingKey(null)}
-                                />
-                              )}
+                              <AnimatePresence initial={false}>
+                                {isEditing && (
+                                  <motion.div
+                                    key={`edit-${item.key}`}
+                                    style={{ transformOrigin: 'top right' }}
+                                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: -6 }}
+                                    animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
+                                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: -4 }}
+                                    transition={prefersReducedMotion ? { duration: 0.08 } : springInterruptible}
+                                  >
+                                    <BoughtWeightEditor
+                                      item={item}
+                                      onUpdate={updateBoughtOverride}
+                                      onDone={() => setEditingKey(null)}
+                                    />
+                                  </motion.div>
+                                )}
+                              </AnimatePresence>
                             </li>
                             );
                           })}

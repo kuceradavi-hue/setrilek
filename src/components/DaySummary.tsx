@@ -3,11 +3,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import type { DayPlan, Nutrition } from '../types';
 import { czk, num } from '../lib/format';
+import { springInterruptible, useAppReducedMotion } from '../lib/motion';
 import { AnimatedNumber } from './AnimatedNumber';
 import { ProgressBar } from './ProgressBar';
 
 export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: Nutrition; persons: number }) {
   const [expanded, setExpanded] = useState(false);
+  const reduced = useAppReducedMotion();
   const t = day.totals;
   const dev = targets.kcal > 0 ? (t.kcal - targets.kcal) / targets.kcal : 0;
   const in5Pct = Math.abs(dev) <= 0.05;
@@ -113,19 +115,25 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
         {expanded && (
           <motion.div
             key="macros-detail"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            style={{ transformOrigin: 'top center' }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -6, scaleY: 0.96 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scaleY: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6, scaleY: 0.96 }}
+            transition={reduced ? { duration: 0.1 } : springInterruptible}
             className="relative z-10 bg-[var(--bg-card)] text-[var(--text-main)]"
           >
             <div className="space-y-2.5 border-t border-[var(--border-hairline)] px-4 py-4 sm:px-6">
               <ProgressBar label="Energie celkem" value={t.kcal} target={targets.kcal} unit="kcal" large barColor="var(--text-main)" />
-              <div className="grid gap-3 pt-1 sm:grid-cols-3">
+              <motion.div
+                initial={reduced ? false : { opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={reduced ? { duration: 0 } : { ...springInterruptible, delay: 0.04 }}
+                className="grid gap-3 pt-1 sm:grid-cols-3"
+              >
                 <ProgressBar label="Bílkoviny" value={t.protein} target={targets.protein} unit="g" mode="min" barColor="var(--accent-rose-fg)" />
                 <ProgressBar label="Sacharidy" value={t.carbs} target={targets.carbs} unit="g" mode="soft" barColor="var(--brand-600)" />
                 <ProgressBar label="Tuky" value={t.fat} target={targets.fat} unit="g" mode="soft" barColor="var(--accent-amber-fg)" />
-              </div>
+              </motion.div>
             </div>
           </motion.div>
         )}

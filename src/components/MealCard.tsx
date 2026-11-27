@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import type { PlannedMeal } from '../types';
 import { czk, num } from '../lib/format';
-import { haptic } from '../lib/motion';
+import { haptic, springInterruptible, springSnappy, useAppReducedMotion } from '../lib/motion';
 import { DishMedallion } from './DishMedallion';
 import { FavoriteHeart } from './FavoriteHeart';
 import { RecipeModal } from './RecipeModal';
@@ -29,6 +29,8 @@ export function MealCard({
 }) {
   const [showRecipeModal, setShowRecipeModal] = useState(false);
   const [swapSpin, setSwapSpin] = useState(0);
+  const [swapCount, setSwapCount] = useState(0);
+  const reduced = useAppReducedMotion();
   const n = meal.nutrition;
   const fav = isFavorite ?? meal.isFavorite ?? false;
 
@@ -51,6 +53,7 @@ export function MealCard({
     e.stopPropagation();
     haptic(8);
     setSwapSpin((s) => s - 360);
+    setSwapCount((c) => c + 1);
     onSwap?.();
   };
 
@@ -115,31 +118,43 @@ export function MealCard({
               )}
             </div>
 
-            {/* Název pokrmu */}
-            <h3 className="mt-3 text-[16px] font-semibold leading-snug text-[var(--text-main)] line-clamp-2 md:min-h-[2.75rem]">
-              {meal.name}
-            </h3>
+            {/* Název pokrmu + jemné dosednutí a follow-through štítku slevy po výměně */}
+            <motion.div
+              key={swapCount > 0 ? `${meal.recipeId}-${swapCount}` : 'static'}
+              initial={swapCount > 0 && !reduced ? { opacity: 0.4, y: 6 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={springInterruptible}
+            >
+              <h3 className="mt-3 text-[16px] font-semibold leading-snug text-[var(--text-main)] line-clamp-2 md:min-h-[2.75rem]">
+                {meal.name}
+              </h3>
 
-            {/* Hlavní vizuální akcent: sleva a akční suroviny */}
-            {dealIngredients.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-amber-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-amber-fg)] ring-1 ring-inset ring-[var(--accent-amber-fg)]/20 tabular-nums">
-                  <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {portionSavings >= 1
-                    ? `−${Math.round(portionSavings)} Kč${bestDealStore ? ` · ${bestDealStore}` : ''}`
-                    : `V akci${bestDealStore ? ` · ${bestDealStore}` : ''}`}
-                </span>
-                <span className="min-w-0 truncate text-xs font-medium text-[var(--brand-700)]">
-                  Akce: {dealNamesPreview}
-                  {dealIngredients.length > 2 ? ` +${dealIngredients.length - 2}` : ''}
-                </span>
-              </div>
-            )}
+              {/* Hlavní vizuální akcent: sleva a akční suroviny */}
+              {dealIngredients.length > 0 && (
+                <motion.div
+                  initial={swapCount > 0 && !reduced ? { opacity: 0, scale: 0.94 } : false}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ ...springSnappy, delay: swapCount > 0 && !reduced ? 0.04 : 0 }}
+                  className="mt-2.5 flex flex-wrap items-center gap-1.5"
+                >
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-amber-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-amber-fg)] ring-1 ring-inset ring-[var(--accent-amber-fg)]/20 tabular-nums">
+                    <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {portionSavings >= 1
+                      ? `−${Math.round(portionSavings)} Kč${bestDealStore ? ` · ${bestDealStore}` : ''}`
+                      : `V akci${bestDealStore ? ` · ${bestDealStore}` : ''}`}
+                  </span>
+                  <span className="min-w-0 truncate text-xs font-medium text-[var(--brand-700)]">
+                    Akce: {dealNamesPreview}
+                    {dealIngredients.length > 2 ? ` +${dealIngredients.length - 2}` : ''}
+                  </span>
+                </motion.div>
+              )}
 
-            {/* Sekundární klidný řádek: kalorie a makroživiny */}
-            <p className="mt-2 text-[11px] font-normal text-[var(--text-faint)] tabular-nums">
-              {num(n.kcal)} kcal · B {num(n.protein)} g · S {num(n.carbs)} g · T {num(n.fat)} g
-            </p>
+              {/* Sekundární klidný řádek: kalorie a makroživiny */}
+              <p className="mt-2 text-[11px] font-normal text-[var(--text-faint)] tabular-nums">
+                {num(n.kcal)} kcal · B {num(n.protein)} g · S {num(n.carbs)} g · T {num(n.fat)} g
+              </p>
+            </motion.div>
           </div>
 
           {/* Zaoblená patička: cena + vyměnit + detail */}

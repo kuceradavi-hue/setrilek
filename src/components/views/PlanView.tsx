@@ -15,7 +15,7 @@ import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MealPlan, MealSlot, UserProfile } from '../../types';
 import { cx, czk, num } from '../../lib/format';
-import { springSnappy, useAppReducedMotion } from '../../lib/motion';
+import { springInterruptible, springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { buildPlanPdfHtml } from '../../lib/pdfExport';
 import { planSaleShare } from '../../lib/planner';
 import { resolveCookingMode, resolveMealPrepDays } from '../../lib/presets';
@@ -428,9 +428,9 @@ export function PlanView({
             key={safeDay}
             role="tabpanel"
             aria-labelledby={`day-tab-${safeDay}`}
-            initial={prefersReducedMotion ? false : { opacity: 0, x: direction * 10 }}
+            initial={prefersReducedMotion ? false : { opacity: 0, x: direction * 14 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+            transition={prefersReducedMotion ? { duration: 0 } : springInterruptible}
             className="grid grid-cols-1 gap-4 overflow-x-clip md:grid-cols-2"
           >
             {currentDay.meals.map((meal) => (

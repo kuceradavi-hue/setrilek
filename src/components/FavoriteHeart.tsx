@@ -2,7 +2,7 @@ import { Heart } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState, type MouseEvent } from 'react';
 import { cx } from '../lib/format';
-import { haptic, springBouncy } from '../lib/motion';
+import { haptic, springBouncy, useAppReducedMotion } from '../lib/motion';
 
 const PARTICLES = [0, 45, 90, 135, 180, 225, 270, 315].map((deg, i) => {
   const rad = (deg * Math.PI) / 180;
@@ -38,13 +38,16 @@ export function FavoriteHeart({
 }: FavoriteHeartProps) {
   const [pulse, setPulse] = useState(0);
   const [burst, setBurst] = useState(0);
+  const reduced = useAppReducedMotion();
 
   const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     const turningOn = !active;
-    setPulse((p) => p + 1);
+    if (!reduced) {
+      setPulse((p) => p + 1);
+      if (turningOn) setBurst((b) => b + 1);
+    }
     if (turningOn) {
-      setBurst((b) => b + 1);
       haptic([6, 30, 10]);
     } else {
       haptic(6);
