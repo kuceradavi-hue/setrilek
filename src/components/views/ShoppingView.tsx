@@ -22,25 +22,27 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { ShopDepartment } from '../../data/nutritionDb';
-import type { MealPlan } from '../../types';
 import { cx, czk } from '../../lib/format';
 import { haptic, springInterruptible, springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { buildShoppingPdfHtml } from '../../lib/pdfExport';
 import {
   DEPARTMENT_CONFIG,
+  type LeftoverStockItem,
   type ShoppingItem,
-  buildShoppingList,
+  type ShoppingSummary,
   formatGramsHuman,
   formatUnitLabelCs,
-  getCheckedLeftovers,
   groupShoppingByStoreAndDepartment,
   shoppingListToText,
 } from '../../lib/shopping';
 import { AnimatedNumber } from '../AnimatedNumber';
-import { PdfPreviewModal } from '../PdfPreviewModal';
 import { Sheet } from '../Sheet';
+
+const PdfPreviewModal = lazy(() =>
+  import('../PdfPreviewModal').then((m) => ({ default: m.PdfPreviewModal })),
+);
 
 function BoughtWeightEditor({
   item,
@@ -158,7 +160,7 @@ const STORE_DOT: Record<string, string> = {
 };
 
 export function ShoppingView({
-  plan,
+  summary,
   persons,
   checkedKeys,
   onToggleKey,
@@ -166,29 +168,26 @@ export function ShoppingView({
   onTogglePantryStaples,
   homeIngredients = [],
   homeStock = {},
-  boughtOverrides,
   onSetBoughtOverride,
+  pendingLeftovers = [],
   onApplyLeftoversAndNextPlan,
   onApplyLeftoversOnly,
   onOpenProfile,
 }: {
-  plan: MealPlan;
+  summary: ShoppingSummary;
   persons: number;
-  checkedKeys?: string[];
-  onToggleKey?: (key: string) => void;
-  hidePantryStaples?: boolean;
-  onTogglePantryStaples?: (val: boolean) => void;
+  checkedKeys: string[];
+  onToggleKey: (key: string) => void;
+  hidePantryStaples: boolean;
+  onTogglePantryStaples: (val: boolean) => void;
   homeIngredients?: string[];
   homeStock?: Record<string, number>;
-  boughtOverrides?: Record<string, number>;
-  onSetBoughtOverride?: (key: string, grams: number | null) => void;
+  onSetBoughtOverride: (key: string, grams: number | null) => void;
+  pendingLeftovers?: LeftoverStockItem[];
   onApplyLeftoversAndNextPlan?: () => void;
   onApplyLeftoversOnly?: () => void;
   onOpenProfile?: () => void;
 }) {
-  const [localChecked, setLocalChecked] = useState<Set<string>>(new Set(checkedKeys ?? []));
-  const [localHidePantry, setLocalHidePantry] = useState<boolean>(hidePantryStaples ?? false);
-  const [localBoughtOverrides, setLocalBoughtOverrides] = useState<Record<string, number>>({});
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [showShareSheet, setShowShareSheet] = useState(false);
   const [pdfHtml, setPdfHtml] = useState<string | null>(null);
@@ -207,36 +206,12 @@ export function ShoppingView({
     };
   }, []);
 
-  const activeHidePantry = hidePantryStaples ?? localHidePantry;
-  const setHidePantry = onTogglePantryStaples ?? setLocalHidePantry;
-  const activeBoughtOverrides = boughtOverrides ?? localBoughtOverrides;
-  const updateBoughtOverride = (key: string, grams: number | null) => {
-    if (onSetBoughtOverride) {
-      onSetBoughtOverride(key, grams);
-    } else {
-      setLocalBoughtOverrides((prev) => {
-        const next = { ...prev };
-        if (grams === null || grams <= 0) delete next[key];
-        else next[key] = Math.round(grams);
-        return next;
-      });
-    }
-  };
-
-  const activeChecked = useMemo(() => {
-    return checkedKeys ? new Set(checkedKeys) : localChecked;
-  }, [checkedKeys, localChecked]);
-
-  const toggle = (key: string) => {
-    if (onToggleKey) {
-      onToggleKey(key);
-    } else {
-      const next = new Set(localChecked);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      setLocalChecked(next);
-    }
-  };
+  const activeHidePantry = hidePantryStaples;
+  const setHidePantry = onTogglePantryStaples;
+  const updateBoughtOverride = onSetBoughtOverride;
+  const activeChecked = useMemo(() => new Set(checkedKeys), [checkedKeys]);
+  const checkedLeftovers = pendingLeftovers;
+  const toggle = onToggleKey;
 
   const handleSaveLeftoversOnly = () => {
     if (!onApplyLeftoversOnly) return;
@@ -259,22 +234,6 @@ export function ShoppingView({
     setEditingKey((prev) => (prev === key ? null : prev));
     toggle(key);
   };
-
-  const summary = useMemo(
-    () =>
-      buildShoppingList(plan, persons, {
-        hidePantryStaples: activeHidePantry,
-        homeIngredients,
-        homeStock,
-        boughtOverrides: activeBoughtOverrides,
-      }),
-    [plan, persons, activeHidePantry, homeIngredients, homeStock, activeBoughtOverrides],
-  );
-
-  const checkedLeftovers = useMemo(
-    () => getCheckedLeftovers(summary, Array.from(activeChecked)),
-    [summary, activeChecked],
-  );
 
   const shareText = useMemo(() => shoppingListToText(summary), [summary]);
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -496,15 +455,17 @@ export function ShoppingView({
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {pdfHtml && (
-          <PdfPreviewModal
-            title="Nákupní seznam (PDF)"
-            html={pdfHtml}
-            onClose={() => setPdfHtml(null)}
-          />
-        )}
-      </AnimatePresence>
+      <Suspense fallback={null}>
+        <AnimatePresence>
+          {pdfHtml && (
+            <PdfPreviewModal
+              title="Nákupní seznam (PDF)"
+              html={pdfHtml}
+              onClose={() => setPdfHtml(null)}
+            />
+          )}
+        </AnimatePresence>
+      </Suspense>
 
       {/* Zaoblený botanický cenový hero přehled (sladěný s DaySummary, optimalizovaný i pro 360px Android) */}
       <section className="hero-surface p-3.5 sm:p-5">
@@ -793,9 +754,9 @@ export function ShoppingView({
         </section>
       )}
 
-      {/* Filtr obchodů s plynulou pilulkou */}
+      {/* Filtr obchodů s plynulou pilulkou (layoutScroll pro správnou pozici při horizontálním posunu) */}
       {storeGroups.length > 1 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+        <motion.div layoutScroll className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {[
             { store: 'all', label: `Vše (${activeItems.length})`, dot: undefined as string | undefined, isDeal: false },
             ...storeGroups.map((g) => ({
@@ -839,7 +800,7 @@ export function ShoppingView({
               </button>
             );
           })}
-        </div>
+        </motion.div>
       )}
 
       {/* Aktivní položky k nákupu */}

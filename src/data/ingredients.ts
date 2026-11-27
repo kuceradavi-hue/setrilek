@@ -18,9 +18,3 @@ export const INGREDIENT_LIST: Ingredient[] = NUTRITION_DB_LIST.map((item) => ({
 export const INGREDIENTS: Record<string, Ingredient> = Object.fromEntries(
   INGREDIENT_LIST.map((i) => [i.key, i]),
 );
-
-export function getIngredient(key: string): Ingredient {
-  const found = INGREDIENTS[key];
-  if (!found) throw new Error(`Neznámá surovina: ${key}`);
-  return found;
-}

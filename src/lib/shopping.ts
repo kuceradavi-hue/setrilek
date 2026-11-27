@@ -11,7 +11,6 @@ export interface ShoppingItem {
   amountLabel: string;
   department: ShopDepartment;
   category: ShopCategory;
-  legacyCategory: ShopCategory;
   isPantryStaple: boolean;
   deal?: PlannedIngredient['deal'];
   packs?: number;
@@ -263,7 +262,6 @@ export function buildShoppingList(
             amountLabel: '',
             department: dbItem?.department ?? 'pantry',
             category: ing.shopCategory,
-            legacyCategory: ing.shopCategory,
             isPantryStaple: dbItem?.isPantryStaple ?? false,
             deal: ing.deal,
             price: 0,
@@ -449,20 +447,60 @@ export function getCheckedLeftovers(summary: ShoppingSummary, checkedKeys: strin
 }
 
 /**
+ * Přičte přebytky z aktuálně odškrtnutých položek do domácích zásob („Co mám doma“)
+ * BEZ odečítání spotřeby rozdělaného týdne a bez dvojitého přičtení už uložených položek.
+ */
+export function addCheckedLeftoversToStock(
+  profile: UserProfile,
+  summary: ShoppingSummary,
+  checkedKeys: string[],
+  alreadyAppliedKeys: string[] = [],
+): {
+  homeStock: Record<string, number>;
+  homeIngredients: string[];
+  appliedKeys: string[];
+  addedLeftovers: LeftoverStockItem[];
+} {
+  const alreadySet = new Set(alreadyAppliedKeys);
+  const unappliedChecked = checkedKeys.filter((k) => !alreadySet.has(k));
+  const addedLeftovers = getCheckedLeftovers(summary, unappliedChecked);
+
+  const nextStock: Record<string, number> = { ...(profile.homeStock ?? {}) };
+  for (const item of addedLeftovers) {
+    nextStock[item.key] = Math.round((nextStock[item.key] ?? 0) + item.leftoverGrams);
+    alreadySet.add(item.key);
+  }
+
+  const homeIngredients = Array.from(
+    new Set([...(profile.homeIngredients ?? []), ...Object.keys(nextStock)]),
+  );
+
+  return {
+    homeStock: nextStock,
+    homeIngredients,
+    appliedKeys: Array.from(alreadySet),
+    addedLeftovers,
+  };
+}
+
+/**
  * Přepočítá stav zásob doma („Co mám doma“) na další období:
- * 1) Odečte to, co se v aktuálním jídelníčku spotřebovalo z předchozích domácích zásob.
- * 2) Přičte přebytky z odškrtnutých položek nákupu (např. koupeno 2,5 kg − využito 2,2 kg = +300 g na příště).
+ * 1) Odečte to, co se v aktuálním jídelníčku spotřebovalo z předchozích domácích zásob
+ *    (kromě klíčů z `alreadyAppliedKeys`, u kterých už je uložen čistý přebytek po spotřebě).
+ * 2) Přičte přebytky z dosud nepřičtených odškrtnutých položek nákupu.
  */
 export function computeRolloverHomeStock(
   plan: MealPlan,
   profile: UserProfile,
   summary: ShoppingSummary,
   checkedKeys: string[],
+  alreadyAppliedKeys: string[] = [],
 ): {
   homeStock: Record<string, number>;
   homeIngredients: string[];
   addedLeftovers: LeftoverStockItem[];
 } {
+  const alreadySet = new Set(alreadyAppliedKeys);
   const consumedByKey = new Map<string, number>();
   for (const day of plan.days) {
     for (const meal of day.meals) {
@@ -475,6 +513,10 @@ export function computeRolloverHomeStock(
   const nextStock: Record<string, number> = {};
   for (const [key, curGrams] of Object.entries(profile.homeStock ?? {})) {
     if (curGrams <= 0) continue;
+    if (alreadySet.has(key)) {
+      nextStock[key] = Math.round(curGrams);
+      continue;
+    }
     const used = consumedByKey.get(key) ?? 0;
     const left = Math.round(curGrams - used);
     const minKeep = NUTRITION_DB[key]?.pieceGrams ?? 15;
@@ -483,14 +525,15 @@ export function computeRolloverHomeStock(
     }
   }
 
-  const addedLeftovers = getCheckedLeftovers(summary, checkedKeys);
+  const unappliedChecked = checkedKeys.filter((k) => !alreadySet.has(k));
+  const addedLeftovers = getCheckedLeftovers(summary, unappliedChecked);
   for (const item of addedLeftovers) {
     nextStock[item.key] = Math.round((nextStock[item.key] ?? 0) + item.leftoverGrams);
   }
 
   // Zachovej pouze zbývající zásoby nebo ručně označené položky bez číselné hodnoty, které se nespotřebovaly
   const remainingUnquantified = (profile.homeIngredients ?? []).filter(
-    (key) => (profile.homeStock ?? {})[key] === undefined && !consumedByKey.has(key),
+    (key) => (profile.homeStock ?? {})[key] === undefined && (!consumedByKey.has(key) || alreadySet.has(key)),
   );
   const homeIngredients = Array.from(
     new Set([...remainingUnquantified, ...Object.keys(nextStock)]),

@@ -10,10 +10,6 @@ export function useAppReducedMotion(): boolean {
   return reducedMotion === 'always';
 }
 
-export function staggerDelay(index: number, step = 0.04, maxItems = 8): number {
-  return Math.min(index, maxItems) * step;
-}
-
 export function haptic(pattern: number | number[] = 8): void {
   try {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {

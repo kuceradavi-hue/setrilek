@@ -3,7 +3,6 @@ const kcFmt2 = new Intl.NumberFormat('cs-CZ', { minimumFractionDigits: 2, maximu
 
 export const num = (n: number): string => kcFmt0.format(Math.round(n));
 export const czk = (n: number, decimals = false): string => `${(decimals ? kcFmt2 : kcFmt0).format(n)} Kč`;
-export const pct = (n: number): string => `${Math.round(n)} %`;
 
 export function discountPct(price: number, original?: number): number | undefined {
   if (!original || original <= price) return undefined;

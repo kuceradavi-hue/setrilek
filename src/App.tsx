@@ -1,14 +1,13 @@
 import { Bell, RotateCcw, ShoppingCart, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
-import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { SEED_DEALS } from './data/seedDeals';
 import type { Deal, MealPlan, MealSlot, Recipe, UserProfile } from './types';
 import { AnimatedNumber } from './components/AnimatedNumber';
 import { BrandMark } from './components/DishMedallion';
-import { OnboardingModal } from './components/OnboardingModal';
 import { NAV_ITEMS, Sidebar, type Page } from './components/Sidebar';
 import { ThemeQuickToggle } from './components/ThemeSwitch';
-import { DealsView, PlanView, ProfileView, RecipesView, ShoppingView } from './components/Views';
+import { PlanView } from './components/views/PlanView';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useTheme } from './hooks/useTheme';
 import { cx, czk } from './lib/format';
@@ -17,7 +16,28 @@ import { formatDealsDateCs, getLatestDealsDate, sendDealsNotification } from './
 import { requestMealPlan } from './lib/llm/client';
 import { generateMealPlan, swapMeal } from './lib/planner';
 import { ALL_STORES, DEFAULT_PROFILE } from './lib/presets';
-import { buildShoppingList, computeRolloverHomeStock, getCheckedLeftovers } from './lib/shopping';
+import {
+  addCheckedLeftoversToStock,
+  buildShoppingList,
+  computeRolloverHomeStock,
+  getCheckedLeftovers,
+} from './lib/shopping';
+
+const ShoppingView = lazy(() =>
+  import('./components/views/ShoppingView').then((m) => ({ default: m.ShoppingView })),
+);
+const DealsView = lazy(() =>
+  import('./components/views/DealsView').then((m) => ({ default: m.DealsView })),
+);
+const RecipesView = lazy(() =>
+  import('./components/views/RecipesView').then((m) => ({ default: m.RecipesView })),
+);
+const ProfileView = lazy(() =>
+  import('./components/views/ProfileView').then((m) => ({ default: m.ProfileView })),
+);
+const OnboardingModal = lazy(() =>
+  import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
+);
 
 function getInitialPage(): Page {
   try {
@@ -50,6 +70,7 @@ export default function App() {
   const [profile, setProfile] = useLocalStorage<UserProfile>('setrilek:profile:v8', DEFAULT_PROFILE);
   const [deals, setDeals, resetDeals] = useLocalStorage<Deal[]>('setrilek:deals:v8', SEED_DEALS);
   const [checkedKeys, setCheckedKeys] = useLocalStorage<string[]>('setrilek:checked_shopping:v8', []);
+  const [appliedLeftoverKeys, setAppliedLeftoverKeys] = useLocalStorage<string[]>('setrilek:applied_leftovers:v1', []);
   const [boughtOverrides, setBoughtOverrides] = useLocalStorage<Record<string, number>>('setrilek:bought_overrides:v1', {});
   const [hidePantryStaples, setHidePantryStaples] = useLocalStorage<boolean>('setrilek:hide_pantry:v8', false);
   const [reduceMotion, setReduceMotion] = useLocalStorage<boolean>('setrilek:reduce_motion:v1', false);
@@ -172,6 +193,7 @@ export default function App() {
       return;
     }
     setCheckedKeys([]);
+    setAppliedLeftoverKeys([]);
     setBoughtOverrides({});
     startTransition(() => {
       setPlan(generateMealPlan(profile, deals, { seed }));
@@ -229,10 +251,10 @@ export default function App() {
     [plan, profile.persons, hidePantryStaples, profile.homeIngredients, profile.homeStock, boughtOverrides],
   );
 
-  const pendingLeftovers = useMemo(
-    () => getCheckedLeftovers(shopSummary, checkedKeys),
-    [shopSummary, checkedKeys],
-  );
+  const pendingLeftovers = useMemo(() => {
+    const appliedSet = new Set(appliedLeftoverKeys);
+    return getCheckedLeftovers(shopSummary, checkedKeys).filter((l) => !appliedSet.has(l.key));
+  }, [shopSummary, checkedKeys, appliedLeftoverKeys]);
 
   const handleSetBoughtOverride = (key: string, grams: number | null) => {
     setBoughtOverrides((prev) => {
@@ -244,20 +266,15 @@ export default function App() {
   };
 
   const handleApplyPendingLeftovers = () => {
-    const rollover = computeRolloverHomeStock(plan, profile, shopSummary, checkedKeys);
-    const stockChanged =
-      JSON.stringify(rollover.homeStock) !== JSON.stringify(profile.homeStock ?? {}) ||
-      JSON.stringify(rollover.homeIngredients) !== JSON.stringify(profile.homeIngredients ?? []);
-    if (stockChanged) {
-      skipNextStructureEffectRef.current = true;
-      setProfile((prev) => ({
-        ...prev,
-        homeStock: rollover.homeStock,
-        homeIngredients: rollover.homeIngredients,
-      }));
-    }
-    setCheckedKeys([]);
-    setBoughtOverrides({});
+    const result = addCheckedLeftoversToStock(profile, shopSummary, checkedKeys, appliedLeftoverKeys);
+    if (result.addedLeftovers.length === 0) return;
+    skipNextStructureEffectRef.current = true;
+    setProfile((prev) => ({
+      ...prev,
+      homeStock: result.homeStock,
+      homeIngredients: result.homeIngredients,
+    }));
+    setAppliedLeftoverKeys(result.appliedKeys);
   };
 
   const handleGenerate = async (options?: { rollover?: boolean }) => {
@@ -269,7 +286,7 @@ export default function App() {
 
     let effectiveProfile = profile;
     if (options?.rollover && checkedKeys.length > 0) {
-      const rollover = computeRolloverHomeStock(plan, profile, shopSummary, checkedKeys);
+      const rollover = computeRolloverHomeStock(plan, profile, shopSummary, checkedKeys, appliedLeftoverKeys);
       const nextProfile: UserProfile = {
         ...profile,
         homeStock: rollover.homeStock,
@@ -284,6 +301,7 @@ export default function App() {
       }
       effectiveProfile = nextProfile;
       setCheckedKeys([]);
+      setAppliedLeftoverKeys([]);
       setBoughtOverrides({});
     }
 
@@ -291,6 +309,7 @@ export default function App() {
       const nextPlan = await requestMealPlan(effectiveProfile, deals, nextSeed);
       if (!options?.rollover) {
         setCheckedKeys([]);
+        setAppliedLeftoverKeys([]);
         setBoughtOverrides({});
       }
       setPlan(nextPlan);
@@ -467,80 +486,89 @@ export default function App() {
           )}
           {mountedPages.has('recipes') && (
             <div className={page === 'recipes' ? 'block' : 'hidden'}>
-              <RecipesView
-                profile={profile}
-                deals={deals}
-                onProfile={updateProfile}
-                onToggleFavorite={handleToggleFavorite}
-                onToggleHide={handleToggleHideRecipe}
-                onNavigatePlan={() => setPage('plan')}
-              />
+              <Suspense fallback={null}>
+                <RecipesView
+                  profile={profile}
+                  deals={deals}
+                  onProfile={updateProfile}
+                  onToggleFavorite={handleToggleFavorite}
+                  onToggleHide={handleToggleHideRecipe}
+                  onNavigatePlan={() => setPage('plan')}
+                />
+              </Suspense>
             </div>
           )}
           {mountedPages.has('shopping') && (
             <div className={page === 'shopping' ? 'block' : 'hidden'}>
-              <ShoppingView
-                plan={plan}
-                persons={profile.persons}
-                checkedKeys={checkedKeys}
-                onToggleKey={handleToggleShoppingKey}
-                hidePantryStaples={hidePantryStaples}
-                onTogglePantryStaples={setHidePantryStaples}
-                homeIngredients={profile.homeIngredients ?? []}
-                homeStock={profile.homeStock ?? {}}
-                boughtOverrides={boughtOverrides}
-                onSetBoughtOverride={handleSetBoughtOverride}
-                onApplyLeftoversAndNextPlan={() => void handleGenerate({ rollover: true })}
-                onApplyLeftoversOnly={handleApplyPendingLeftovers}
-                onOpenProfile={() => setPage('profile')}
-              />
+              <Suspense fallback={null}>
+                <ShoppingView
+                  summary={shopSummary}
+                  persons={profile.persons}
+                  checkedKeys={checkedKeys}
+                  onToggleKey={handleToggleShoppingKey}
+                  hidePantryStaples={hidePantryStaples}
+                  onTogglePantryStaples={setHidePantryStaples}
+                  homeIngredients={profile.homeIngredients ?? []}
+                  homeStock={profile.homeStock ?? {}}
+                  onSetBoughtOverride={handleSetBoughtOverride}
+                  pendingLeftovers={pendingLeftovers}
+                  onApplyLeftoversAndNextPlan={() => void handleGenerate({ rollover: true })}
+                  onApplyLeftoversOnly={handleApplyPendingLeftovers}
+                  onOpenProfile={() => setPage('profile')}
+                />
+              </Suspense>
             </div>
           )}
           {mountedPages.has('deals') && (
             <div className={page === 'deals' ? 'block' : 'hidden'}>
-              <DealsView
-                deals={deals}
-                profile={profile}
-                onProfile={updateProfile}
-                onAddDeals={handleAddDeals}
-                onRemoveDeal={handleRemoveDeal}
-                onResetDeals={() => {
-                  resetDeals();
-                  dismissDealsBanner();
-                }}
-              />
+              <Suspense fallback={null}>
+                <DealsView
+                  deals={deals}
+                  profile={profile}
+                  onProfile={updateProfile}
+                  onAddDeals={handleAddDeals}
+                  onRemoveDeal={handleRemoveDeal}
+                  onResetDeals={() => {
+                    resetDeals();
+                    dismissDealsBanner();
+                  }}
+                />
+              </Suspense>
             </div>
           )}
           {mountedPages.has('profile') && (
             <div className={page === 'profile' ? 'block' : 'hidden'}>
-              <ProfileView
-                profile={profile}
-                deals={deals}
-                onProfile={updateProfile}
-                onToggleFavorite={handleToggleFavorite}
-                onToggleHide={handleToggleHideRecipe}
-                onAddCustomRecipe={handleAddCustomRecipe}
-                onRemoveCustomRecipe={handleRemoveCustomRecipe}
-                onNavigateRecipes={() => setPage('recipes')}
-                onGenerate={() => void handleGenerate()}
-                themeMode={themeMode}
-                onThemeMode={setThemeMode}
-                reduceMotion={reduceMotion}
-                onReduceMotion={setReduceMotion}
-                dealsNotifyEnabled={dealsNotifyEnabled}
-                onDealsNotify={setDealsNotifyEnabled}
-                pendingLeftovers={pendingLeftovers}
-                onApplyPendingLeftovers={handleApplyPendingLeftovers}
-                generating={generating}
-                onOpenOnboarding={() => setShowOnboarding(true)}
-              />
+              <Suspense fallback={null}>
+                <ProfileView
+                  profile={profile}
+                  deals={deals}
+                  onProfile={updateProfile}
+                  onToggleFavorite={handleToggleFavorite}
+                  onAddCustomRecipe={handleAddCustomRecipe}
+                  onRemoveCustomRecipe={handleRemoveCustomRecipe}
+                  onNavigateRecipes={() => setPage('recipes')}
+                  onGenerate={() => void handleGenerate()}
+                  themeMode={themeMode}
+                  onThemeMode={setThemeMode}
+                  reduceMotion={reduceMotion}
+                  onReduceMotion={setReduceMotion}
+                  dealsNotifyEnabled={dealsNotifyEnabled}
+                  onDealsNotify={setDealsNotifyEnabled}
+                  pendingLeftovers={pendingLeftovers}
+                  onApplyPendingLeftovers={handleApplyPendingLeftovers}
+                  generating={generating}
+                  onOpenOnboarding={() => setShowOnboarding(true)}
+                />
+              </Suspense>
             </div>
           )}
         </main>
 
-        <AnimatePresence>
-          {showOnboarding && <OnboardingModal onFinish={handleCloseOnboarding} />}
-        </AnimatePresence>
+        <Suspense fallback={null}>
+          <AnimatePresence>
+            {showOnboarding && <OnboardingModal onFinish={handleCloseOnboarding} />}
+          </AnimatePresence>
+        </Suspense>
 
         {/* Mobilní spodní navigace: 98% krytí bez blur, centrovaná na 100% šířky displeje */}
         <nav

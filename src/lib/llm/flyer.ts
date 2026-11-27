@@ -1,6 +1,7 @@
 import type { Deal, NutritionCategory } from '../../types';
 import { matchIngredient } from '../blacklist';
 import { uid } from '../format';
+import { ALL_STORES } from '../presets';
 
 export interface ParseStage {
   id: 'upload' | 'ocr' | 'extract' | 'match';
@@ -119,11 +120,9 @@ const MOCK_POOL: RawFlyerDeal[] = [
   { name: 'Fazolové lusky mražené', price: 29.9, originalPrice: 39.9, packGrams: 450, unitLabel: '450 g', nutritionCategory: 'zelenina/ovoce' },
 ];
 
-const KNOWN_STORES = ['Lidl', 'Kaufland', 'Albert', 'Penny', 'Billa', 'Tesco', 'Globus'];
-
 export function detectStore(fileName: string): string | undefined {
   const n = fileName.toLowerCase();
-  return KNOWN_STORES.find((s) => n.includes(s.toLowerCase()));
+  return ALL_STORES.find((s) => n.includes(s.toLowerCase()));
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

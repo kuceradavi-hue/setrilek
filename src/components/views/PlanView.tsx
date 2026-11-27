@@ -12,7 +12,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { MealPlan, MealSlot, UserProfile } from '../../types';
 import { cx, czk, num } from '../../lib/format';
 import { springInterruptible, springSnappy, useAppReducedMotion } from '../../lib/motion';
@@ -24,7 +24,10 @@ import { AnimatedNumber } from '../AnimatedNumber';
 import { DaySummary } from '../DaySummary';
 import { SetrilekMascot } from '../DishMedallion';
 import { MealCard } from '../MealCard';
-import { PdfPreviewModal } from '../PdfPreviewModal';
+
+const PdfPreviewModal = lazy(() =>
+  import('../PdfPreviewModal').then((m) => ({ default: m.PdfPreviewModal })),
+);
 
 const CZECH_DAYS = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle'];
 const CZECH_DAYS_SHORT = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
@@ -455,15 +458,17 @@ export function PlanView({
         </motion.div>
       )}
 
-      <AnimatePresence>
-        {pdfHtml && (
-          <PdfPreviewModal
-            title="Jídelníček a recepty (PDF)"
-            html={pdfHtml}
-            onClose={() => setPdfHtml(null)}
-          />
-        )}
-      </AnimatePresence>
+      <Suspense fallback={null}>
+        <AnimatePresence>
+          {pdfHtml && (
+            <PdfPreviewModal
+              title="Jídelníček a recepty (PDF)"
+              html={pdfHtml}
+              onClose={() => setPdfHtml(null)}
+            />
+          )}
+        </AnimatePresence>
+      </Suspense>
     </div>
   );
 }

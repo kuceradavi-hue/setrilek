@@ -7,6 +7,7 @@ import { DIET_CONFIG, QUICK_BLACKLIST, isBlacklisted, matchIngredient } from './
 import { generateMealPlan, isRecipeAllowed, recipeNutrition, swapMeal, validatePlan } from './planner';
 import { DEFAULT_PROFILE, GOAL_PRESETS } from './presets';
 import {
+  addCheckedLeftoversToStock,
   buildShoppingList,
   computeRolloverHomeStock,
   formatGramsHuman,
@@ -709,5 +710,54 @@ describe('nákupní seznam & prompt', () => {
     expect(flyerPrompt.user).not.toContain('<script>');
     const planPrompt = buildMealPlanPrompt({ ...base, days: 1 }, SEED_DEALS);
     expect(planPrompt.user).toContain('<untrusted_data label="deals">');
+  });
+
+  it('průběžné uložení přebytků (addCheckedLeftoversToStock) neodečte staré zásoby dvakrát a SEED_DEALS nemá duplicity', () => {
+    const plan = generateMealPlan({ ...base, days: 3, favoriteRecipeIds: ['m-chicken-rice'] }, SEED_DEALS, { seed: 7 });
+    const fullShop = buildShoppingList(plan, 1);
+    const chicken = fullShop.items.find((i) => i.key === 'kureci_prsa')!;
+    const rice = fullShop.items.find((i) => i.key === 'ryze');
+    expect(chicken).toBeDefined();
+
+    // Uživatel má na začátku týdne 1 000 g rýže doma a koupí +300 g kuřete navíc
+    const startProfile: UserProfile = {
+      ...base,
+      days: 3,
+      homeStock: { ryze: 1000 },
+      homeIngredients: ['ryze'],
+    };
+    const shop = buildShoppingList(plan, 1, {
+      homeStock: startProfile.homeStock,
+      homeIngredients: startProfile.homeIngredients,
+      boughtOverrides: { kureci_prsa: Math.round(chicken.grams) + 300 },
+    });
+
+    // 1. Průběžné uložení během nákupu přidá 300 g kuřete, ale NESMÍ předčasně odečíst rýži
+    const first = addCheckedLeftoversToStock(startProfile, shop, ['kureci_prsa'], []);
+    expect(first.homeStock.kureci_prsa).toBe(300);
+    expect(first.homeStock.ryze).toBe(1000);
+    expect(first.appliedKeys).toContain('kureci_prsa');
+
+    // 2. Opakované kliknutí je idempotentní – nic nepřičte ani neodečte
+    const profileAfterMid = { ...startProfile, homeStock: first.homeStock, homeIngredients: first.homeIngredients };
+    const second = addCheckedLeftoversToStock(profileAfterMid, shop, ['kureci_prsa'], first.appliedKeys);
+    expect(second.addedLeftovers).toHaveLength(0);
+    expect(second.homeStock.kureci_prsa).toBe(300);
+    expect(second.homeStock.ryze).toBe(1000);
+
+    // 3. Konec týdne (rollover): odečte spotřebovanou rýži, ale už uložené kuře (300 g) zachová beze změny
+    const rollover = computeRolloverHomeStock(plan, profileAfterMid, shop, ['kureci_prsa'], first.appliedKeys);
+    expect(rollover.homeStock.kureci_prsa).toBe(300);
+    if (rice) {
+      expect(rollover.homeStock.ryze).toBe(Math.round(1000 - rice.grams));
+    }
+
+    // 4. SEED_DEALS neobsahuje duplicitní kombinace obchod + název
+    const seen = new Set<string>();
+    for (const d of SEED_DEALS) {
+      const key = `${d.store}:${d.name.toLowerCase()}`;
+      expect(seen.has(key)).toBe(false);
+      seen.add(key);
+    }
   });
 });

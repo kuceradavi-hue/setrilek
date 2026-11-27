@@ -10,23 +10,6 @@ export const KCAL_PRESETS = [1800, 2000, 2500, 3000];
 
 export const ALL_STORES = ['Lidl', 'Kaufland', 'Albert', 'Billa', 'Penny', 'Tesco', 'Globus'];
 
-export const CZECH_LOCATIONS = [
-  'Celá ČR (hlavní letáky)',
-  'Praha',
-  'Brno',
-  'Ostrava',
-  'Plzeň',
-  'Liberec',
-  'Olomouc',
-  'České Budějovice',
-  'Hradec Králové',
-  'Pardubice',
-  'Zlín',
-  'Ústí nad Labem',
-  'Karlovy Vary',
-  'Jihlava',
-];
-
 export const DEFAULT_PROFILE: UserProfile = {
   dailyKcal: 2000,
   goal: 'maintain',
@@ -35,7 +18,6 @@ export const DEFAULT_PROFILE: UserProfile = {
   diet: 'omnivore',
   persons: 1,
   days: 7,
-  location: 'Celá ČR (hlavní letáky)',
   stores: ALL_STORES,
   blacklist: [],
   cookOnceEatTwice: false,

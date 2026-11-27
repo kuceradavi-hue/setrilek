@@ -28,7 +28,6 @@ export interface UserProfile {
   diet: DietType;
   persons: number;
   days: number;
-  location: string; // Město / lokalita pro letáky
   stores: string[]; // Dostupné supermarkety v okolí
   blacklist: string[];
   cookOnceEatTwice: boolean; // Zpětná kompatibilita pro „Vařit oběd na 2 dny“

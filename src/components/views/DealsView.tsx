@@ -1,14 +1,18 @@
 import { CheckCircle2, Plus, RotateCcw, Trash2, UploadCloud, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { INGREDIENTS } from '../../data/ingredients';
 import kupiDealsData from '../../data/kupiDeals.json';
+import { SEED_DEALS } from '../../data/seedDeals';
 import type { Deal, NutritionCategory, UserProfile } from '../../types';
 import { cx, czk, discountPct } from '../../lib/format';
 import { haptic } from '../../lib/motion';
-import { FlyerUpload } from '../FlyerUpload';
 import { SetrilekMascot } from '../DishMedallion';
 import { Sheet } from '../Sheet';
+
+const FlyerUpload = lazy(() =>
+  import('../FlyerUpload').then((m) => ({ default: m.FlyerUpload })),
+);
 
 const NUTR_CATS: ('all' | NutritionCategory)[] = ['all', 'bílkoviny', 'sacharidy', 'tuky', 'zelenina/ovoce'];
 
@@ -59,8 +63,7 @@ export function DealsView({
   const handleRefresh = () => {
     haptic(6);
     onResetDeals();
-    onAddDeals(kupiDealsData as Deal[]);
-    setFeedback(`Obnoveny aktuální slevy (${deals.length} položek).`);
+    setFeedback(`Obnoveny aktuální slevy (${SEED_DEALS.length} položek).`);
     if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
     feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 4000);
   };
@@ -184,12 +187,14 @@ export function DealsView({
               </header>
             }
           >
-            <FlyerUpload
-              onAdd={(newDeals) => {
-                onAddDeals(newDeals);
-                setShowUploadDrawer(false);
-              }}
-            />
+            <Suspense fallback={<div className="py-8 text-center text-xs text-[var(--text-muted)]">Načítám…</div>}>
+              <FlyerUpload
+                onAdd={(newDeals) => {
+                  onAddDeals(newDeals);
+                  setShowUploadDrawer(false);
+                }}
+              />
+            </Suspense>
           </Sheet>
         )}
       </AnimatePresence>
