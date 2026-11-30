@@ -125,7 +125,7 @@ export function MealCard({
               animate={{ opacity: 1, y: 0 }}
               transition={springInterruptible}
             >
-              <h3 className="mt-3 text-[16px] font-semibold leading-snug text-[var(--text-main)] line-clamp-2 md:min-h-[2.75rem]">
+              <h3 className="font-display mt-3 text-[17px] font-bold leading-snug text-[var(--text-main)] line-clamp-2 md:min-h-[2.75rem]">
                 {meal.name}
               </h3>
 
@@ -137,22 +137,22 @@ export function MealCard({
                   transition={{ ...springSnappy, delay: swapCount > 0 && !reduced ? 0.04 : 0 }}
                   className="mt-2.5 flex flex-wrap items-center gap-1.5"
                 >
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-amber-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-amber-fg)] ring-1 ring-inset ring-[var(--accent-amber-fg)]/20 tabular-nums">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--gold-soft)] px-2.5 py-1 text-xs font-bold text-[var(--gold-text)] tabular-nums">
                     <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     {portionSavings >= 1
                       ? `−${Math.round(portionSavings)} Kč${bestDealStore ? ` · ${bestDealStore}` : ''}`
                       : `V akci${bestDealStore ? ` · ${bestDealStore}` : ''}`}
                   </span>
-                  <span className="min-w-0 truncate text-xs font-medium text-[var(--brand-700)]">
-                    Akce: {dealNamesPreview}
+                  <span className="min-w-0 truncate text-xs font-medium text-[var(--text-faint)]">
+                    {dealNamesPreview}
                     {dealIngredients.length > 2 ? ` +${dealIngredients.length - 2}` : ''}
                   </span>
                 </motion.div>
               )}
 
               {/* Sekundární klidný řádek: kalorie a makroživiny */}
-              <p className="mt-2 text-[11px] font-normal text-[var(--text-faint)] tabular-nums">
-                {num(n.kcal)} kcal · B {num(n.protein)} g · S {num(n.carbs)} g · T {num(n.fat)} g
+              <p className="mt-2 text-xs font-normal text-[var(--text-muted)] tabular-nums">
+                {num(n.kcal)} kcal · {num(n.protein)} g bílkovin · S {num(n.carbs)} g · T {num(n.fat)} g
               </p>
             </motion.div>
           </div>
@@ -160,7 +160,7 @@ export function MealCard({
           {/* Zaoblená patička: cena + vyměnit + detail */}
           <footer className="pointer-events-none relative z-10 mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
             <div className="text-sm text-[var(--text-muted)]">
-              <strong className="text-base font-semibold text-[var(--text-main)] tabular-nums">
+              <strong className="font-display text-base font-bold text-[var(--text-main)] tabular-nums">
                 {czk(meal.cost)}
               </strong>
               <span className="ml-1 text-xs">/ porce</span>

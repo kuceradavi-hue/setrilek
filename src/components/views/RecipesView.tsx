@@ -138,7 +138,7 @@ export function RecipesView({
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-2xl">
+          <h1 className="font-display text-2xl font-bold leading-tight text-[var(--text-main)] sm:text-[26px]">
             Databáze receptů
           </h1>
           <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
@@ -363,7 +363,7 @@ export function RecipesView({
                     </div>
                   </div>
 
-                  <h3 className="mt-3 text-[15px] font-bold leading-snug text-[var(--text-main)] line-clamp-2">
+                  <h3 className="font-display mt-3 text-[16px] font-bold leading-snug text-[var(--text-main)] line-clamp-2">
                     {r.name}
                   </h3>
                   <p className="mt-1 text-[11px] text-[var(--text-muted)] line-clamp-1">{ingNames}</p>
@@ -383,7 +383,7 @@ export function RecipesView({
                       T {num(n.fat)} g
                     </span>
                     {cov > 0 && (
-                      <span className="rounded-full bg-[var(--brand-50)] px-2 py-0.5 text-[var(--brand-700)]">
+                      <span className="rounded-full bg-[var(--gold-soft)] px-2 py-0.5 text-[var(--gold-text)]">
                         {cov} % akce
                       </span>
                     )}

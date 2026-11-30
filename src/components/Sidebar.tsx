@@ -14,7 +14,7 @@ import { ThemeQuickToggle } from './ThemeSwitch';
 export type Page = 'profile' | 'plan' | 'recipes' | 'shopping' | 'deals';
 
 export const NAV_ITEMS: { id: Page; label: string; shortLabel: string; icon: typeof CalendarDays }[] = [
-  { id: 'plan', label: 'Jídelníček ze slev', shortLabel: 'Jídelníček', icon: CalendarDays },
+  { id: 'plan', label: 'Jídelníček ze slev', shortLabel: 'Plán', icon: CalendarDays },
   { id: 'shopping', label: 'Nákupní seznam', shortLabel: 'Nákup', icon: ShoppingCart },
   { id: 'recipes', label: 'Databáze receptů', shortLabel: 'Recepty', icon: BookOpen },
   { id: 'deals', label: 'Letáky & Slevy', shortLabel: 'Letáky', icon: Tags },
@@ -48,8 +48,8 @@ export function Sidebar({
           <div className="flex items-center gap-3 min-w-0">
             <BrandMark />
             <div className="min-w-0">
-              <p className="text-base font-semibold tracking-tight text-[var(--text-main)] truncate">Šetřílek</p>
-              <p className="text-[11px] font-medium text-[var(--brand-700)] truncate">jídelníček ze slev</p>
+              <p className="font-display text-[17px] font-bold leading-tight text-[var(--text-main)] truncate">Šetřílek</p>
+              <p className="text-[11px] font-medium text-[var(--text-faint)] truncate">jídelníček ze slev</p>
             </div>
           </div>
           <ThemeQuickToggle resolvedTheme={resolvedTheme} onToggle={onToggleTheme} />
@@ -81,10 +81,14 @@ export function Sidebar({
                 {badge !== null && (
                   <span
                     className={cx(
-                      'ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
-                      active
-                        ? 'bg-white/20 text-white'
-                        : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
+                      'ml-auto shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
+                      id === 'shopping'
+                        ? active
+                          ? 'bg-[var(--gold)] text-[var(--gold-ink)]'
+                          : 'bg-[var(--gold-soft)] text-[var(--gold-text)]'
+                        : active
+                          ? 'bg-white/20 text-white'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
                     )}
                   >
                     {badge}

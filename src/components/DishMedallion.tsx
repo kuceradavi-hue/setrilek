@@ -150,22 +150,37 @@ export function DishMedallion({
 }
 
 export function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
-  const box = size === 'sm' ? 'h-8 w-8 rounded-full' : 'h-10 w-10 rounded-2xl';
+  const dims = size === 'sm' ? 'h-9 w-9' : 'h-10 w-10';
   return (
-    <span
-      className={cx(
-        'grid shrink-0 place-items-center shadow-xs',
-        box,
-      )}
-      style={{
-        background: 'linear-gradient(145deg, var(--brand-500), var(--brand-600))',
-      }}
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 32 32" className="h-[62%] w-[62%]" fill="none">
-        <path d="M6 17h20a10 10 0 0 1-20 0Z" fill="#F6F5F1" />
-        <path d="M10.5 13.5c1.5-4 6.5-6.5 10.5-5-1.5 3.5-4.5 6-10.5 5Z" fill="#CFE0CF" />
-        <circle cx="21.5" cy="13" r="2.6" fill="#E5AC52" />
+    <span className={cx('inline-grid shrink-0 place-items-center', dims)} aria-hidden="true">
+      <svg viewBox="0 0 36 36" className="h-full w-full drop-shadow-[0_2px_6px_rgba(31,70,49,0.22)]">
+        <defs>
+          <linearGradient id={`brandSquircle-${size}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#356e4e" />
+            <stop offset="100%" stopColor="#1f4631" />
+          </linearGradient>
+        </defs>
+        <rect width="36" height="36" rx="11" fill={`url(#brandSquircle-${size})`} />
+        <rect x="0.5" y="0.5" width="35" height="35" rx="10.5" fill="none" stroke="rgba(255,255,255,0.22)" />
+        <text
+          x="18"
+          y="28.5"
+          textAnchor="middle"
+          fontSize="19"
+          fontWeight="700"
+          fill="#ffffff"
+          fontFamily="'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+        >
+          S
+        </text>
+        <path
+          d="M12.3 9.3 L15.9 12.4 L23.7 5.7"
+          fill="none"
+          stroke="#f6cf65"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     </span>
   );
@@ -188,10 +203,10 @@ export function SetrilekMascot({
   const [poke, setPoke] = useState(0);
   const box =
     size === 'sm'
-      ? 'h-11 w-11 rounded-2xl'
+      ? 'h-11 w-11 rounded-[15px]'
       : size === 'lg'
         ? 'h-16 w-16 rounded-[22px]'
-        : 'h-14 w-14 rounded-2xl';
+        : 'h-14 w-14 rounded-[18px]';
 
   return (
     <motion.button
@@ -204,13 +219,13 @@ export function SetrilekMascot({
       whileHover={prefersReducedMotion ? undefined : { scale: 1.05 }}
       whileTap={prefersReducedMotion ? undefined : { scale: 0.9, y: 2 }}
       className={cx(
-        'relative grid shrink-0 cursor-pointer place-items-center shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-500)]',
+        'relative grid shrink-0 cursor-pointer place-items-center shadow-sm outline-none ring-1 ring-inset ring-white/20 focus-visible:ring-2 focus-visible:ring-[var(--brand-500)]',
         !prefersReducedMotion && 'mascot-idle',
         box,
         className,
       )}
       style={{
-        background: 'linear-gradient(145deg, var(--brand-500), var(--brand-600))',
+        background: 'linear-gradient(180deg, #356e4e 0%, #1f4631 100%)',
       }}
     >
       <motion.span
@@ -228,18 +243,12 @@ export function SetrilekMascot({
         className="grid h-full w-full place-items-center"
         aria-hidden="true"
       >
-        <svg viewBox="0 0 36 36" className="h-[66%] w-[66%]" fill="none">
-          <path d="M7 20h22a11 11 0 0 1-22 0Z" fill="#F6F5F1" />
-          <path d="M12.2 15.6c1.8-4.4 7.4-7.2 12-5.4-1.8 4-5.2 6.6-12 5.4Z" fill="#CFE0CF" />
-          <circle cx="24.5" cy="15" r="2.8" fill="#E5AC52" />
-          <circle cx="15" cy="24.2" r="1.15" fill="#25573D" />
-          <circle cx="21" cy="24.2" r="1.15" fill="#25573D" />
-          <path
-            d="M16 26.8c1.1 1.1 2.9 1.1 4 0"
-            stroke="#25573D"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-          />
+        <svg viewBox="0 0 36 36" className="h-[78%] w-[78%]" fill="none">
+          <path d="M18 6.5c2.4-2.4 5.8-2.7 7.8-1.5-.5 2.6-2 4.8-4.5 5.5" fill="#f6cf65" />
+          <circle cx="18" cy="20.5" r="10" fill="#f6cf65" />
+          <circle cx="14.5" cy="19.4" r="1.45" fill="#1c3322" />
+          <circle cx="21.5" cy="19.4" r="1.45" fill="#1c3322" />
+          <path d="M15.2 23.3c1.5 1.4 4.1 1.4 5.6 0" stroke="#1c3322" strokeWidth="1.7" strokeLinecap="round" />
         </svg>
       </motion.span>
     </motion.button>

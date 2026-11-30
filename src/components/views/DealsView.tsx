@@ -16,6 +16,16 @@ const FlyerUpload = lazy(() =>
 
 const NUTR_CATS: ('all' | NutritionCategory)[] = ['all', 'bílkoviny', 'sacharidy', 'tuky', 'zelenina/ovoce'];
 
+const STORE_DOT: Record<string, string> = {
+  Lidl: '#2563eb',
+  Kaufland: '#dc2626',
+  Albert: '#0284c7',
+  Billa: '#d97706',
+  Penny: '#e11d48',
+  Tesco: '#4f46e5',
+  Globus: '#ea580c',
+};
+
 export function DealsView({
   deals,
   onAddDeals,
@@ -86,7 +96,7 @@ export function DealsView({
       {/* Čistá dvousložková hlavička: stav aktuálnosti + jedno hlavní tlačítko nahrání */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-2xl">
+          <h1 className="font-display text-2xl font-bold leading-tight text-[var(--text-main)] sm:text-[26px]">
             Letáky & Slevy
           </h1>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)] sm:text-sm">
@@ -135,7 +145,7 @@ export function DealsView({
               <span className="sm:hidden">Položky</span>
               <span className="hidden sm:inline">Akční položky</span>
             </span>
-            <p className="mt-1 text-lg font-extrabold text-white tabular-nums sm:text-2xl">
+            <p className="font-display mt-1 text-lg font-bold text-white tabular-nums sm:text-2xl">
               {deals.length}
             </p>
           </div>
@@ -143,7 +153,7 @@ export function DealsView({
             <span className="text-[10px] font-semibold uppercase tracking-wider text-white/75 sm:text-[11px]">
               Obchody
             </span>
-            <p className="mt-1 text-lg font-extrabold text-white tabular-nums sm:text-2xl">
+            <p className="font-display mt-1 text-lg font-bold text-white tabular-nums sm:text-2xl">
               {Math.max(0, stores.length - 1)}
             </p>
           </div>
@@ -152,7 +162,7 @@ export function DealsView({
               <span className="sm:hidden">Ø Sleva</span>
               <span className="hidden sm:inline">Průměrná sleva</span>
             </span>
-            <p className="mt-1 text-lg font-extrabold text-[#fde08d] tabular-nums whitespace-nowrap sm:text-2xl">
+            <p className="font-display mt-1 text-lg font-bold text-[var(--gold)] tabular-nums whitespace-nowrap sm:text-2xl">
               −{avgDiscount} %
             </p>
           </div>
@@ -204,19 +214,27 @@ export function DealsView({
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {stores.map((s) => {
             const active = storeFilter === s;
+            const dot = STORE_DOT[s];
             return (
               <button
                 key={s}
                 type="button"
                 onClick={() => setStoreFilter(s)}
                 className={cx(
-                  'min-h-[36px] shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-95',
+                  'inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-95',
                   active
                     ? 'bg-[var(--brand-600)] text-white shadow-2xs'
                     : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-hairline)] hover:text-[var(--text-main)]',
                 )}
               >
-                {s === 'all' ? 'Všechny obchody' : s}
+                {dot && (
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ backgroundColor: active ? 'var(--gold)' : dot }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{s === 'all' ? 'Všechny obchody' : s}</span>
               </button>
             );
           })}
@@ -278,20 +296,29 @@ export function DealsView({
               >
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="chip bg-[var(--bg-subtle)] text-[var(--text-main)]">{d.store}</span>
+                  <span className="chip bg-[var(--bg-subtle)] text-[var(--text-main)]">
+                    {STORE_DOT[d.store] && (
+                      <span
+                        className="h-2 w-2 rounded-full shrink-0"
+                        style={{ backgroundColor: STORE_DOT[d.store] }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{d.store}</span>
+                  </span>
                   <div className="flex items-center gap-1.5">
                     <span className="chip bg-[var(--brand-50)] text-[var(--brand-700)]">{d.nutritionCategory}</span>
                     {d.source === 'upload' && (
                       <span className="chip bg-[var(--accent-sky-bg)] text-[var(--accent-sky-fg)]">Vlastní</span>
                     )}
                     {disc && (
-                      <span className="chip bg-[var(--accent-amber-bg)] font-bold text-[var(--accent-amber-fg)] tabular-nums">
+                      <span className="chip bg-[var(--gold-soft)] font-bold text-[var(--gold-text)] tabular-nums">
                         −{disc} %
                       </span>
                     )}
                   </div>
                 </div>
-                <h3 className="font-semibold text-[var(--text-main)]">{d.name}</h3>
+                <h3 className="font-display text-[16px] font-bold leading-snug text-[var(--text-main)]">{d.name}</h3>
                 <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                   Balení: {d.unitLabel}
                   {ing && (
@@ -301,7 +328,7 @@ export function DealsView({
               </div>
               <div className="mt-4 flex items-end justify-between border-t border-[var(--border-hairline)] pt-3">
                 <div>
-                  <span className="text-lg font-bold text-[var(--text-main)] tabular-nums">{czk(d.price, true)}</span>
+                  <span className="font-display text-lg font-bold text-[var(--text-main)] tabular-nums">{czk(d.price, true)}</span>
                   {d.originalPrice && (
                     <span className="ml-2 text-xs text-[var(--text-faint)] line-through tabular-nums">
                       {czk(d.originalPrice, true)}

@@ -1,16 +1,15 @@
-import { Bell, RotateCcw, ShoppingCart, X } from 'lucide-react';
+import { Bell, RotateCcw, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { SEED_DEALS } from './data/seedDeals';
 import type { Deal, MealPlan, MealSlot, Recipe, UserProfile } from './types';
-import { AnimatedNumber } from './components/AnimatedNumber';
 import { BrandMark } from './components/DishMedallion';
 import { NAV_ITEMS, Sidebar, type Page } from './components/Sidebar';
 import { ThemeQuickToggle } from './components/ThemeSwitch';
 import { PlanView } from './components/views/PlanView';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useTheme } from './hooks/useTheme';
-import { cx, czk } from './lib/format';
+import { cx } from './lib/format';
 import { haptic } from './lib/motion';
 import { formatDealsDateCs, getLatestDealsDate, sendDealsNotification } from './lib/notifications';
 import { requestMealPlan } from './lib/llm/client';
@@ -366,36 +365,23 @@ export default function App() {
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
       <div className="min-h-dvh w-full max-w-full overflow-x-clip text-[var(--text-main)] md:grid md:grid-cols-[248px_1fr]">
         {/* Mobilní kompaktní hlavička navržená i pro 360px Android displeje */}
-        <header className="glass-bar sticky top-0 z-30 flex w-full max-w-full items-center justify-between gap-2 overflow-x-clip border-b px-3 py-2 sm:px-4 md:hidden">
+        <header className="glass-bar sticky top-0 z-30 flex w-full max-w-full items-center justify-between gap-2 overflow-x-clip border-b px-3.5 py-2.5 sm:px-4 md:hidden">
           <button
             type="button"
             onClick={() => setPage('plan')}
-            className="flex min-w-0 shrink-0 items-center gap-2 text-left"
+            className="flex min-w-0 shrink-0 items-center gap-2.5 text-left"
           >
             <BrandMark size="sm" />
-            <span className="text-[15px] font-semibold tracking-tight text-[var(--text-main)]">Šetřílek</span>
+            <div className="min-w-0">
+              <div className="font-display text-[17px] font-bold leading-none text-[var(--text-main)]">Šetřílek</div>
+              <div className="mt-0.5 text-[11px] font-medium text-[var(--text-faint)] tabular-nums">
+                {profile.days} {profile.days === 1 ? 'den' : profile.days < 5 ? 'dny' : 'dní'} · {profile.persons}{' '}
+                {profile.persons === 1 ? 'osoba' : profile.persons < 5 ? 'osoby' : 'osob'}
+              </div>
+            </div>
           </button>
 
           <div className="flex min-w-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setPage('shopping')}
-              aria-label={`Nákupní seznam: ${czk(shopSummary.total)}${shopSummary.savings > 0 ? `, úspora ${czk(shopSummary.savings)}` : ''}`}
-              className="inline-flex min-h-[36px] min-w-0 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] pl-2.5 pr-1 py-1 text-xs font-semibold text-[var(--text-main)] transition active:scale-95 tabular-nums whitespace-nowrap"
-              title="Přejít na nákupní seznam"
-            >
-              <ShoppingCart className="h-3.5 w-3.5 shrink-0 text-[var(--brand-700)]" aria-hidden="true" />
-              <span>
-                <AnimatedNumber value={shopSummary.total} duration={0.25} format={(v) => czk(v)} />
-              </span>
-              {shopSummary.savings > 0 && (
-                <span className="rounded-full bg-[var(--brand-600)] px-2 py-0.5 text-[11px] font-semibold text-white">
-                  <span className="hidden sm:inline">Úspora </span>
-                  <span className="sm:hidden">−</span>
-                  <AnimatedNumber value={shopSummary.savings} duration={0.25} format={(v) => czk(v)} />
-                </span>
-              )}
-            </button>
             <ThemeQuickToggle resolvedTheme={resolvedTheme} onToggle={toggleComfort} />
             <button
               type="button"
@@ -403,7 +389,7 @@ export default function App() {
               disabled={generating}
               aria-label="Přegenerovat jídelníček"
               title="Přegenerovat jídelníček"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-main)] transition hover:opacity-85 active:scale-95 disabled:opacity-50"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-main)] transition hover:opacity-85 active:scale-95 disabled:opacity-50"
             >
               <RotateCcw className={cx('h-4 w-4 transition-opacity', generating && 'animate-pulse opacity-60')} />
             </button>
@@ -586,8 +572,10 @@ export default function App() {
                   onClick={() => setPage(id)}
                   aria-current={active ? 'page' : undefined}
                   className={cx(
-                    'relative flex flex-1 min-h-[56px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-semibold touch-manipulation select-none transition-[colors,transform] duration-100 active:scale-95 active:duration-75',
-                    active ? 'bg-[var(--dock-pill)] text-white shadow-sm' : 'text-white/70 hover:text-white',
+                    'relative flex flex-1 min-h-[54px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-semibold touch-manipulation select-none transition-[colors,transform] duration-100 active:scale-95 active:duration-75',
+                    active
+                      ? 'bg-[var(--dock-pill)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                      : 'text-white/70 hover:text-white',
                   )}
                 >
                   <span className="relative flex items-center justify-center">
@@ -596,12 +584,7 @@ export default function App() {
                       aria-hidden="true"
                     />
                     {badge !== null && (
-                      <span
-                        className={cx(
-                          'absolute -top-1.5 -right-3 rounded-full px-1.5 py-px text-[11px] font-semibold leading-none tabular-nums',
-                          active ? 'bg-white text-[var(--hero-pill-bg)]' : 'bg-[var(--badge-alert)] text-white',
-                        )}
-                      >
+                      <span className="absolute -top-1.5 -right-3 rounded-full bg-[var(--badge-alert)] px-1.5 py-px text-[10px] font-bold leading-tight text-[var(--badge-alert-fg)] tabular-nums">
                         {badge}
                       </span>
                     )}

@@ -1,7 +1,8 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'SF Pro Display', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
   --color-brand-50: var(--brand-50);
   --color-brand-100: var(--brand-100);
   --color-brand-200: var(--brand-200);
@@ -12,74 +13,88 @@
 
 :root {
   color-scheme: light dark;
-  --brand-50-l: #eef3ed;
-  --brand-50-d: #1c261d;
-  --brand-100-l: #dbe5da;
-  --brand-100-d: #263628;
-  --brand-200-l: #c2d3c0;
-  --brand-200-d: #354c38;
-  --brand-500-l: #5e8161;
-  --brand-500-d: #739976;
-  --brand-600-l: #4f6f52;
-  --brand-600-d: #5c8260;
-  --brand-700-l: #3b563e;
-  --brand-700-d: #9bc19e;
+  --brand-50-l: #ebf3ed;
+  --brand-50-d: #1e2f24;
+  --brand-100-l: #d8e7dc;
+  --brand-100-d: #263d2f;
+  --brand-200-l: #b9d3c0;
+  --brand-200-d: #33523f;
+  --brand-500-l: #3b7454;
+  --brand-500-d: #569671;
+  --brand-600-l: #2b593f;
+  --brand-600-d: #3c7555;
+  --brand-700-l: #204530;
+  --brand-700-d: #8dd6aa;
 
-  --bg-app-l: #f8f6f1;
-  --bg-app-d: #0f1210;
+  --gold-l: #f6cf65;
+  --gold-d: #f4ca5e;
+  --gold-ink-l: #1c3322;
+  --gold-ink-d: #142519;
+  --gold-soft-l: #fff5d6;
+  --gold-soft-d: rgba(244, 202, 94, 0.16);
+  --gold-text-l: #8a5a00;
+  --gold-text-d: #f6d475;
+
+  --bg-app-l: #f9f7f2;
+  --bg-app-d: #101411;
   --bg-card-l: #ffffff;
-  --bg-card-d: #181c19;
-  --bg-subtle-l: #f1eee7;
-  --bg-subtle-d: #222723;
-  --bg-elevated-l: #fcfbf8;
-  --bg-elevated-d: #1e221f;
+  --bg-card-d: #181e1a;
+  --bg-subtle-l: #f2efe7;
+  --bg-subtle-d: #222924;
+  --bg-elevated-l: #fcfbf7;
+  --bg-elevated-d: #1e2520;
 
-  --text-main-l: #151816;
-  --text-main-d: #f3f5f2;
-  --text-muted-l: #596058;
-  --text-muted-d: #a6ada5;
-  --text-faint-l: #838a81;
-  --text-faint-d: #737a72;
+  --text-main-l: #171d18;
+  --text-main-d: #f3f6f2;
+  --text-muted-l: #5a635b;
+  --text-muted-d: #a3aea4;
+  --text-faint-l: #869087;
+  --text-faint-d: #717c72;
 
-  --border-hairline-l: rgba(21, 24, 22, 0.075);
-  --border-hairline-d: rgba(243, 245, 242, 0.09);
-  --border-strong-l: rgba(21, 24, 22, 0.14);
-  --border-strong-d: rgba(243, 245, 242, 0.16);
+  --border-hairline-l: rgba(24, 32, 26, 0.068);
+  --border-hairline-d: rgba(255, 255, 255, 0.085);
+  --border-strong-l: rgba(24, 32, 26, 0.14);
+  --border-strong-d: rgba(255, 255, 255, 0.16);
 
-  --glass-bg-l: rgba(248, 246, 241, 0.96);
-  --glass-bg-d: rgba(19, 22, 20, 0.96);
+  --glass-bg-l: rgba(249, 247, 242, 0.96);
+  --glass-bg-d: rgba(16, 20, 17, 0.96);
   --glass-pill-l: rgba(255, 255, 255, 0.96);
-  --glass-pill-d: rgba(31, 36, 32, 0.96);
+  --glass-pill-d: rgba(28, 35, 30, 0.96);
   --glass-border-l: rgba(255, 255, 255, 0.72);
   --glass-border-d: rgba(255, 255, 255, 0.1);
-  --glass-shadow-l: 0 14px 34px -10px rgba(21, 24, 22, 0.16), 0 1px 3px rgba(21, 24, 22, 0.06);
+  --glass-shadow-l: 0 14px 34px -10px rgba(24, 36, 28, 0.15), 0 1px 3px rgba(24, 36, 28, 0.06);
   --glass-shadow-d: 0 16px 36px -10px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
 
-  --hero-gradient-l: linear-gradient(135deg, #2d6247 0%, #3d7b5a 52%, #599573 100%);
-  --hero-gradient-d: linear-gradient(135deg, #1b3828 0%, #244a35 55%, #2e5d43 100%);
-  --hero-pill-bg-l: #25573d;
-  --hero-pill-bg-d: #183a28;
-  --hero-pill-fg-l: #ffffff;
-  --hero-pill-fg-d: #ecfdf5;
-  --hero-sale-fg-l: #bbf7d0;
-  --hero-sale-fg-d: #a7f3d0;
-  --hero-warn-bg-l: #fef3c7;
-  --hero-warn-bg-d: rgba(254, 243, 199, 0.2);
-  --hero-warn-fg-l: #92400e;
-  --hero-warn-fg-d: #fde68a;
-  --hero-flame-fg-l: #fdba74;
-  --hero-flame-fg-d: #fdba74;
-  --dock-bg-l: rgba(22, 25, 23, 0.98);
-  --dock-bg-d: rgba(28, 33, 29, 0.98);
-  --dock-pill-l: #3d7b5a;
-  --dock-pill-d: #4f8f6c;
-  --badge-alert-l: #ea580c;
-  --badge-alert-d: #f97316;
+  --card-shadow-l: 0 10px 24px -14px rgba(24, 36, 28, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --card-shadow-d: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
-  --accent-amber-bg-l: #fff3e3;
-  --accent-amber-bg-d: rgba(235, 168, 72, 0.15);
-  --accent-amber-fg-l: #b45309;
-  --accent-amber-fg-d: #f3c16c;
+  --hero-gradient-l: radial-gradient(120% 100% at 92% 6%, #3f7a58 0%, #27523a 58%, #1f4430 100%);
+  --hero-gradient-d: radial-gradient(120% 100% at 92% 6%, #2d5c42 0%, #1d3c2b 60%, #162f21 100%);
+  --hero-pill-bg-l: #f6cf65;
+  --hero-pill-bg-d: #f4ca5e;
+  --hero-pill-fg-l: #1c3322;
+  --hero-pill-fg-d: #142519;
+  --hero-sale-fg-l: #1c3322;
+  --hero-sale-fg-d: #142519;
+  --hero-warn-bg-l: #fff5d6;
+  --hero-warn-bg-d: rgba(244, 202, 94, 0.22);
+  --hero-warn-fg-l: #8a5a00;
+  --hero-warn-fg-d: #f6d475;
+  --hero-flame-fg-l: #f6cf65;
+  --hero-flame-fg-d: #f4ca5e;
+  --dock-bg-l: rgba(22, 25, 23, 0.96);
+  --dock-bg-d: rgba(24, 29, 25, 0.96);
+  --dock-pill-l: #2f6346;
+  --dock-pill-d: #3a7353;
+  --badge-alert-l: #f6cf65;
+  --badge-alert-d: #f4ca5e;
+  --badge-alert-fg-l: #1c3322;
+  --badge-alert-fg-d: #142519;
+
+  --accent-amber-bg-l: #fff5d6;
+  --accent-amber-bg-d: rgba(244, 202, 94, 0.16);
+  --accent-amber-fg-l: #8a5a00;
+  --accent-amber-fg-d: #f6d475;
 
   --accent-coral-bg-l: #fff0ea;
   --accent-coral-bg-d: rgba(242, 118, 73, 0.16);
@@ -108,6 +123,10 @@
   --brand-500: var(--brand-500-l);
   --brand-600: var(--brand-600-l);
   --brand-700: var(--brand-700-l);
+  --gold: var(--gold-l);
+  --gold-ink: var(--gold-ink-l);
+  --gold-soft: var(--gold-soft-l);
+  --gold-text: var(--gold-text-l);
   --bg-app: var(--bg-app-l);
   --bg-card: var(--bg-card-l);
   --bg-subtle: var(--bg-subtle-l);
@@ -121,6 +140,7 @@
   --glass-pill: var(--glass-pill-l);
   --glass-border: var(--glass-border-l);
   --glass-shadow: var(--glass-shadow-l);
+  --card-shadow: var(--card-shadow-l);
   --hero-gradient: var(--hero-gradient-l);
   --hero-pill-bg: var(--hero-pill-bg-l);
   --hero-pill-fg: var(--hero-pill-fg-l);
@@ -131,6 +151,7 @@
   --dock-bg: var(--dock-bg-l);
   --dock-pill: var(--dock-pill-l);
   --badge-alert: var(--badge-alert-l);
+  --badge-alert-fg: var(--badge-alert-fg-l);
   --accent-amber-bg: var(--accent-amber-bg-l);
   --accent-amber-fg: var(--accent-amber-fg-l);
   --accent-coral-bg: var(--accent-coral-bg-l);
@@ -149,6 +170,10 @@
     --brand-500: var(--brand-500-d);
     --brand-600: var(--brand-600-d);
     --brand-700: var(--brand-700-d);
+    --gold: var(--gold-d);
+    --gold-ink: var(--gold-ink-d);
+    --gold-soft: var(--gold-soft-d);
+    --gold-text: var(--gold-text-d);
     --bg-app: var(--bg-app-d);
     --bg-card: var(--bg-card-d);
     --bg-subtle: var(--bg-subtle-d);
@@ -162,6 +187,7 @@
     --glass-pill: var(--glass-pill-d);
     --glass-border: var(--glass-border-d);
     --glass-shadow: var(--glass-shadow-d);
+    --card-shadow: var(--card-shadow-d);
     --hero-gradient: var(--hero-gradient-d);
     --hero-pill-bg: var(--hero-pill-bg-d);
     --hero-pill-fg: var(--hero-pill-fg-d);
@@ -172,6 +198,7 @@
     --dock-bg: var(--dock-bg-d);
     --dock-pill: var(--dock-pill-d);
     --badge-alert: var(--badge-alert-d);
+    --badge-alert-fg: var(--badge-alert-fg-d);
     --accent-amber-bg: var(--accent-amber-bg-d);
     --accent-amber-fg: var(--accent-amber-fg-d);
     --accent-coral-bg: var(--accent-coral-bg-d);
@@ -191,6 +218,10 @@
     --brand-500: light-dark(var(--brand-500-l), var(--brand-500-d));
     --brand-600: light-dark(var(--brand-600-l), var(--brand-600-d));
     --brand-700: light-dark(var(--brand-700-l), var(--brand-700-d));
+    --gold: light-dark(var(--gold-l), var(--gold-d));
+    --gold-ink: light-dark(var(--gold-ink-l), var(--gold-ink-d));
+    --gold-soft: light-dark(var(--gold-soft-l), var(--gold-soft-d));
+    --gold-text: light-dark(var(--gold-text-l), var(--gold-text-d));
     --bg-app: light-dark(var(--bg-app-l), var(--bg-app-d));
     --bg-card: light-dark(var(--bg-card-l), var(--bg-card-d));
     --bg-subtle: light-dark(var(--bg-subtle-l), var(--bg-subtle-d));
@@ -221,6 +252,7 @@
     --hero-flame-fg: light-dark(var(--hero-flame-fg-l), var(--hero-flame-fg-d));
     --dock-pill: light-dark(var(--dock-pill-l), var(--dock-pill-d));
     --badge-alert: light-dark(var(--badge-alert-l), var(--badge-alert-d));
+    --badge-alert-fg: light-dark(var(--badge-alert-fg-l), var(--badge-alert-fg-d));
     --spring-bounce: linear(0, 0.0187, 0.069, 0.1429, 0.233, 0.333, 0.4371, 0.5409, 0.6407, 0.7336, 0.8178, 0.8918, 0.9551, 1.0074, 1.0491, 1.0808, 1.1033, 1.1176, 1.1248, 1.1262, 1.1227, 1.1154, 1.1055, 1.0937, 1.0809, 1.0677, 1.0547, 1.0423, 1.0308, 1.0205, 1.0115, 1.0038, 0.9976, 0.9926, 0.989, 0.9864, 1);
     --spring-smooth: linear(0, 0.0294, 0.1033, 0.2039, 0.3173, 0.4333, 0.5446, 0.6466, 0.7364, 0.813, 0.8761, 0.9265, 0.9653, 0.994, 1.0141, 1.0272, 1.0347, 1.038, 1.0382, 1.0362, 1.0328, 1.0286, 1.0242, 1.0198, 1.0156, 1.0119, 1.0087, 1.006, 1);
   }
@@ -234,6 +266,7 @@
   &:has(> head > meta[name='color-scheme'][content='dark']) {
     color-scheme: dark;
     --glass-shadow: var(--glass-shadow-d);
+    --card-shadow: var(--card-shadow-d);
     --hero-gradient: var(--hero-gradient-d);
     --hero-pill-bg: var(--hero-pill-bg-d);
     --hero-pill-fg: var(--hero-pill-fg-d);
@@ -244,10 +277,12 @@
     --dock-bg: var(--dock-bg-d);
     --dock-pill: var(--dock-pill-d);
     --badge-alert: var(--badge-alert-d);
+    --badge-alert-fg: var(--badge-alert-fg-d);
   }
   &:has(> head > meta[name='color-scheme'][content='light']) {
     color-scheme: light;
     --glass-shadow: var(--glass-shadow-l);
+    --card-shadow: var(--card-shadow-l);
     --hero-gradient: var(--hero-gradient-l);
     --hero-pill-bg: var(--hero-pill-bg-l);
     --hero-pill-fg: var(--hero-pill-fg-l);
@@ -258,6 +293,7 @@
     --dock-bg: var(--dock-bg-l);
     --dock-pill: var(--dock-pill-l);
     --badge-alert: var(--badge-alert-l);
+    --badge-alert-fg: var(--badge-alert-fg-l);
   }
 }
 
@@ -294,7 +330,13 @@
     overflow-x: clip;
   }
 
-  h1, h2, h3 {
+  h1, h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+
+  h3 {
     text-wrap: balance;
   }
 
@@ -348,11 +390,16 @@ dialog::backdrop {
 }
 
 @layer components {
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.022em;
+  }
+
   /* Vrstva obsahu: čisté teplé povrchy bez skla (HIG Content Layer) */
   .card {
     background-color: var(--bg-card);
     border: 1px solid var(--border-hairline);
-    box-shadow: 0 3px 10px -2px rgba(21, 24, 22, 0.04), 0 14px 32px -14px rgba(21, 24, 22, 0.08);
+    box-shadow: var(--card-shadow);
     @apply rounded-[26px] transition-colors duration-200;
   }
 
@@ -365,7 +412,7 @@ dialog::backdrop {
   .grouped-list {
     background-color: var(--bg-card);
     border: 1px solid var(--border-hairline);
-    box-shadow: 0 2px 6px rgba(21, 24, 22, 0.03);
+    box-shadow: var(--card-shadow);
     @apply rounded-[24px] overflow-hidden divide-y;
     border-color: var(--border-hairline);
   }
@@ -376,7 +423,7 @@ dialog::backdrop {
   /* Atmosférická hlavní hero karta dne */
   .hero-surface {
     background-image: var(--hero-gradient);
-    box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--brand-600) 42%, transparent);
+    box-shadow: 0 18px 34px -18px color-mix(in srgb, var(--brand-600) 58%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.2);
     @apply relative overflow-hidden rounded-[28px] text-white;
   }
 

@@ -65,18 +65,23 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
         {/* Hlavní dominanta karty: cena za den a reálná úspora ze slev */}
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-3xl font-semibold leading-none tracking-tight text-white sm:text-4xl tabular-nums">
+            <span className="font-display text-4xl font-bold leading-none text-white sm:text-[42px] tabular-nums">
               <AnimatedNumber value={day.cost} duration={0.25} format={(v) => czk(v)} />
             </span>
+            {totalSavings >= 1 && (
+              <span className="text-sm font-medium text-white/60 line-through tabular-nums">
+                {czk(Math.round(day.cost + totalSavings))}
+              </span>
+            )}
             <span className="text-sm font-medium text-white/75">/ den</span>
           </div>
 
           {(totalSavings >= 1 || salePct > 0) && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--hero-pill-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--hero-sale-fg)] shadow-xs tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--gold)] px-3.5 py-1.5 text-xs font-bold text-[var(--gold-ink)] shadow-xs tabular-nums">
               <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {totalSavings >= 1 ? (
                 <span>
-                  Ušetřeno <AnimatedNumber value={Math.round(totalSavings)} duration={0.25} /> Kč · {salePct} % ze slev
+                  Ušetříš <AnimatedNumber value={Math.round(totalSavings)} duration={0.25} /> Kč · {salePct} % v akci
                 </span>
               ) : (
                 <span>{salePct} % nákupu v akci</span>
@@ -86,7 +91,7 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
         </div>
 
         {/* Sekundární kompaktní řádek výživových hodnot */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/15 pt-2.5 text-xs text-white/80 tabular-nums">
+        <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/15 pt-3 text-xs text-white/85 tabular-nums">
           <span>
             <AnimatedNumber value={t.kcal} duration={0.25} format={(v) => `${num(v)} kcal`} />
           </span>
@@ -99,8 +104,8 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
             S {Math.round(t.carbs)} g · T {Math.round(t.fat)} g
           </span>
           {in5Pct ? (
-            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white">
-              <Check className="h-3 w-3" aria-hidden="true" /> Porce sedí
+            <span className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-[var(--gold)]">
+              <Check className="h-3.5 w-3.5" aria-hidden="true" /> Cíl sedí
             </span>
           ) : in10Pct ? (
             <span className="ml-auto inline-flex items-center rounded-full bg-[var(--hero-warn-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--hero-warn-fg)]">

@@ -144,7 +144,7 @@ const CELEBRATION_DOTS = [0, 60, 120, 180, 240, 300].map((deg, i) => {
   return {
     x: Math.cos(rad) * dist,
     y: Math.sin(rad) * dist,
-    color: ['#25573D', '#3E825E', '#E5AC52', '#4F8A6B'][i % 4],
+    color: ['#2B593F', '#3F7A58', '#F6CF65', '#8DD6AA'][i % 4],
     size: i % 2 === 0 ? 5 : 4,
   };
 });
@@ -304,7 +304,7 @@ export function ShoppingView({
       {/* Hlavička */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-2xl">
+          <h1 className="font-display text-2xl font-bold leading-tight text-[var(--text-main)] sm:text-[26px]">
             Nákupní seznam
           </h1>
           <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
@@ -467,50 +467,51 @@ export function ShoppingView({
         </AnimatePresence>
       </Suspense>
 
-      {/* Zaoblený botanický cenový hero přehled (sladěný s DaySummary, optimalizovaný i pro 360px Android) */}
-      <section className="hero-surface p-3.5 sm:p-5">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none hidden sm:block absolute -top-12 right-0 h-36 w-36 rounded-full bg-white/10 blur-2xl"
-        />
-        <div className="relative grid grid-cols-3 gap-2 sm:gap-3.5">
-          <div className="rounded-[18px] sm:rounded-[20px] bg-white/14 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80 sm:text-xs">
-              <span className="sm:hidden">Celkem</span>
-              <span className="hidden sm:inline">Celkem nákup</span>
+      {/* Zaoblený lesní cenový hero přehled s medově zlatou úsporou a lištou postupu */}
+      <section className="hero-surface p-4 sm:p-5 tabular-nums">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-white/80">
+              Celkem za nákup · {activeHidePantry ? 'bez spíže' : 'celá balení'}
             </p>
-            <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-white sm:text-2xl">
+            <p className="font-display mt-1 text-3xl font-bold leading-none text-white sm:text-4xl">
               <AnimatedNumber value={summary.total} duration={0.25} format={(v) => czk(v)} />
             </p>
-            <p className="mt-0.5 text-[10px] leading-tight text-white/80 sm:text-[11px]">
-              <span className="sm:hidden">{activeHidePantry ? 'Bez spíže' : 'Celá balení'}</span>
-              <span className="hidden sm:inline">
-                {activeHidePantry ? 'Bez spížních základů' : 'Celá akční balení'}
+          </div>
+          {summary.savings > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--gold)] px-3.5 py-1.5 text-xs font-bold text-[var(--gold-ink)] shadow-xs">
+              <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                Ušetříš <AnimatedNumber value={summary.savings} duration={0.25} format={(v) => czk(v)} />
               </span>
-            </p>
+            </span>
+          )}
+        </div>
+
+        {/* Medově zlatý indikátor průběhu nákupu */}
+        {summary.items.length > 0 && (
+          <div className="mt-3.5 h-2 overflow-hidden rounded-full bg-white/16" aria-hidden="true">
+            <div
+              className="h-full rounded-full bg-[var(--gold)] transition-[width] duration-300 ease-out"
+              style={{
+                width: `${Math.min(100, Math.round((completedItems.length / summary.items.length) * 100))}%`,
+              }}
+            />
           </div>
-          <div className="rounded-[18px] sm:rounded-[20px] bg-white/14 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80 sm:text-xs">
-              Osoba / den
-            </p>
-            <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-white sm:text-2xl">
-              <AnimatedNumber value={summary.perPersonPerDay} duration={0.25} format={(v) => czk(v)} />
-            </p>
-            <p className="mt-0.5 text-[10px] leading-tight text-white/80 sm:text-[11px]">Dle spotřeby</p>
-          </div>
-          <div className="rounded-[18px] sm:rounded-[20px] bg-[#163d28]/55 px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/90 sm:text-xs">
-              <span className="sm:hidden">Úspora</span>
-              <span className="hidden sm:inline">Úspora v akcích</span>
-            </p>
-            <p className="mt-1 text-[15px] leading-tight font-extrabold tabular-nums whitespace-nowrap text-[#DCFCE7] sm:text-2xl">
-              <AnimatedNumber value={summary.savings} duration={0.25} format={(v) => czk(v)} />
-            </p>
-            <p className="mt-0.5 text-[10px] leading-tight text-white/85 sm:text-[11px]">
-              <span className="sm:hidden">Oproti běžné</span>
-              <span className="hidden sm:inline">Oproti regálovým cenám</span>
-            </p>
-          </div>
+        )}
+
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-white/80">
+          <span>
+            {activeItems.length === 0 && completedItems.length > 0
+              ? 'Vše v košíku'
+              : `Zbývá koupit ${activeItems.length} ${activeItems.length === 1 ? 'položka' : activeItems.length < 5 ? 'položky' : 'položek'}`}
+            {completedItems.length > 0 && activeItems.length > 0
+              ? ` · ${completedItems.length}/${summary.items.length} v košíku`
+              : ''}
+          </span>
+          <span className="font-medium text-white/90">
+            <AnimatedNumber value={summary.perPersonPerDay} duration={0.25} format={(v) => czk(v)} /> / os. / den
+          </span>
         </div>
       </section>
 
@@ -644,7 +645,7 @@ export function ShoppingView({
                   initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9, y: 4 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   transition={prefersReducedMotion ? { duration: 0 } : { ...springSnappy, delay: 0.2 }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-50)] px-3.5 py-1.5 text-xs font-semibold text-[var(--brand-700)] tabular-nums"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--gold-soft)] px-3.5 py-1.5 text-xs font-bold text-[var(--gold-text)] tabular-nums"
                 >
                   <Tag className="h-3.5 w-3.5" aria-hidden="true" />
                   Ušetřeno celkem:{' '}
@@ -825,11 +826,11 @@ export function ShoppingView({
 
                   <div className="flex items-center gap-2">
                     {sg.totalSavings > 0 && (
-                      <span className="chip bg-[var(--brand-50)] text-[var(--brand-700)] tabular-nums">
+                      <span className="chip bg-[var(--gold-soft)] font-bold text-[var(--gold-text)] tabular-nums">
                         Ušetříš {czk(sg.totalSavings)}
                       </span>
                     )}
-                    <span className="text-sm font-bold text-[var(--text-main)] tabular-nums">
+                    <span className="font-display text-sm font-bold text-[var(--text-main)] tabular-nums">
                       {czk(sg.totalPrice)}
                     </span>
                   </div>
