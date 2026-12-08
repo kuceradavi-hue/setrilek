@@ -1,67 +1,95 @@
 import { Check, ChevronDown, Store, Trophy } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import type { Deal, UserProfile } from '../types';
 import { cx, czk } from '../lib/format';
 import { haptic, springInterruptible, useAppReducedMotion } from '../lib/motion';
-import { ALL_STORES } from '../lib/presets';
+import { ALL_STORES, STORE_DOT } from '../lib/presets';
+import type { ShoppingSummary } from '../lib/shopping';
 import { rankSingleStores } from '../lib/storeOptimizer';
-
-const STORE_DOT: Record<string, string> = {
-  Lidl: '#2563eb',
-  Kaufland: '#dc2626',
-  Albert: '#0284c7',
-  Billa: '#d97706',
-  Penny: '#e11d48',
-  Tesco: '#4f46e5',
-  Globus: '#ea580c',
-};
 
 export function BestStoreCard({
   profile,
   deals,
+  seed,
   hidePantryStaples,
+  activeShopSummary,
+  isActive = true,
   onSelectStores,
 }: {
   profile: UserProfile;
   deals: Deal[];
+  seed: number;
   hidePantryStaples: boolean;
+  activeShopSummary?: ShoppingSummary;
+  isActive?: boolean;
   onSelectStores: (stores: string[]) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const reduced = useAppReducedMotion();
+  const deferredProfile = useDeferredValue(profile);
+  const deferredDeals = useDeferredValue(deals);
+  const deferredSeed = useDeferredValue(seed);
 
-  const ranking = useMemo(
-    () => rankSingleStores(profile, deals, { seed: 101, hidePantryStaples }),
-    [
-      profile.dailyKcal,
-      profile.goal,
-      profile.macros,
-      profile.mealsPerDay,
-      profile.days,
-      profile.persons,
-      profile.diet,
-      profile.cookingMode,
-      profile.cookOnceEatTwice,
-      profile.mealPrepDays,
-      profile.mealPrepSlots,
-      profile.blacklist,
-      profile.homeIngredients,
-      profile.homeStock,
-      profile.favoriteRecipeIds,
-      profile.pinnedRecipes,
-      profile.hiddenRecipeIds,
-      profile.customRecipes,
-      deals,
+  const baseRanking = useMemo(() => {
+    if (!isActive) return [];
+    return rankSingleStores(deferredProfile, deferredDeals, {
+      seed: deferredSeed,
       hidePantryStaples,
-    ],
-  );
+    });
+  }, [
+    isActive,
+    deferredSeed,
+    deferredProfile.dailyKcal,
+    deferredProfile.goal,
+    deferredProfile.macros,
+    deferredProfile.mealsPerDay,
+    deferredProfile.days,
+    deferredProfile.persons,
+    deferredProfile.diet,
+    deferredProfile.cookingMode,
+    deferredProfile.cookOnceEatTwice,
+    deferredProfile.mealPrepDays,
+    deferredProfile.mealPrepSlots,
+    deferredProfile.blacklist,
+    deferredProfile.homeIngredients,
+    deferredProfile.homeStock,
+    deferredProfile.favoriteRecipeIds,
+    deferredProfile.pinnedRecipes,
+    deferredProfile.hiddenRecipeIds,
+    deferredProfile.customRecipes,
+    deferredDeals,
+    hidePantryStaples,
+  ]);
+
+  const isSingleStoreActive = profile.stores.length === 1;
+  const activeSingleStore = isSingleStoreActive ? profile.stores[0] : null;
+
+  // Pokud má uživatel vybraný právě 1 obchod, jeho řádek vždy sedí přesně s horním souhrnem nákupu
+  const ranking = useMemo(() => {
+    if (!isSingleStoreActive || !activeSingleStore || !activeShopSummary || baseRanking.length === 0) {
+      return baseRanking;
+    }
+    const patched = baseRanking.map((row) =>
+      row.store === activeSingleStore
+        ? {
+            ...row,
+            total: Math.round(activeShopSummary.total),
+            savings: Math.round(activeShopSummary.savings),
+            dealItemsCount: activeShopSummary.items.filter((i) => !!i.deal).length,
+            totalItemsCount: activeShopSummary.items.length,
+          }
+        : row,
+    );
+    const maxTotal = Math.max(...patched.map((r) => r.total));
+    return patched
+      .map((r) => ({ ...r, savingsVsWorst: Math.max(0, maxTotal - r.total) }))
+      .sort((a, b) => a.total - b.total || b.savings - a.savings);
+  }, [baseRanking, isSingleStoreActive, activeSingleStore, activeShopSummary]);
 
   if (ranking.length < 2) return null;
 
   const best = ranking[0];
-  const isSingleStoreActive = profile.stores.length === 1;
-  const activeSingleStore = isSingleStoreActive ? profile.stores[0] : null;
   const currentEntry = activeSingleStore ? ranking.find((r) => r.store === activeSingleStore) : null;
   const cheaperDiff = currentEntry && best.store !== currentEntry.store ? currentEntry.total - best.total : 0;
 

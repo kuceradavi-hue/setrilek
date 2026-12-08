@@ -1,48 +1,29 @@
-import { CheckCircle2, Plus, RotateCcw, Trash2, UploadCloud, X } from 'lucide-react';
+import { CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { INGREDIENTS } from '../../data/ingredients';
+import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import kupiDealsData from '../../data/kupiDeals.json';
+import { NUTRITION_DB } from '../../data/nutritionDb';
 import { SEED_DEALS } from '../../data/seedDeals';
-import type { Deal, NutritionCategory, UserProfile } from '../../types';
+import type { Deal, NutritionCategory } from '../../types';
 import { cx, czk, discountPct } from '../../lib/format';
 import { haptic } from '../../lib/motion';
+import { STORE_DOT } from '../../lib/presets';
 import { SetrilekMascot } from '../DishMedallion';
-import { Sheet } from '../Sheet';
-
-const FlyerUpload = lazy(() =>
-  import('../FlyerUpload').then((m) => ({ default: m.FlyerUpload })),
-);
 
 const NUTR_CATS: ('all' | NutritionCategory)[] = ['all', 'bílkoviny', 'sacharidy', 'tuky', 'zelenina/ovoce'];
 
-const STORE_DOT: Record<string, string> = {
-  Lidl: '#2563eb',
-  Kaufland: '#dc2626',
-  Albert: '#0284c7',
-  Billa: '#d97706',
-  Penny: '#e11d48',
-  Tesco: '#4f46e5',
-  Globus: '#ea580c',
-};
-
 export function DealsView({
   deals,
-  onAddDeals,
   onRemoveDeal,
   onResetDeals,
 }: {
   deals: Deal[];
-  profile?: UserProfile;
-  onProfile?: (patch: Partial<UserProfile>) => void;
-  onAddDeals: (newDeals: Deal[]) => void;
   onRemoveDeal: (id: string) => void;
   onResetDeals: () => void;
 }) {
   const [storeFilter, setStoreFilter] = useState<string>('all');
   const [catFilter, setCatFilter] = useState<'all' | NutritionCategory>('all');
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [showUploadDrawer, setShowUploadDrawer] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(18);
   const feedbackTimerRef = useRef<number | null>(null);
 
@@ -99,27 +80,18 @@ export function DealsView({
           <h1 className="font-display text-2xl font-bold leading-tight text-[var(--text-main)] sm:text-[26px]">
             Letáky & Slevy
           </h1>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)] sm:text-sm">
-            <span>Aktuální letáky · aktualizováno {updatedLabel}</span>
-            <button
-              type="button"
-              onClick={handleRefresh}
-              aria-label="Obnovit aktuální slevy z letáků"
-              title="Obnovit aktuální slevy"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--brand-700)] active:scale-95"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
+            Aktuální letáky · aktualizováno {updatedLabel}
+          </p>
         </div>
 
         <button
           type="button"
-          className="btn-primary h-10 min-h-[40px] shrink-0 px-4 text-xs"
-          onClick={() => setShowUploadDrawer(true)}
+          className="btn-ghost h-10 min-h-[40px] shrink-0 px-4 text-xs"
+          onClick={handleRefresh}
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Nahrát vlastní leták</span>
+          <RotateCcw className="h-4 w-4 text-[var(--brand-700)]" aria-hidden="true" />
+          <span>Obnovit slevy</span>
         </button>
       </div>
 
@@ -168,46 +140,6 @@ export function DealsView({
           </div>
         </div>
       </div>
-
-      {/* Sheet pro nahrání vlastního letáku */}
-      <AnimatePresence>
-        {showUploadDrawer && (
-          <Sheet
-            onClose={() => setShowUploadDrawer(false)}
-            labelledBy="upload-sheet-title"
-            bodyClassName="p-5 sm:p-6"
-            header={
-              <header className="flex items-center justify-between border-b border-[var(--border-hairline)] px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid h-9 w-9 place-items-center rounded-2xl bg-[var(--brand-50)] text-[var(--brand-700)]">
-                    <UploadCloud className="h-4.5 w-4.5" />
-                  </span>
-                  <h2 id="upload-sheet-title" className="text-base font-bold text-[var(--text-main)]">
-                    Nahrát vlastní leták (PDF / foto)
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowUploadDrawer(false)}
-                  aria-label="Zavřít nahrávání letáku"
-                  className="grid h-10 w-10 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
-                >
-                  <X className="h-4.5 w-4.5" />
-                </button>
-              </header>
-            }
-          >
-            <Suspense fallback={<div className="py-8 text-center text-xs text-[var(--text-muted)]">Načítám…</div>}>
-              <FlyerUpload
-                onAdd={(newDeals) => {
-                  onAddDeals(newDeals);
-                  setShowUploadDrawer(false);
-                }}
-              />
-            </Suspense>
-          </Sheet>
-        )}
-      </AnimatePresence>
 
       {/* Horizontálně scrollovatelné filtry obchodů a kategorií */}
       <div className="space-y-2">
@@ -287,7 +219,7 @@ export function DealsView({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 fade-in-panel">
           {filtered.slice(0, visibleLimit).map((d, idx) => {
             const disc = discountPct(d.price, d.originalPrice);
-            const ing = d.ingredientKey ? INGREDIENTS[d.ingredientKey] : undefined;
+            const ing = d.ingredientKey ? NUTRITION_DB[d.ingredientKey] : undefined;
             return (
               <div
                 key={d.id}

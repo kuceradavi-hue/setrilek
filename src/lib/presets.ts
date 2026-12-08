@@ -10,6 +10,16 @@ export const KCAL_PRESETS = [1800, 2000, 2500, 3000];
 
 export const ALL_STORES = ['Lidl', 'Kaufland', 'Albert', 'Billa', 'Penny', 'Tesco', 'Globus'];
 
+export const STORE_DOT: Record<string, string> = {
+  Lidl: '#2563eb',
+  Kaufland: '#dc2626',
+  Albert: '#0284c7',
+  Billa: '#d97706',
+  Penny: '#e11d48',
+  Tesco: '#4f46e5',
+  Globus: '#ea580c',
+};
+
 export const DEFAULT_PROFILE: UserProfile = {
   dailyKcal: 2000,
   goal: 'maintain',

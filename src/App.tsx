@@ -12,7 +12,6 @@ import { useTheme } from './hooks/useTheme';
 import { cx } from './lib/format';
 import { haptic } from './lib/motion';
 import { formatDealsDateCs, getLatestDealsDate, sendDealsNotification } from './lib/notifications';
-import { requestMealPlan } from './lib/llm/client';
 import { generateMealPlan, swapMeal } from './lib/planner';
 import { ALL_STORES, DEFAULT_PROFILE } from './lib/presets';
 import {
@@ -46,13 +45,19 @@ function getInitialPage(): Page {
   }
 }
 
-function getInitialDeals(): Deal[] {
+export function migrateLegacyDeals(
+  storage: Pick<Storage, 'getItem' | 'removeItem'> | undefined = typeof window !== 'undefined' ? window.localStorage : undefined,
+): Deal[] {
+  if (!storage) return SEED_DEALS;
   try {
-    const legacy = window.localStorage.getItem('setrilek:deals:v8');
-    if (legacy) {
-      const parsed = JSON.parse(legacy);
+    const legacy = storage.getItem('setrilek:deals:v8');
+    if (legacy !== null) {
+      storage.removeItem('setrilek:deals:v8');
+      const parsed: unknown = JSON.parse(legacy);
       if (Array.isArray(parsed)) {
-        const uploaded = parsed.filter((d): d is Deal => d && typeof d === 'object' && d.source === 'upload');
+        const uploaded = parsed.filter(
+          (d): d is Deal => Boolean(d) && typeof d === 'object' && (d as Deal).source === 'upload',
+        );
         if (uploaded.length > 0) return [...SEED_DEALS, ...uploaded];
       }
     }
@@ -61,6 +66,8 @@ function getInitialDeals(): Deal[] {
   }
   return SEED_DEALS;
 }
+
+const isDealArray = (v: unknown): v is Deal[] => Array.isArray(v);
 
 export default function App() {
   const [page, setPageState] = useState<Page>(getInitialPage);
@@ -83,7 +90,7 @@ export default function App() {
   };
 
   const [profile, setProfile] = useLocalStorage<UserProfile>('setrilek:profile:v8', DEFAULT_PROFILE);
-  const [deals, setDeals, resetDeals] = useLocalStorage<Deal[]>('setrilek:deals:v9', getInitialDeals);
+  const [deals, setDeals] = useLocalStorage<Deal[]>('setrilek:deals:v9', () => migrateLegacyDeals(), isDealArray);
   const [checkedKeys, setCheckedKeys] = useLocalStorage<string[]>('setrilek:checked_shopping:v8', []);
   const [appliedLeftoverKeys, setAppliedLeftoverKeys] = useLocalStorage<string[]>('setrilek:applied_leftovers:v1', []);
   const [boughtOverrides, setBoughtOverrides] = useLocalStorage<Record<string, number>>('setrilek:bought_overrides:v1', {});
@@ -262,11 +269,20 @@ export default function App() {
   };
 
   const handleRemoveCustomRecipe = (recipeId: string) => {
-    setProfile((prev) => ({
-      ...prev,
-      customRecipes: (prev.customRecipes ?? []).filter((r) => r.id !== recipeId),
-      favoriteRecipeIds: (prev.favoriteRecipeIds ?? []).filter((id) => id !== recipeId),
-    }));
+    setProfile((prev) => {
+      const nextPinned = prev.pinnedRecipes ? { ...prev.pinnedRecipes } : undefined;
+      if (nextPinned) {
+        for (const [slot, pinnedId] of Object.entries(nextPinned)) {
+          if (pinnedId === recipeId) delete nextPinned[slot as MealSlot];
+        }
+      }
+      return {
+        ...prev,
+        customRecipes: (prev.customRecipes ?? []).filter((r) => r.id !== recipeId),
+        favoriteRecipeIds: (prev.favoriteRecipeIds ?? []).filter((id) => id !== recipeId),
+        pinnedRecipes: nextPinned,
+      };
+    });
   };
 
   const shopSummary = useMemo(
@@ -306,7 +322,7 @@ export default function App() {
     setAppliedLeftoverKeys(result.appliedKeys);
   };
 
-  const handleGenerate = async (options?: { rollover?: boolean }) => {
+  const handleGenerate = (options?: { rollover?: boolean }) => {
     if (generatingRef.current) return;
     generatingRef.current = true;
     const nextSeed = seed + 1;
@@ -335,7 +351,7 @@ export default function App() {
     }
 
     try {
-      const nextPlan = await requestMealPlan(effectiveProfile, deals, nextSeed);
+      const nextPlan = generateMealPlan(effectiveProfile, deals, { seed: nextSeed });
       if (!options?.rollover) {
         setCheckedKeys([]);
         setAppliedLeftoverKeys([]);
@@ -360,17 +376,6 @@ export default function App() {
     setCheckedKeys((prev) =>
       prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
     );
-  };
-
-  const handleAddDeals = (newDeals: Deal[]) => {
-    setDeals((prev) => {
-      const merged = new Map<string, Deal>();
-      for (const d of newDeals) merged.set(d.id, d);
-      for (const d of prev) {
-        if (!merged.has(d.id)) merged.set(d.id, d);
-      }
-      return Array.from(merged.values());
-    });
   };
 
   const handleRemoveDeal = (id: string) => {
@@ -480,13 +485,14 @@ export default function App() {
                 plan={plan}
                 profile={profile}
                 deals={deals}
+                seed={seed}
+                isActive={page === 'plan'}
                 hidePantryStaples={hidePantryStaples}
-                onRegenerate={() => void handleGenerate()}
+                onRegenerate={() => handleGenerate()}
                 onSwapMeal={handleSwapMeal}
                 onToggleFavorite={handleToggleFavorite}
                 onTogglePin={handleTogglePinRecipe}
                 onToggleHide={handleToggleHideRecipe}
-                onProfile={updateProfile}
                 onSelectStores={(stores) => updateProfile({ stores })}
                 onResetFilters={handleResetFilters}
                 onNavigateShopping={() => setPage('shopping')}
@@ -544,12 +550,9 @@ export default function App() {
               <Suspense fallback={null}>
                 <DealsView
                   deals={deals}
-                  profile={profile}
-                  onProfile={updateProfile}
-                  onAddDeals={handleAddDeals}
                   onRemoveDeal={handleRemoveDeal}
                   onResetDeals={() => {
-                    resetDeals();
+                    setDeals(SEED_DEALS);
                     dismissDealsBanner();
                   }}
                 />

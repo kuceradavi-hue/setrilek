@@ -350,7 +350,7 @@ export function buildPlanPdfHtml(
                   [ ] ${escapeHtml(i.name)} – <strong>${escapeHtml(i.amountLabel)}</strong>
                   ${
                     i.deal
-                      ? `<span class="action-badge">(${escapeHtml(i.deal.store)} ${Number(i.packs) || 1}×)</span>`
+                      ? `<span class="action-badge">(${escapeHtml(i.deal.store)}${i.packs ? ` ${Number(i.packs)}×` : ''})</span>`
                       : ''
                   }
                 </li>

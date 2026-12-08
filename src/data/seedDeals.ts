@@ -1,6 +1,7 @@
 import type { Deal } from '../types';
+import { matchIngredient } from '../lib/blacklist';
 import kupiDealsData from './kupiDeals.json';
-import { NUTRITION_DB, NUTRITION_DB_LIST } from './nutritionDb';
+import { NUTRITION_DB } from './nutritionDb';
 
 const FALLBACK_VALID = '2026-11-17';
 
@@ -16,34 +17,9 @@ const fallbackRows: SeedRow[] = [
   { store: 'Albert', name: 'Cottage sýr', ingredientKey: 'cottage', price: 24.9, originalPrice: 32.9, packGrams: 180, unitLabel: '180 g', nutritionCategory: 'bílkoviny' },
 ];
 
-function norm(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-const MATCH_INDEX = NUTRITION_DB_LIST.map((item) => ({
-  key: item.key,
-  synonyms: item.synonyms.map(norm).filter(Boolean),
-}));
-
 /** Spáruje název položky z letáku na klíč z NUTRITION_DB (nejdelší přesná shoda synonyma). */
 export function matchDealIngredientKey(rawName: string): string | undefined {
-  const n = norm(rawName);
-  let bestKey: string | undefined;
-  let bestLen = 0;
-  for (const entry of MATCH_INDEX) {
-    for (const s of entry.synonyms) {
-      if (s && n.includes(s) && s.length > bestLen) {
-        bestKey = entry.key;
-        bestLen = s.length;
-      }
-    }
-  }
-  return bestKey;
+  return matchIngredient(rawName)?.key;
 }
 
 /**
@@ -54,10 +30,13 @@ export function matchDealIngredientKey(rawName: string): string | undefined {
  *    (a zastropuje odhadovanou slevu na max. 60 %, aby se neukazovaly nesmysly).
  */
 export function enrichLiveDeal(raw: Deal): Deal {
+  const matchedKey = matchDealIngredientKey(raw.name);
   const ingredientKey =
-    raw.ingredientKey && NUTRITION_DB[raw.ingredientKey]
-      ? raw.ingredientKey
-      : matchDealIngredientKey(raw.name);
+    raw.source === 'seed'
+      ? matchedKey
+      : raw.ingredientKey && NUTRITION_DB[raw.ingredientKey]
+        ? raw.ingredientKey
+        : matchedKey;
 
   let originalPrice = raw.originalPrice && raw.originalPrice > raw.price ? raw.originalPrice : undefined;
   if (!originalPrice && ingredientKey && raw.packGrams > 0) {

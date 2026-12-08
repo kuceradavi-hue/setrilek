@@ -27,6 +27,7 @@ import type { ShopDepartment } from '../../data/nutritionDb';
 import { cx, czk } from '../../lib/format';
 import { haptic, springInterruptible, springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { buildShoppingPdfHtml } from '../../lib/pdfExport';
+import { STORE_DOT } from '../../lib/presets';
 import {
   DEPARTMENT_CONFIG,
   type LeftoverStockItem,
@@ -148,16 +149,6 @@ const CELEBRATION_DOTS = [0, 60, 120, 180, 240, 300].map((deg, i) => {
     size: i % 2 === 0 ? 5 : 4,
   };
 });
-
-const STORE_DOT: Record<string, string> = {
-  Lidl: '#2563eb',
-  Kaufland: '#dc2626',
-  Albert: '#0284c7',
-  Billa: '#d97706',
-  Penny: '#e11d48',
-  Tesco: '#4f46e5',
-  Globus: '#ea580c',
-};
 
 export function ShoppingView({
   summary,

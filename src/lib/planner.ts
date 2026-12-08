@@ -413,8 +413,8 @@ export function materializeMeal(
 /**
  * Převede surový recept na PlannedMeal pro zobrazení v modalu receptu.
  */
-export function recipeToPlannedMeal(recipe: Recipe, deals: Deal[] = []): PlannedMeal {
-  const dealIndex = buildDealIndex(deals);
+export function recipeToPlannedMeal(recipe: Recipe, deals: Deal[] = [], stores?: string[]): PlannedMeal {
+  const dealIndex = buildDealIndex(deals, stores);
   const slot: MealSlot = recipe.type === 'breakfast' ? 'breakfast' : recipe.type === 'snack' ? 'snack1' : 'lunch';
   return materializeMeal(recipe, 1, slot, dealIndex);
 }
@@ -1089,10 +1089,15 @@ export function swapMeal(
     }
   }
 
-  // Vytvoříme kopii dnů, nahradíme jídlo a vyčistíme případné spárované Cook-Once / Meal-Prep odznaky sousedních dnů
+  // Vytvoříme nemutující kopii všech dnů a jídel (vyčistíme staré ♻️ štítky křížové spotřeby před přepočtem)
+  const cloneCleanMeals = (meals: PlannedMeal[]) =>
+    meals.map((m) =>
+      m.zeroWasteBadge?.startsWith('♻️') ? { ...m, zeroWasteBadge: undefined } : { ...m },
+    );
+
   const updatedDays = plan.days.map((d, dIdx) => {
     if (dIdx === dayIndex) {
-      const newMeals = [...d.meals];
+      const newMeals = cloneCleanMeals(d.meals);
       newMeals[mealIndex] = newMeal;
       const totals = roundNutrition(sumNutrition(newMeals.map((m) => m.nutrition)));
       const cost = Math.round(newMeals.reduce((s, m) => s + m.cost, 0) * 100) / 100;
@@ -1101,7 +1106,7 @@ export function swapMeal(
     if (slot === 'lunch' && currentMeal.isCookOnceChild && dIdx === dayIndex - 1) {
       return {
         ...d,
-        meals: d.meals.map((m) =>
+        meals: cloneCleanMeals(d.meals).map((m) =>
           m.slot === 'lunch' && m.zeroWasteBadge?.includes('Cook Once')
             ? { ...m, zeroWasteBadge: undefined }
             : m,
@@ -1111,7 +1116,7 @@ export function swapMeal(
     if (slot === 'lunch' && currentMeal.zeroWasteBadge?.includes('Cook Once') && dIdx === dayIndex + 1) {
       return {
         ...d,
-        meals: d.meals.map((m) =>
+        meals: cloneCleanMeals(d.meals).map((m) =>
           m.slot === 'lunch' && m.isCookOnceChild
             ? { ...m, isCookOnceChild: false, zeroWasteBadge: undefined }
             : m,
@@ -1127,7 +1132,7 @@ export function swapMeal(
     ) {
       return {
         ...d,
-        meals: d.meals.map((m) =>
+        meals: cloneCleanMeals(d.meals).map((m) =>
           m.slot === slot && m.mealPrepStartDayName === currentMeal.mealPrepStartDayName
             ? {
                 ...m,
@@ -1140,10 +1145,10 @@ export function swapMeal(
         ),
       };
     }
-    return d;
+    return { ...d, meals: cloneCleanMeals(d.meals) };
   });
 
-  // Znovu ověříme křížové badge
+  // Znovu spočítáme křížové štítky na čerstvé kopii
   applyZeroWasteBadges(updatedDays, profile.cookOnceEatTwice);
 
   const newPlan: MealPlan = {

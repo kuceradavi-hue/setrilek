@@ -110,6 +110,26 @@ function formatCzechNum(val) {
   return String(val).replace('.', ',');
 }
 
+export function parseOriginalPriceFromBlock(block, price) {
+  const origMatch =
+    block.match(/původně\s*(\d+[\d\s]*([.,]\d{1,2})?)\s*Kč/i) ||
+    block.match(/<span class="[^"]*old_price[^"]*">(\d+[\d\s]*([.,]\d{1,2})?)\s*Kč/i);
+  if (origMatch) {
+    const orig = parseFloat(origMatch[1].replace(/\s/g, '').replace(',', '.'));
+    if (Number.isFinite(orig) && orig > price && orig <= 10000) return orig;
+    return undefined;
+  }
+  const pctMatch = block.match(/class="[^"]*discount_percentage[^"]*"[^>]*>[\s\S]*?-\s*(\d{1,2})\s*%/i);
+  if (pctMatch) {
+    const pct = parseInt(pctMatch[1], 10);
+    if (pct >= 5 && pct <= 75) {
+      const computed = Math.round((price / (1 - pct / 100)) * 10) / 10;
+      if (Number.isFinite(computed) && computed > price && computed <= 10000) return computed;
+    }
+  }
+  return undefined;
+}
+
 function toIsoDate(offsetDays = 0) {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + offsetDays);
@@ -191,22 +211,7 @@ export async function scrapeKupi() {
         const price = parseFloat(rawPriceText);
         if (!Number.isFinite(price) || price <= 0 || price > 5000) continue;
 
-        let originalPrice;
-        const origMatch =
-          block.match(/původně\s*(\d+[\d\s]*([.,]\d{1,2})?)\s*Kč/i) ||
-          block.match(/<span class="[^"]*old_price[^"]*">(\d+[\d\s]*([.,]\d{1,2})?)\s*Kč/i);
-        if (origMatch) {
-          const orig = parseFloat(origMatch[1].replace(/\s/g, '').replace(',', '.'));
-          if (Number.isFinite(orig) && orig > price) originalPrice = orig;
-        } else {
-          const pctMatch = block.match(/class="[^"]*discount_percentage[^"]*"[^>]*>[\s\S]*?-\s*(\d{1,2})\s*%/i);
-          if (pctMatch) {
-            const pct = parseInt(pctMatch[1], 10);
-            if (pct >= 5 && pct <= 75) {
-              originalPrice = Math.round((price / (1 - pct / 100)) * 10) / 10;
-            }
-          }
-        }
+        const originalPrice = parseOriginalPriceFromBlock(block, price);
 
         const discountAmountMatch = block.match(/<div class="discount_amount"[^>]*>([\s\S]*?)<\/div>/i);
         const discountAmountText = discountAmountMatch

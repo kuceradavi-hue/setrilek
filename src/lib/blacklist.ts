@@ -1,4 +1,4 @@
-import { INGREDIENT_LIST } from '../data/ingredients';
+import { NUTRITION_DB_LIST } from '../data/nutritionDb';
 import type { DietType, Ingredient } from '../types';
 
 /** Lowercase + odstranění diakritiky. */
@@ -102,17 +102,21 @@ export function blockingTerm(item: Matchable, blacklist: string[]): string | und
   return blacklist.find((term) => ingredientMatchesTerm(item, term));
 }
 
+const NORMALIZED_SYNONYMS: { ing: Ingredient; synonyms: string[] }[] = NUTRITION_DB_LIST.map((ing) => ({
+  ing,
+  synonyms: ing.synonyms.map(normalize).filter(Boolean),
+}));
+
 /**
- * Spáruje volný název (z letáku / LLM) se surovinou v databázi.
+ * Spáruje volný název (z letáku) se surovinou v databázi.
  * Vybírá nejdelší shodu synonyma, aby "kuřecí stehna" nevyhrálo nad "kuřecí prsa".
  */
 export function matchIngredient(name: string): Ingredient | undefined {
   const n = normalize(name);
   let best: { ing: Ingredient; len: number } | undefined;
-  for (const ing of INGREDIENT_LIST) {
-    for (const syn of ing.synonyms) {
-      const s = normalize(syn);
-      if (s && n.includes(s) && (!best || s.length > best.len)) best = { ing, len: s.length };
+  for (const entry of NORMALIZED_SYNONYMS) {
+    for (const s of entry.synonyms) {
+      if (n.includes(s) && (!best || s.length > best.len)) best = { ing: entry.ing, len: s.length };
     }
   }
   return best?.ing;

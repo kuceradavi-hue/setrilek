@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { startTransition, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { INGREDIENTS } from '../../data/ingredients';
 import { NUTRITION_DB } from '../../data/nutritionDb';
 import { RECIPES } from '../../data/recipes';
 import type { Deal, PlannedMeal, UserProfile } from '../../types';
@@ -104,7 +103,7 @@ export function RecipesView({
       if (q) {
         const matchName = r.name.toLowerCase().includes(q);
         const matchIng = r.ingredients.some((i) => {
-          const item = NUTRITION_DB[i.key] ?? INGREDIENTS[i.key];
+          const item = NUTRITION_DB[i.key];
           return item && item.name.toLowerCase().includes(q);
         });
         if (!matchName && !matchIng) return false;
@@ -302,7 +301,7 @@ export function RecipesView({
                   : 'Základní';
 
             const ingNames = r.ingredients
-              .map((i) => NUTRITION_DB[i.key]?.name ?? INGREDIENTS[i.key]?.name ?? i.key)
+              .map((i) => NUTRITION_DB[i.key]?.name ?? i.key)
               .join(', ');
 
             return (
@@ -318,7 +317,7 @@ export function RecipesView({
                   type="button"
                   onClick={() => {
                     haptic(6);
-                    setSelectedMealModal(recipeToPlannedMeal(r, deals));
+                    setSelectedMealModal(recipeToPlannedMeal(r, deals, profile.stores));
                   }}
                   aria-label={`${r.name}, ${TYPE_LABELS[r.type]}, ${num(n.kcal)} kcal. Otevřít recept`}
                   className="absolute inset-0 z-0 cursor-pointer rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-500)]"

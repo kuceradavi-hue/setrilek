@@ -37,13 +37,14 @@ export function PlanView({
   plan,
   profile,
   deals,
+  seed,
+  isActive = true,
   hidePantryStaples = false,
   onRegenerate,
   onSwapMeal,
   onToggleFavorite,
   onTogglePin,
   onToggleHide,
-  onProfile: _onProfile,
   onSelectStores,
   onResetFilters,
   onNavigateShopping,
@@ -54,13 +55,14 @@ export function PlanView({
   plan: MealPlan;
   profile: UserProfile;
   deals: Deal[];
+  seed: number;
+  isActive?: boolean;
   hidePantryStaples?: boolean;
   onRegenerate: () => void;
   onSwapMeal?: (dayNum: number, slot: MealSlot) => void;
   onToggleFavorite?: (recipeId: string) => void;
   onTogglePin?: (slot: MealSlot, recipeId: string) => void;
   onToggleHide?: (recipeId: string) => void;
-  onProfile?: (patch: Partial<UserProfile>) => void;
   onSelectStores?: (stores: string[]) => void;
   onResetFilters?: () => void;
   onNavigateShopping?: () => void;
@@ -315,7 +317,10 @@ export function PlanView({
         <BestStoreCard
           profile={profile}
           deals={deals}
+          seed={seed}
+          isActive={isActive}
           hidePantryStaples={hidePantryStaples}
+          activeShopSummary={shopSummary}
           onSelectStores={onSelectStores}
         />
       )}

@@ -116,7 +116,7 @@ export const NUTRITION_DB_LIST: NutritionItem[] = [
   item('vejce', 'Vejce', [140, 12.5, 0.7, 10], 83, 'dairy', 'protein_source', 600, ['vejce'], ['vejce m', 'vejce l', 'slepičí vejce', 'čerstvá vejce'], 60),
   item('tvaroh', 'Tvaroh polotučný', [105, 13, 3.5, 4.5], 99, 'dairy', 'protein_source', 250, ['laktóza', 'mléčné'], ['tvaroh', 'měkký tvaroh']),
   item('tvaroh_light', 'Tvaroh odtučněný', [68, 12, 4, 0.5], 99, 'dairy', 'protein_source', 250, ['laktóza', 'mléčné'], ['odtučněný tvaroh', 'tvaroh light']),
-  item('skyr', 'Skyr bílý', [63, 11, 4, 0.2], 119, 'dairy', 'protein_source', 400, ['laktóza', 'mléčné'], ['skyr', 'islandský jogurt', 'řecký jogurt', 'jogurt řecký', 'bílý jogurt', 'jogurt bílý']),
+  item('skyr', 'Skyr bílý', [63, 11, 4, 0.2], 119, 'dairy', 'protein_source', 400, ['laktóza', 'mléčné'], ['skyr', 'islandský jogurt', 'řecký jogurt', 'jogurt řecký']),
   item('cottage', 'Cottage sýr', [100, 12, 3, 4.5], 139, 'dairy', 'protein_source', 180, ['laktóza', 'mléčné'], ['cottage', 'cottage cheese', 'žervé']),
   item('eidam', 'Eidam 30 %', [260, 30, 1, 16], 179, 'dairy', 'protein_source', 200, ['laktóza', 'mléčné'], ['eidam', 'sýr eidam', 'gouda', 'ementál']),
   item('balkansky_syr', 'Balkánský sýr', [250, 14, 1.5, 21], 220, 'dairy', 'protein_source', 200, ['laktóza', 'mléčné'], ['balkánský sýr', 'feta', 'sýr feta']),
@@ -179,9 +179,3 @@ export const NUTRITION_DB_LIST: NutritionItem[] = [
 export const NUTRITION_DB: Record<string, NutritionItem> = Object.fromEntries(
   NUTRITION_DB_LIST.map((i) => [i.key, i]),
 );
-
-export function getNutritionItem(key: string): NutritionItem {
-  const found = NUTRITION_DB[key];
-  if (!found) throw new Error(`Neznámá surovina v nutriční databázi: ${key}`);
-  return found;
-}
