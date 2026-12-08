@@ -9,6 +9,7 @@ import { ThemeQuickToggle } from './components/ThemeSwitch';
 import { PlanView } from './components/views/PlanView';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useTheme } from './hooks/useTheme';
+import { trackAppVisitOnce, trackEvent } from './lib/analytics';
 import { cx } from './lib/format';
 import { haptic } from './lib/motion';
 import { formatDealsDateCs, getLatestDealsDate, sendDealsNotification } from './lib/notifications';
@@ -75,6 +76,7 @@ export default function App() {
     });
     setPageState((prev) => {
       if (prev === nextPage) return prev;
+      if (nextPage === 'shopping') trackEvent('shopping_opened');
       haptic(6);
       window.scrollTo({ top: 0, behavior: 'auto' });
       return nextPage;
@@ -130,6 +132,10 @@ export default function App() {
       setPage(targetPage);
     }
   };
+
+  useEffect(() => {
+    trackAppVisitOnce();
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.reduceMotion = reduceMotion ? 'true' : 'false';
@@ -243,6 +249,7 @@ export default function App() {
         delete cur[slot];
       } else {
         cur[slot] = recipeId;
+        trackEvent('meal_pinned', slot);
       }
       return { ...prev, pinnedRecipes: cur };
     });
@@ -351,6 +358,7 @@ export default function App() {
       }
       setPlan(nextPlan);
       setPage('plan');
+      trackEvent('plan_regenerated');
     } finally {
       generatingRef.current = false;
       setGenerating(false);
@@ -358,6 +366,7 @@ export default function App() {
   };
 
   const handleSwapMeal = (dayNum: number, slot: MealSlot) => {
+    trackEvent('meal_swapped', slot);
     setPlan((prevPlan) => {
       if (!prevPlan) return prevPlan;
       return swapMeal(prevPlan, dayNum, slot, profile, deals);

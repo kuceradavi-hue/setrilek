@@ -14,6 +14,7 @@ import {
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { Deal, MealPlan, MealSlot, UserProfile } from '../../types';
+import { trackEvent } from '../../lib/analytics';
 import { cx, czk, num } from '../../lib/format';
 import { springInterruptible, springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { buildPlanPdfHtml } from '../../lib/pdfExport';
@@ -204,7 +205,10 @@ export function PlanView({
           <button
             type="button"
             className="btn-ghost h-10 min-h-[40px] w-10 px-0 sm:w-auto sm:px-3.5 text-xs"
-            onClick={() => setPdfHtml(buildPlanPdfHtml(plan, profile, { shopSummary }))}
+            onClick={() => {
+              trackEvent('pdf_exported', 'plan');
+              setPdfHtml(buildPlanPdfHtml(plan, profile, { shopSummary }));
+            }}
             aria-label="Náhled a export receptů do PDF"
             title="Náhled a export receptů do PDF"
           >

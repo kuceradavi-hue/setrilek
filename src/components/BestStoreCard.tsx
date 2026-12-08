@@ -2,6 +2,7 @@ import { Check, ChevronDown, Store, Trophy } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useDeferredValue, useMemo, useState } from 'react';
 import type { Deal, UserProfile } from '../types';
+import { trackEvent } from '../lib/analytics';
 import { cx, czk } from '../lib/format';
 import { haptic, springInterruptible, useAppReducedMotion } from '../lib/motion';
 import { ALL_STORES, STORE_DOT } from '../lib/presets';
@@ -206,6 +207,7 @@ export function BestStoreCard({
                         type="button"
                         onClick={() => {
                           haptic(8);
+                          trackEvent('single_store_selected', row.store);
                           onSelectStores([row.store]);
                           setExpanded(false);
                         }}
@@ -238,6 +240,7 @@ export function BestStoreCard({
                   type="button"
                   onClick={() => {
                     haptic(6);
+                    trackEvent('single_store_selected', 'all');
                     onSelectStores(ALL_STORES);
                     setExpanded(false);
                   }}

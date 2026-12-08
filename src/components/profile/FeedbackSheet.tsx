@@ -1,6 +1,7 @@
 import { Check, Copy, ExternalLink, MessageSquarePlus, Share2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { UserProfile } from '../../types';
+import { trackEvent } from '../../lib/analytics';
 import { DIET_CONFIG } from '../../lib/blacklist';
 import { cx } from '../../lib/format';
 import { haptic } from '../../lib/motion';
@@ -30,6 +31,10 @@ export function FeedbackSheet({
   const [includeMeta, setIncludeMeta] = useState(true);
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    trackEvent('feedback_opened');
+  }, []);
+
   const activeKind = KINDS.find((k) => k.id === kind) ?? KINDS[0];
   const diagLine = `Šetřílek v1.0 · ${profile.days} dní · ${profile.persons} os. · ${DIET_CONFIG[profile.diet ?? 'omnivore'].label} · ${profile.dailyKcal} kcal · ${profile.stores.length} obchodů · ${dealsCount} slev`;
 
@@ -42,6 +47,7 @@ export function FeedbackSheet({
     haptic(8);
     try {
       await navigator.clipboard.writeText(buildText());
+      trackEvent('feedback_copied', kind);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2600);
     } catch {
@@ -57,6 +63,7 @@ export function FeedbackSheet({
           title: `Šetřílek – ${activeKind.label}`,
           text: buildText(),
         });
+        trackEvent('feedback_copied', kind);
         return;
       } catch {
         /* uživatel sdílení zrušil */

@@ -24,6 +24,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { ShopDepartment } from '../../data/nutritionDb';
+import { trackEvent } from '../../lib/analytics';
 import { cx, czk } from '../../lib/format';
 import { haptic, springInterruptible, springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { buildShoppingPdfHtml } from '../../lib/pdfExport';
@@ -232,6 +233,7 @@ export function ShoppingView({
   const copyList = async () => {
     try {
       await navigator.clipboard.writeText(shareText);
+      trackEvent('shopping_shared', 'copy');
       setCopied(true);
       const timerId = window.setTimeout(() => {
         timersRef.current.delete(timerId);
@@ -250,6 +252,7 @@ export function ShoppingView({
         title: 'Šetřílek – Nákupní seznam',
         text: shareText,
       });
+      trackEvent('shopping_shared', 'native');
       setShowShareSheet(false);
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
@@ -428,6 +431,7 @@ export function ShoppingView({
               <button
                 type="button"
                 onClick={() => {
+                  trackEvent('pdf_exported', 'shopping');
                   setShowShareSheet(false);
                   setPdfHtml(buildShoppingPdfHtml(summary, persons, Array.from(activeChecked)));
                 }}
