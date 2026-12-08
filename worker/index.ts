@@ -253,6 +253,11 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
+    if (url.hostname === 'www.setrilekapp.cz') {
+      url.hostname = 'setrilekapp.cz';
+      return Response.redirect(url.toString(), 301);
+    }
+
     if (url.pathname === '/api/e') {
       return handleTrackEvent(request, env, ctx);
     }

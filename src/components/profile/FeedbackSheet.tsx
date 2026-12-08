@@ -1,4 +1,4 @@
-import { Check, Copy, ExternalLink, MessageSquarePlus, Share2, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, Mail, MessageSquarePlus, Share2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { UserProfile } from '../../types';
 import { trackEvent } from '../../lib/analytics';
@@ -16,6 +16,7 @@ const KINDS: { id: FeedbackKind; label: string; placeholder: string }[] = [
 ];
 
 const GITHUB_ISSUES_URL = 'https://github.com/kuceradavi-hue/setrilek/issues/new';
+const SUPPORT_EMAIL = 'podpora@setrilekapp.cz';
 
 export function FeedbackSheet({
   profile,
@@ -76,6 +77,10 @@ export function FeedbackSheet({
     `[${activeKind.label}] ${message.trim().slice(0, 60) || 'Zpětná vazba'}`,
   )}&body=${encodeURIComponent(buildText())}`;
 
+  const mailtoHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
+    `Šetřílek – ${activeKind.label}`,
+  )}&body=${encodeURIComponent(buildText())}`;
+
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   return (
@@ -111,15 +116,24 @@ export function FeedbackSheet({
       bodyClassName="space-y-4 px-5 py-4"
       footer={
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3">
-          <a
-            href={githubHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
-          >
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Otevřít na GitHubu</span>
-          </a>
+          <div className="flex items-center gap-1">
+            <a
+              href={mailtoHref}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[var(--brand-700)] transition hover:opacity-80"
+            >
+              <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>E-mail</span>
+            </a>
+            <a
+              href={githubHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>GitHub</span>
+            </a>
+          </div>
 
           <div className="flex items-center gap-2">
             {canShare && (

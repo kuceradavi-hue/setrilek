@@ -79,10 +79,10 @@ export function LegalSheet({ onClose }: { onClose: () => void }) {
         <p>
           Máte dotaz nebo zpětnou vazbu k aplikaci? Napište nám na{' '}
           <a
-            href="mailto:podpora@setrilek.cz"
+            href="mailto:podpora@setrilekapp.cz"
             className="font-semibold text-[var(--brand-700)] underline underline-offset-2 hover:opacity-80"
           >
-            podpora@setrilek.cz
+            podpora@setrilekapp.cz
           </a>
           .
         </p>
