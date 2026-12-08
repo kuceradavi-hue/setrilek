@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import type { MealPlan, MealSlot, UserProfile } from '../../types';
+import type { Deal, MealPlan, MealSlot, UserProfile } from '../../types';
 import { cx, czk, num } from '../../lib/format';
 import { springInterruptible, springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { buildPlanPdfHtml } from '../../lib/pdfExport';
@@ -21,6 +21,7 @@ import { planSaleShare } from '../../lib/planner';
 import { resolveCookingMode, resolveMealPrepDays } from '../../lib/presets';
 import type { ShoppingSummary } from '../../lib/shopping';
 import { AnimatedNumber } from '../AnimatedNumber';
+import { BestStoreCard } from '../BestStoreCard';
 import { DaySummary } from '../DaySummary';
 import { SetrilekMascot } from '../DishMedallion';
 import { MealCard } from '../MealCard';
@@ -35,11 +36,15 @@ const CZECH_DAYS_SHORT = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
 export function PlanView({
   plan,
   profile,
+  deals,
+  hidePantryStaples = false,
   onRegenerate,
   onSwapMeal,
   onToggleFavorite,
+  onTogglePin,
   onToggleHide,
   onProfile: _onProfile,
+  onSelectStores,
   onResetFilters,
   onNavigateShopping,
   onNavigateProfile,
@@ -48,11 +53,15 @@ export function PlanView({
 }: {
   plan: MealPlan;
   profile: UserProfile;
+  deals: Deal[];
+  hidePantryStaples?: boolean;
   onRegenerate: () => void;
   onSwapMeal?: (dayNum: number, slot: MealSlot) => void;
   onToggleFavorite?: (recipeId: string) => void;
+  onTogglePin?: (slot: MealSlot, recipeId: string) => void;
   onToggleHide?: (recipeId: string) => void;
   onProfile?: (patch: Partial<UserProfile>) => void;
+  onSelectStores?: (stores: string[]) => void;
   onResetFilters?: () => void;
   onNavigateShopping?: () => void;
   onNavigateProfile?: () => void;
@@ -301,6 +310,16 @@ export function PlanView({
         </button>
       </div>
 
+      {/* Porovnání: Který 1 obchod je tento týden nejvýhodnější */}
+      {onSelectStores && !generating && (
+        <BestStoreCard
+          profile={profile}
+          deals={deals}
+          hidePantryStaples={hidePantryStaples}
+          onSelectStores={onSelectStores}
+        />
+      )}
+
       {/* Upozornění / validace */}
       {plan.issues.filter((i) => i.level !== 'info').length > 0 && (
         <div className="space-y-1.5 rounded-2xl bg-[var(--accent-amber-bg)] p-3.5 text-xs font-medium text-[var(--accent-amber-fg)] sm:text-sm">
@@ -469,6 +488,8 @@ export function PlanView({
                   persons={profile.persons}
                   isFavorite={favIds.has(meal.recipeId) || !!meal.isCustom || !!meal.isFavorite}
                   onToggleFavorite={onToggleFavorite}
+                  isPinned={profile.pinnedRecipes?.[meal.slot] === meal.recipeId}
+                  onTogglePin={onTogglePin ? () => onTogglePin(meal.slot, meal.recipeId) : undefined}
                   isHidden={hiddenIds.has(meal.recipeId)}
                   onToggleHide={onToggleHide}
                   onSwap={

@@ -35,6 +35,7 @@ export interface UserProfile {
   mealPrepDays?: 2 | 3 | 4 | 5; // Délka jedné meal prep várky ve dnech (výchozí 3)
   mealPrepSlots?: MealPrepSlot[]; // Chody zařazené do meal prepu
   favoriteRecipeIds?: string[]; // ID oblíbených receptů
+  pinnedRecipes?: Partial<Record<MealSlot, string>>; // Zamknuté stálice uživatele pro konkrétní chod (např. stejná snídaně každý den)
   customRecipes?: Recipe[]; // Vlastní oblíbená jídla přidaná uživatelem
   hiddenRecipeIds?: string[]; // ID receptů, které uživatel smazal / vyřadil z nabídky
   homeIngredients?: string[]; // Klíče surovin, které má uživatel zrovna doma

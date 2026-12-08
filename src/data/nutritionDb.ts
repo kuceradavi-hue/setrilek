@@ -99,12 +99,12 @@ function item(
 export const NUTRITION_DB_LIST: NutritionItem[] = [
   // ================= 🥩 MASO, RYBY A UZENINY =================
   item('kureci_prsa', 'Kuřecí prsa', [110, 23, 0, 1.5], 199, 'meat', 'protein_source', 500, ['maso', 'drůbež', 'kuřecí'], ['kuřecí prsní', 'kuřecí řízky', 'kuřecí filet']),
-  item('kureci_stehna', 'Kuřecí stehna bez kosti', [180, 18, 0, 12], 169, 'meat', 'protein_source', 600, ['maso', 'drůbež', 'kuřecí'], ['kuřecí stehna', 'kuřecí horní stehna']),
+  item('kureci_stehna', 'Kuřecí stehna bez kosti', [180, 18, 0, 12], 169, 'meat', 'protein_source', 600, ['maso', 'drůbež', 'kuřecí'], ['kuřecí stehna', 'kuřecí horní stehna', 'kuřecí stehenní', 'stehenní řízky', 'kuřecí čtvrtky']),
   item('kruti_prsa', 'Krůtí prsa', [105, 24, 0, 1], 249, 'meat', 'protein_source', 500, ['maso', 'drůbež'], ['krůtí prsní', 'krůtí řízky', 'krůtí maso']),
   item('hovezi_mlete', 'Hovězí mleté maso', [220, 19, 0, 16], 249, 'meat', 'protein_source', 500, ['maso', 'hovězí maso'], ['mleté hovězí', 'hovězí mleté', 'mleté maso hovězí']),
   item('mlete_mix', 'Mleté maso mix (hovězí a vepřové)', [250, 18, 0, 19], 179, 'meat', 'protein_source', 500, ['maso', 'hovězí maso', 'vepřové maso'], ['mleté maso mix', 'mix mleté maso', 'mleté vepřovo-hovězí', 'mleté maso směs', 'mělněné maso mix']),
   item('veprova_panenka', 'Vepřová panenka', [140, 21, 0, 6], 239, 'meat', 'protein_source', 600, ['maso', 'vepřové maso'], ['panenka']),
-  item('veprova_kyta', 'Vepřová kýta', [145, 21, 0, 6.5], 169, 'meat', 'protein_source', 600, ['maso', 'vepřové maso'], ['vepřová kýta', 'kýta', 'vepřová pečeně']),
+  item('veprova_kyta', 'Vepřová kýta', [145, 21, 0, 6.5], 169, 'meat', 'protein_source', 600, ['maso', 'vepřové maso'], ['vepřová kýta', 'kýta', 'vepřová pečeně', 'vepřová plec']),
   item('sunka', 'Šunka nejvyšší jakosti', [105, 19, 1, 2.5], 249, 'meat', 'protein_source', 100, ['maso', 'vepřové maso'], ['šunka', 'šunka nejvyšší jakosti', 'dušená šunka', 'krůtí šunka']),
   item('veprova_krkovice', 'Vepřová krkovice', [250, 17, 0, 20], 179, 'meat', 'protein_source', 1000, ['maso', 'vepřové maso'], ['krkovice']),
   item('losos', 'Losos filet', [200, 20, 0, 13], 549, 'meat', 'protein_source', 250, ['ryby'], ['losos', 'lososový filet']),
@@ -113,12 +113,12 @@ export const NUTRITION_DB_LIST: NutritionItem[] = [
   item('tunak', 'Tuňák ve vlastní šťávě', [115, 26, 0, 1], 260, 'meat', 'protein_source', 130, ['ryby'], ['tuňák']),
 
   // ================= 🧀 MLÉČNÉ VÝROBKY A VEJCE =================
-  item('vejce', 'Vejce', [140, 12.5, 0.7, 10], 83, 'dairy', 'protein_source', 600, ['vejce'], ['vejce m', 'vejce l', 'slepičí vejce'], 60),
+  item('vejce', 'Vejce', [140, 12.5, 0.7, 10], 83, 'dairy', 'protein_source', 600, ['vejce'], ['vejce m', 'vejce l', 'slepičí vejce', 'čerstvá vejce'], 60),
   item('tvaroh', 'Tvaroh polotučný', [105, 13, 3.5, 4.5], 99, 'dairy', 'protein_source', 250, ['laktóza', 'mléčné'], ['tvaroh', 'měkký tvaroh']),
   item('tvaroh_light', 'Tvaroh odtučněný', [68, 12, 4, 0.5], 99, 'dairy', 'protein_source', 250, ['laktóza', 'mléčné'], ['odtučněný tvaroh', 'tvaroh light']),
-  item('skyr', 'Skyr bílý', [63, 11, 4, 0.2], 119, 'dairy', 'protein_source', 400, ['laktóza', 'mléčné'], ['skyr', 'islandský jogurt', 'řecký jogurt', 'bílý jogurt']),
+  item('skyr', 'Skyr bílý', [63, 11, 4, 0.2], 119, 'dairy', 'protein_source', 400, ['laktóza', 'mléčné'], ['skyr', 'islandský jogurt', 'řecký jogurt', 'jogurt řecký', 'bílý jogurt', 'jogurt bílý']),
   item('cottage', 'Cottage sýr', [100, 12, 3, 4.5], 139, 'dairy', 'protein_source', 180, ['laktóza', 'mléčné'], ['cottage', 'cottage cheese', 'žervé']),
-  item('eidam', 'Eidam 30 %', [260, 30, 1, 16], 179, 'dairy', 'protein_source', 200, ['laktóza', 'mléčné'], ['eidam', 'sýr eidam', 'gouda']),
+  item('eidam', 'Eidam 30 %', [260, 30, 1, 16], 179, 'dairy', 'protein_source', 200, ['laktóza', 'mléčné'], ['eidam', 'sýr eidam', 'gouda', 'ementál']),
   item('balkansky_syr', 'Balkánský sýr', [250, 14, 1.5, 21], 220, 'dairy', 'protein_source', 200, ['laktóza', 'mléčné'], ['balkánský sýr', 'feta', 'sýr feta']),
   item('mleko', 'Mléko polotučné', [47, 3.4, 4.8, 1.5], 20, 'dairy', 'protein_source', 1000, ['laktóza', 'mléčné'], ['mléko', 'trvanlivé mléko']),
   item('maslo', 'Máslo', [740, 0.7, 0.6, 82], 280, 'dairy', 'fat_source', 250, ['laktóza', 'mléčné'], ['máslo', 'čerstvé máslo'], undefined, true),
@@ -127,7 +127,7 @@ export const NUTRITION_DB_LIST: NutritionItem[] = [
   item('sojove_mleko', 'Sójový nápoj neslazený', [33, 3.3, 1.2, 1.8], 30, 'dairy', 'protein_source', 1000, ['sója'], ['sójový nápoj', 'sójové mléko']),
 
   // ================= 🍞 PEČIVO =================
-  item('chleb', 'Žitný chléb', [240, 8, 45, 2], 70, 'bakery', 'carb_side', 500, ['lepek'], ['chléb', 'žitný chléb', 'kváskový chléb']),
+  item('chleb', 'Žitný chléb', [240, 8, 45, 2], 70, 'bakery', 'carb_side', 500, ['lepek'], ['chléb', 'žitný chléb', 'kváskový chléb', 'toustový chléb', 'celozrnný chléb', 'kaiserka cereální', 'kaiserka', 'bageta']),
   item('tortilla', 'Pšeničná tortilla', [310, 8, 52, 7.5], 120, 'bakery', 'carb_side', 350, ['lepek'], ['tortilla', 'tortilly', 'wrap'], 60),
 
   // ================= 🍏 OVOCE A ZELENINA =================
@@ -148,11 +148,11 @@ export const NUTRITION_DB_LIST: NutritionItem[] = [
   item('koriandr', 'Koriandr čerstvý', [23, 2.1, 3.7, 0.5], 600, 'veg', 'veg', 30, ['koriandr', 'bylinky'], ['koriandr']),
   item('banan', 'Banán', [89, 1.1, 23, 0.3], 32, 'veg', 'veg', 1000, [], ['banány', 'banán'], 120),
   item('jablko', 'Jablko', [52, 0.3, 14, 0.2], 35, 'veg', 'veg', 1000, [], ['jablka', 'jablko'], 150),
-  item('boruvky', 'Borůvky (mražené)', [57, 0.7, 14, 0.3], 230, 'veg', 'veg', 300, [], ['borůvky', 'lesní ovoce']),
+  item('boruvky', 'Borůvky (mražené)', [57, 0.7, 14, 0.3], 230, 'veg', 'veg', 300, [], ['borůvky', 'lesní ovoce', 'jahody', 'maliny']),
   item('avokado', 'Avokádo', [160, 2, 9, 15], 180, 'veg', 'fat_source', 170, [], ['avokádo'], 150),
 
   // ================= 🥫 TRVANLIVÉ POTRAVINY A SPÍŽ =================
-  item('ryze', 'Rýže basmati', [350, 7.5, 78, 0.6], 70, 'pantry', 'carb_side', 1000, [], ['rýže', 'rýže jasmínová', 'basmati']),
+  item('ryze', 'Rýže basmati', [350, 7.5, 78, 0.6], 70, 'pantry', 'carb_side', 1000, [], ['rýže', 'rýže jasmínová', 'rýže dlouhozrnná', 'rýže parboiled', 'basmati']),
   item('testoviny', 'Těstoviny semolinové', [355, 12, 72, 1.5], 50, 'pantry', 'carb_side', 500, ['lepek'], ['těstoviny', 'penne', 'špagety', 'fusilli']),
   item('celozrnne_testoviny', 'Celozrnné těstoviny', [345, 13, 66, 2.5], 65, 'pantry', 'carb_side', 500, ['lepek'], ['celozrnné těstoviny', 'těstoviny']),
   item('ryzove_nudle', 'Rýžové nudle', [355, 6, 81, 0.5], 140, 'pantry', 'carb_side', 250, [], ['rýžové nudle', 'nudle rýžové']),

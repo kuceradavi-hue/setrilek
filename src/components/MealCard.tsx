@@ -1,8 +1,8 @@
-import { ChevronRight, Clock, RotateCcw, Tag } from 'lucide-react';
+import { ChevronRight, Clock, Pin, RotateCcw, Tag } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import type { PlannedMeal } from '../types';
-import { czk, num } from '../lib/format';
+import { cx, czk, num } from '../lib/format';
 import { haptic, springInterruptible, springSnappy, useAppReducedMotion } from '../lib/motion';
 import { DishMedallion } from './DishMedallion';
 import { FavoriteHeart } from './FavoriteHeart';
@@ -14,6 +14,8 @@ export function MealCard({
   persons,
   isFavorite,
   onToggleFavorite,
+  isPinned,
+  onTogglePin,
   isHidden,
   onToggleHide,
   onSwap,
@@ -23,6 +25,8 @@ export function MealCard({
   persons: number;
   isFavorite?: boolean;
   onToggleFavorite?: (recipeId: string) => void;
+  isPinned?: boolean;
+  onTogglePin?: () => void;
   isHidden?: boolean;
   onToggleHide?: (recipeId: string) => void;
   onSwap?: () => void;
@@ -106,14 +110,46 @@ export function MealCard({
                 </div>
               </div>
 
-              {onToggleFavorite && (
-                <div className="pointer-events-auto relative z-20 shrink-0">
-                  <FavoriteHeart
-                    active={fav}
-                    onToggle={() => onToggleFavorite(meal.recipeId)}
-                    className="h-9 w-9"
-                    label={{ on: 'Odebrat z oblíbených jídel', off: 'Přidat do oblíbených jídel' }}
-                  />
+              {(onTogglePin || onToggleFavorite) && (
+                <div className="pointer-events-auto relative z-20 flex shrink-0 items-center gap-1">
+                  {onTogglePin && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        haptic(8);
+                        onTogglePin();
+                      }}
+                      aria-pressed={Boolean(isPinned)}
+                      aria-label={
+                        isPinned
+                          ? `Odepnout stálici pro ${meal.slotLabel}`
+                          : `Zamknout jako stálou volbu pro ${meal.slotLabel} na celý týden`
+                      }
+                      title={
+                        isPinned
+                          ? 'Stálice zamknuta pro celý týden (klepnutím odepneš)'
+                          : `Zamknout jako stálou volbu pro ${meal.slotLabel} na celý týden`
+                      }
+                      className={cx(
+                        'inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-full transition-[background-color,color,transform] duration-150 active:scale-90',
+                        isPinned
+                          ? 'bg-[var(--gold-soft)] px-2.5 text-[11px] font-bold text-[var(--gold-text)]'
+                          : 'w-9 bg-[var(--bg-subtle)] text-[var(--text-faint)] hover:text-[var(--gold-text)]',
+                      )}
+                    >
+                      <Pin className={cx('h-3.5 w-3.5 shrink-0', isPinned && 'fill-current')} aria-hidden="true" />
+                      {isPinned && <span>Stálice</span>}
+                    </button>
+                  )}
+                  {onToggleFavorite && (
+                    <FavoriteHeart
+                      active={fav}
+                      onToggle={() => onToggleFavorite(meal.recipeId)}
+                      className="h-9 w-9"
+                      label={{ on: 'Odebrat z oblíbených jídel', off: 'Přidat do oblíbených jídel' }}
+                    />
+                  )}
                 </div>
               )}
             </div>

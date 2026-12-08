@@ -93,6 +93,7 @@ export function buildDealIndex(deals: Deal[], stores?: string[]): Map<string, De
   const idx = new Map<string, Deal>();
   for (const rawDeal of allowedDeals) {
     if (!rawDeal.ingredientKey || !NUTRITION_DB[rawDeal.ingredientKey]) continue;
+    const dbItem = NUTRITION_DB[rawDeal.ingredientKey];
     // Pokud leták obsahuje obří 5kg/10kg pytel (např. brambory 10 kg), přepočteme na běžné 2kg balení
     const d: Deal =
       rawDeal.packGrams > 2500
@@ -106,6 +107,10 @@ export function buildDealIndex(deals: Deal[], stores?: string[]): Map<string, De
             unitLabel: '2 kg',
           }
         : rawDeal;
+    // Ochrana proti „falešným akcím“: položka dražší než 115 % běžné regálové ceny nepatří mezi slevy
+    if (dbItem.pricePerKg > 0 && (d.price / d.packGrams) * 1000 > dbItem.pricePerKg * 1.15) {
+      continue;
+    }
     const cur = idx.get(d.ingredientKey!);
     if (!cur || d.price / d.packGrams < cur.price / cur.packGrams) idx.set(d.ingredientKey!, d);
   }
@@ -589,9 +594,12 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
   let previousLunchMeal: PlannedMeal | undefined;
   let activeMealPrepBlock: Partial<Record<MealSlot, { meal: PlannedMeal; startDay: number; batchSize: number }>> = {};
 
+  const pinnedRecipes = profile.pinnedRecipes ?? {};
+
   for (let d = 1; d <= profile.days; d++) {
     const chosen: (Recipe | undefined)[] = slots.map(() => undefined);
     const usedToday = new Set<string>();
+    const pinnedSlotSet = new Set<MealSlot>();
 
     const blockStartDay = Math.floor((d - 1) / mealPrepDays) * mealPrepDays + 1;
     const dayInBlock = d - blockStartDay + 1;
@@ -615,6 +623,21 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
     slots.forEach(({ slot }, i) => {
       if (isFixedSlot(slot)) {
         return;
+      }
+
+      // Uživatelem zamknutá stálice pro tento chod (např. stejná snídaně/svačina každý den)
+      const pinnedId = pinnedRecipes[slot];
+      if (pinnedId) {
+        const pinnedRecipe = recipes.find((r) => r.id === pinnedId);
+        if (pinnedRecipe) {
+          chosen[i] = pinnedRecipe;
+          usedToday.add(pinnedRecipe.id);
+          pinnedSlotSet.add(slot);
+          for (const ing of pinnedRecipe.ingredients) {
+            if (isMeatKey(ing.key)) chosenMeats.add(ing.key);
+          }
+          return;
+        }
       }
 
       const candidates = recipes.filter((r) => r.type === slotType(slot) && !usedToday.has(r.id));
@@ -671,7 +694,8 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
       for (const { i, ps } of order) {
         const curSlot = slots[i].slot;
         if (isFixedSlot(curSlot)) continue;
-        // Nepřepisuj oblíbené nebo vlastní jídlo uživatele
+        // Nepřepisuj zamknutou stálici, oblíbené nebo vlastní jídlo uživatele
+        if (pinnedSlotSet.has(curSlot)) continue;
         if (chosen[i] && (favSet.has(chosen[i]!.id) || chosen[i]!.isCustom)) continue;
         const rawAltPool = recipes.filter(
           (r) => r.type === slotType(curSlot) && !usedToday.has(r.id) && (pshare.get(r.id) ?? 0) > ps + 0.01,

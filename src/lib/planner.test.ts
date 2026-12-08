@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { RECIPES } from '../data/recipes';
-import { SEED_DEALS } from '../data/seedDeals';
+import { SEED_DEALS, enrichLiveDeal, matchDealIngredientKey } from '../data/seedDeals';
 import { INGREDIENTS } from '../data/ingredients';
 import type { UserProfile } from '../types';
 import { DIET_CONFIG, QUICK_BLACKLIST, isBlacklisted, matchIngredient } from './blacklist';
-import { generateMealPlan, isRecipeAllowed, recipeNutrition, swapMeal, validatePlan } from './planner';
+import { buildDealIndex, generateMealPlan, isRecipeAllowed, recipeNutrition, swapMeal, validatePlan } from './planner';
+import { rankSingleStores } from './storeOptimizer';
 import { DEFAULT_PROFILE, GOAL_PRESETS } from './presets';
 import {
   addCheckedLeftoversToStock,
@@ -759,5 +760,73 @@ describe('nákupní seznam & prompt', () => {
       expect(seen.has(key)).toBe(false);
       seen.add(key);
     }
+  });
+
+  it('živé slevy z Kupi.cz neobsahují smyšlené seed-* položky, párují rozšířená synonyma a odmítají falešné akce', () => {
+    // 1. Žádné staré ručně napsané seed-lidl-* položky nemají přepisovat živé Kupi.cz akce
+    expect(SEED_DEALS.length).toBeGreaterThan(20);
+    expect(SEED_DEALS.every((d) => !d.id.startsWith('seed-'))).toBe(true);
+
+    // 2. Nová česká synonyma spárují reálné položky z Kupi.cz
+    expect(matchDealIngredientKey('Kuřecí stehenní řízky')).toBe('kureci_stehna');
+    expect(matchDealIngredientKey('Vepřová plec bez kosti')).toBe('veprova_kyta');
+    expect(matchDealIngredientKey('Kaiserka cereální')).toBe('chleb');
+
+    // 3. enrichLiveDeal dopočítá férovou referenční původní cenu u levnější akce a nepustí >60% přestřel
+    const cheapChicken = enrichLiveDeal({
+      id: 't1',
+      store: 'Lidl',
+      name: 'Kuřecí prsní řízky',
+      price: 129,
+      packGrams: 1000,
+      unitLabel: '1 kg',
+      nutritionCategory: 'bílkoviny',
+      source: 'seed',
+    });
+    expect(cheapChicken.ingredientKey).toBe('kureci_prsa');
+    expect(cheapChicken.originalPrice).toBe(199);
+
+    // 4. buildDealIndex odmítne předraženou „falešnou akci“ (>115 % běžné ceny)
+    const fakeOverpriced = buildDealIndex([
+      {
+        id: 'fake-1',
+        store: 'Lidl',
+        name: 'Kuřecí prsa BIO luxus',
+        ingredientKey: 'kureci_prsa',
+        price: 399,
+        packGrams: 1000,
+        unitLabel: '1 kg',
+        nutritionCategory: 'bílkoviny',
+        source: 'seed',
+      },
+    ]);
+    expect(fakeOverpriced.has('kureci_prsa')).toBe(false);
+  });
+
+  it('zamknutá stálice (pinnedRecipes) zůstane na vybraném chodu po celý týden a sedí kalorie', () => {
+    const breakfastRecipe = RECIPES.find((r) => r.type === 'breakfast')!;
+    const pinnedProfile: UserProfile = {
+      ...base,
+      days: 5,
+      pinnedRecipes: { breakfast: breakfastRecipe.id },
+    };
+    const plan = generateMealPlan(pinnedProfile, SEED_DEALS, { seed: 42 });
+    expect(plan.days).toHaveLength(5);
+    expect(plan.issues.filter((i) => i.level === 'error')).toEqual([]);
+    for (const day of plan.days) {
+      const bf = day.meals.find((m) => m.slot === 'breakfast');
+      expect(bf?.recipeId).toBe(breakfastRecipe.id);
+    }
+  });
+
+  it('rankSingleStores seřadí supermarkety od nejlevnějšího jednoho nákupu s reálnou úsporou', () => {
+    const ranking = rankSingleStores({ ...base, days: 5 }, SEED_DEALS, { seed: 101 });
+    expect(ranking.length).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < ranking.length; i++) {
+      expect(ranking[i].total).toBeGreaterThanOrEqual(ranking[i - 1].total);
+    }
+    expect(ranking[0].total).toBeGreaterThan(0);
+    expect(ranking[0].savingsVsWorst).toBeGreaterThanOrEqual(0);
+    expect(ranking[0].dealItemsCount).toBeGreaterThan(0);
   });
 });

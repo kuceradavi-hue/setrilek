@@ -46,6 +46,22 @@ function getInitialPage(): Page {
   }
 }
 
+function getInitialDeals(): Deal[] {
+  try {
+    const legacy = window.localStorage.getItem('setrilek:deals:v8');
+    if (legacy) {
+      const parsed = JSON.parse(legacy);
+      if (Array.isArray(parsed)) {
+        const uploaded = parsed.filter((d): d is Deal => d && typeof d === 'object' && d.source === 'upload');
+        if (uploaded.length > 0) return [...SEED_DEALS, ...uploaded];
+      }
+    }
+  } catch {
+    /* ignore legacy read errors */
+  }
+  return SEED_DEALS;
+}
+
 export default function App() {
   const [page, setPageState] = useState<Page>(getInitialPage);
   const [mountedPages, setMountedPages] = useState<Set<Page>>(() => new Set([page]));
@@ -67,7 +83,7 @@ export default function App() {
   };
 
   const [profile, setProfile] = useLocalStorage<UserProfile>('setrilek:profile:v8', DEFAULT_PROFILE);
-  const [deals, setDeals, resetDeals] = useLocalStorage<Deal[]>('setrilek:deals:v8', SEED_DEALS);
+  const [deals, setDeals, resetDeals] = useLocalStorage<Deal[]>('setrilek:deals:v9', getInitialDeals);
   const [checkedKeys, setCheckedKeys] = useLocalStorage<string[]>('setrilek:checked_shopping:v8', []);
   const [appliedLeftoverKeys, setAppliedLeftoverKeys] = useLocalStorage<string[]>('setrilek:applied_leftovers:v1', []);
   const [boughtOverrides, setBoughtOverrides] = useLocalStorage<Record<string, number>>('setrilek:bought_overrides:v1', {});
@@ -155,6 +171,7 @@ export default function App() {
         homeIngredients: profile.homeIngredients,
         homeStock: profile.homeStock,
         hiddenRecipeIds: profile.hiddenRecipeIds,
+        pinnedRecipes: profile.pinnedRecipes,
         customRecipes: profile.customRecipes,
         deals,
       }),
@@ -174,6 +191,7 @@ export default function App() {
       profile.homeIngredients,
       profile.homeStock,
       profile.hiddenRecipeIds,
+      profile.pinnedRecipes,
       profile.customRecipes,
       deals,
     ],
@@ -216,6 +234,18 @@ export default function App() {
       const cur = prev.hiddenRecipeIds ?? [];
       const next = cur.includes(recipeId) ? cur.filter((id) => id !== recipeId) : [...cur, recipeId];
       return { ...prev, hiddenRecipeIds: next };
+    });
+  };
+
+  const handleTogglePinRecipe = (slot: MealSlot, recipeId: string) => {
+    setProfile((prev) => {
+      const cur = { ...(prev.pinnedRecipes ?? {}) };
+      if (cur[slot] === recipeId) {
+        delete cur[slot];
+      } else {
+        cur[slot] = recipeId;
+      }
+      return { ...prev, pinnedRecipes: cur };
     });
   };
 
@@ -449,11 +479,15 @@ export default function App() {
               <PlanView
                 plan={plan}
                 profile={profile}
+                deals={deals}
+                hidePantryStaples={hidePantryStaples}
                 onRegenerate={() => void handleGenerate()}
                 onSwapMeal={handleSwapMeal}
                 onToggleFavorite={handleToggleFavorite}
+                onTogglePin={handleTogglePinRecipe}
                 onToggleHide={handleToggleHideRecipe}
                 onProfile={updateProfile}
+                onSelectStores={(stores) => updateProfile({ stores })}
                 onResetFilters={handleResetFilters}
                 onNavigateShopping={() => setPage('shopping')}
                 onNavigateProfile={() => {

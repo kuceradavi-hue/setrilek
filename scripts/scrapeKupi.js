@@ -198,6 +198,14 @@ export async function scrapeKupi() {
         if (origMatch) {
           const orig = parseFloat(origMatch[1].replace(/\s/g, '').replace(',', '.'));
           if (Number.isFinite(orig) && orig > price) originalPrice = orig;
+        } else {
+          const pctMatch = block.match(/class="[^"]*discount_percentage[^"]*"[^>]*>[\s\S]*?-\s*(\d{1,2})\s*%/i);
+          if (pctMatch) {
+            const pct = parseInt(pctMatch[1], 10);
+            if (pct >= 5 && pct <= 75) {
+              originalPrice = Math.round((price / (1 - pct / 100)) * 10) / 10;
+            }
+          }
         }
 
         const discountAmountMatch = block.match(/<div class="discount_amount"[^>]*>([\s\S]*?)<\/div>/i);
