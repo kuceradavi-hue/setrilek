@@ -7,6 +7,7 @@ import {
   Flame,
   Heart,
   Leaf,
+  MessageSquarePlus,
   PackageCheck,
   Plus,
   Scale,
@@ -44,6 +45,7 @@ import { DishMedallion, SetrilekMascot } from '../DishMedallion';
 import { TagInput } from '../TagInput';
 import { ThemeSegmented } from '../ThemeSwitch';
 import { CustomRecipeForm } from '../profile/CustomRecipeForm';
+import { FeedbackSheet } from '../profile/FeedbackSheet';
 import { HomeStockSection } from '../profile/HomeStockSection';
 import { LegalSheet } from '../profile/LegalSheet';
 
@@ -129,6 +131,7 @@ export function ProfileView({
 
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [showLegal, setShowLegal] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
   const [notifyStatusMsg, setNotifyStatusMsg] = useState<string | null>(null);
 
   const toggleFav = (recipeId: string) => {
@@ -876,8 +879,17 @@ export function ProfileView({
         </button>
       </div>
 
-      {/* Právní minimum a verze aplikace */}
-      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-1 pb-2 text-center">
+      {/* Zpětná vazba, právní minimum a verze aplikace */}
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-1 pb-2 text-center">
+        <button
+          type="button"
+          onClick={() => setShowFeedback(true)}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-main)] touch-manipulation transition hover:opacity-85 active:scale-95"
+        >
+          <MessageSquarePlus className="h-3.5 w-3.5 shrink-0 text-[var(--brand-700)]" aria-hidden="true" />
+          <span>Napsat zpětnou vazbu</span>
+        </button>
+
         <button
           type="button"
           onClick={() => setShowLegal(true)}
@@ -892,6 +904,11 @@ export function ProfileView({
         </button>
       </div>
 
+      <AnimatePresence>
+        {showFeedback && (
+          <FeedbackSheet profile={profile} dealsCount={deals.length} onClose={() => setShowFeedback(false)} />
+        )}
+      </AnimatePresence>
       <AnimatePresence>{showLegal && <LegalSheet onClose={() => setShowLegal(false)} />}</AnimatePresence>
     </div>
   );

@@ -137,17 +137,17 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
               </button>
               <button
                 type="button"
-                onClick={() => finish('plan')}
+                onClick={() => finish('profile')}
                 className="btn-ghost min-h-[46px] flex-1 rounded-full px-4 text-sm font-medium touch-manipulation"
               >
-                Jídelníček
+                Upravit profil
               </button>
               <button
                 type="button"
-                onClick={() => finish('profile')}
+                onClick={() => finish('plan')}
                 className="btn-primary min-h-[46px] flex-[1.35] rounded-full px-5 text-sm font-semibold touch-manipulation"
               >
-                Nastavit profil
+                Zobrazit jídelníček
               </button>
             </div>
           )}

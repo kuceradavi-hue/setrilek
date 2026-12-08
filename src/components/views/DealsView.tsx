@@ -1,4 +1,4 @@
-import { CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import kupiDealsData from '../../data/kupiDeals.json';
@@ -39,16 +39,21 @@ export function DealsView({
     };
   }, []);
 
-  const updatedLabel = useMemo(() => {
+  const { updatedLabel, isStale } = useMemo(() => {
     const firstWithDate =
       deals.find((d) => d.updatedAt) ??
       (kupiDealsData as Deal[]).find((d) => d.updatedAt) ??
       (kupiDealsData as Deal[]).find((d) => d.validUntil) ??
       deals[0];
     const iso = firstWithDate?.updatedAt ?? firstWithDate?.validUntil;
-    if (!iso) return 'aktuálně';
+    if (!iso) return { updatedLabel: 'aktuálně', isStale: false };
     const parsed = new Date(`${iso}T12:00:00`);
-    return Number.isNaN(parsed.getTime()) ? iso : parsed.toLocaleDateString('cs-CZ');
+    if (Number.isNaN(parsed.getTime())) return { updatedLabel: iso, isStale: false };
+    const ageDays = (Date.now() - parsed.getTime()) / (1000 * 60 * 60 * 24);
+    return {
+      updatedLabel: parsed.toLocaleDateString('cs-CZ'),
+      isStale: ageDays > 10,
+    };
   }, [deals]);
 
   const handleRefresh = () => {
@@ -94,6 +99,16 @@ export function DealsView({
           <span>Obnovit slevy</span>
         </button>
       </div>
+
+      {isStale && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-[22px] bg-[var(--accent-amber-bg)] px-4 py-3 text-xs font-medium text-[var(--accent-amber-fg)] sm:text-sm"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Letáky jsou starší než 10 dní — zkus klepnout na Obnovit slevy.</span>
+        </div>
+      )}
 
       <AnimatePresence>
         {feedback && (

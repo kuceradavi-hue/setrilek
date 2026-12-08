@@ -37,14 +37,6 @@ const OnboardingModal = lazy(() =>
   import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
 );
 
-function getInitialPage(): Page {
-  try {
-    return window.localStorage.getItem('setrilek:profile:v8') !== null ? 'plan' : 'profile';
-  } catch {
-    return 'profile';
-  }
-}
-
 export function migrateLegacyDeals(
   storage: Pick<Storage, 'getItem' | 'removeItem'> | undefined = typeof window !== 'undefined' ? window.localStorage : undefined,
 ): Deal[] {
@@ -70,7 +62,7 @@ export function migrateLegacyDeals(
 const isDealArray = (v: unknown): v is Deal[] => Array.isArray(v);
 
 export default function App() {
-  const [page, setPageState] = useState<Page>(getInitialPage);
+  const [page, setPageState] = useState<Page>('plan');
   const [mountedPages, setMountedPages] = useState<Set<Page>>(() => new Set([page]));
   const { mode: themeMode, setMode: setThemeMode, resolvedTheme, toggleComfort } = useTheme();
 
