@@ -6,8 +6,8 @@ import {
   Tag,
   X,
 } from 'lucide-react';
-import { motion, type PanInfo } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { animate, motion, useMotionValue, type AnimationPlaybackControls, type PanInfo } from 'motion/react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Page } from './Sidebar';
 import { BrandMark, DishMedallion } from './DishMedallion';
 import { Sheet } from './Sheet';
@@ -22,38 +22,94 @@ const TOTAL_STEPS = 3;
 
 export function OnboardingModal({ onFinish }: OnboardingModalProps) {
   const [step, setStep] = useState(0);
-  const [direction, setDirection] = useState(1);
+  const [slideWidth, setSlideWidth] = useState(0);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const animRef = useRef<AnimationPlaybackControls | null>(null);
+  const x = useMotionValue(0);
   const reduced = useAppReducedMotion();
+
+  useLayoutEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w > 0) setSlideWidth(w);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const snapToStep = (targetStep: number, velocity = 0, immediate = false) => {
+    animRef.current?.stop();
+    animRef.current = null;
+    if (slideWidth <= 0) return;
+    const targetX = -targetStep * slideWidth;
+    if (immediate || reduced) {
+      x.set(targetX);
+      return;
+    }
+    animRef.current = animate(x, targetX, {
+      type: 'spring',
+      stiffness: 280,
+      damping: 32,
+      mass: 0.85,
+      velocity,
+    });
+  };
+
+  useEffect(() => () => animRef.current?.stop(), []);
+
+  const prevWidthRef = useRef(0);
+  useEffect(() => {
+    if (slideWidth <= 0) return;
+    const resized = prevWidthRef.current !== slideWidth;
+    prevWidthRef.current = slideWidth;
+    if (resized) {
+      x.set(-step * slideWidth);
+    }
+  }, [slideWidth, step, x]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') {
-        setDirection(1);
-        setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1));
+        setStep((s) => {
+          const next = Math.min(TOTAL_STEPS - 1, s + 1);
+          if (next !== s) snapToStep(next);
+          return next;
+        });
       } else if (e.key === 'ArrowLeft') {
-        setDirection(-1);
-        setStep((s) => Math.max(0, s - 1));
+        setStep((s) => {
+          const next = Math.max(0, s - 1);
+          if (next !== s) snapToStep(next);
+          return next;
+        });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slideWidth, reduced]);
 
-  const goTo = (next: number) => {
+  const goTo = (next: number, velocity = 0) => {
     const clamped = Math.max(0, Math.min(TOTAL_STEPS - 1, next));
-    if (clamped === step) return;
-    haptic(6);
-    setDirection(clamped > step ? 1 : -1);
-    setStep(clamped);
+    if (clamped !== step) {
+      haptic(6);
+      setStep(clamped);
+    }
+    snapToStep(clamped, velocity);
   };
 
   const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    const swipedLeft = info.offset.x < -50 || info.velocity.x < -300;
-    const swipedRight = info.offset.x > 50 || info.velocity.x > 300;
-    if (swipedLeft && step < TOTAL_STEPS - 1) {
-      goTo(step + 1);
-    } else if (swipedRight && step > 0) {
-      goTo(step - 1);
+    const threshold = Math.max(44, slideWidth * 0.18);
+    if (info.offset.x < -threshold || info.velocity.x < -260) {
+      goTo(step + 1, info.velocity.x);
+    } else if (info.offset.x > threshold || info.velocity.x > 260) {
+      goTo(step - 1, info.velocity.x);
+    } else {
+      snapToStep(step, info.velocity.x);
     }
   };
 
@@ -67,7 +123,7 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
       onClose={() => finish()}
       labelledBy="onboarding-title"
       maxWidthClass="md:max-w-lg"
-      bodyClassName="overflow-x-hidden px-6 pt-2 pb-5 sm:px-8 sm:pt-3 sm:pb-6"
+      bodyClassName="overflow-x-hidden px-0 pt-2 pb-5 sm:pt-3 sm:pb-6"
       header={
         <header className="flex items-center justify-between gap-3 px-6 pt-3 pb-1 sm:px-8 sm:pt-5">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -170,21 +226,22 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
         </footer>
       }
     >
-      <motion.div
-        key={step}
-        drag="x"
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.18}
-        dragDirectionLock
-        onDragEnd={handleDragEnd}
-        style={{ touchAction: 'pan-y' }}
-        className="cursor-grab select-none active:cursor-grabbing"
-        initial={reduced ? false : { opacity: 0, x: direction * 20 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: reduced ? 0 : 0.16, ease: 'easeOut' }}
-      >
-        {step === 0 && (
-          <div>
+      <div ref={viewportRef} className="w-full overflow-hidden">
+        <motion.div
+          drag={slideWidth > 0 ? 'x' : false}
+          dragConstraints={{ left: -(TOTAL_STEPS - 1) * slideWidth, right: 0 }}
+          dragElastic={0.14}
+          dragMomentum={false}
+          dragDirectionLock
+          onDragStart={() => {
+            animRef.current?.stop();
+            animRef.current = null;
+          }}
+          onDragEnd={handleDragEnd}
+          style={{ x, touchAction: 'pan-y' }}
+          className="flex cursor-grab select-none will-change-transform active:cursor-grabbing"
+        >
+          <div className="w-full shrink-0 px-6 sm:px-8" aria-hidden={step !== 0}>
             <div className="rounded-[26px] bg-[var(--bg-subtle)] p-5 sm:p-6 space-y-3">
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="rounded-2xl bg-[var(--bg-card)] px-3.5 py-3 shadow-xs ring-1 ring-[var(--border-hairline)]">
@@ -230,7 +287,7 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
               <p className="text-xs font-semibold text-[var(--brand-700)] tabular-nums">
                 Krok 1 z 3 · Akční letáky
               </p>
-              <h2 id="onboarding-title" className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-[22px]">
+              <h2 id={step === 0 ? 'onboarding-title' : undefined} className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-[22px]">
                 Jídelníček poskládaný ze slev
               </h2>
               <p className="text-[15px] leading-[1.6] text-[var(--text-muted)]">
@@ -239,10 +296,8 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
               </p>
             </div>
           </div>
-        )}
 
-        {step === 1 && (
-          <div>
+          <div className="w-full shrink-0 px-6 sm:px-8" aria-hidden={step !== 1}>
             <div className="rounded-[26px] bg-[var(--bg-subtle)] p-5 sm:p-6 space-y-3.5">
               <div className="rounded-2xl bg-[var(--bg-card)] px-4 py-3.5 shadow-xs ring-1 ring-[var(--border-hairline)] space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
@@ -275,7 +330,7 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
               <p className="text-xs font-semibold text-[var(--brand-700)] tabular-nums">
                 Krok 2 z 3 · Osobní profil
               </p>
-              <h2 id="onboarding-title" className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-[22px]">
+              <h2 id={step === 1 ? 'onboarding-title' : undefined} className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-[22px]">
                 Vše si nastavíte podle sebe
               </h2>
               <p className="text-[15px] leading-[1.6] text-[var(--text-muted)]">
@@ -284,10 +339,8 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
               </p>
             </div>
           </div>
-        )}
 
-        {step === 2 && (
-          <div>
+          <div className="w-full shrink-0 px-6 sm:px-8" aria-hidden={step !== 2}>
             <div className="rounded-[26px] bg-[var(--bg-subtle)] p-5 sm:p-6 space-y-3">
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-card)] px-4 py-3.5 shadow-xs ring-1 ring-[var(--border-hairline)]">
                 <div className="flex min-w-0 items-center gap-3">
@@ -323,7 +376,7 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
               <p className="text-xs font-semibold text-[var(--brand-700)] tabular-nums">
                 Krok 3 z 3 · Úpravy a nákup
               </p>
-              <h2 id="onboarding-title" className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-[22px]">
+              <h2 id={step === 2 ? 'onboarding-title' : undefined} className="text-xl font-bold tracking-tight text-[var(--text-main)] sm:text-[22px]">
                 Snadná výměna i hotový nákup
               </h2>
               <p className="text-[15px] leading-[1.6] text-[var(--text-muted)]">
@@ -332,8 +385,8 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
               </p>
             </div>
           </div>
-        )}
-      </motion.div>
+        </motion.div>
+      </div>
     </Sheet>
   );
 }
