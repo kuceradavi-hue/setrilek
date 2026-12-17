@@ -72,15 +72,15 @@ export function MealCard({
         />
           <div className="pointer-events-none relative z-10">
             {/* Horní řádek: zaoblená ikona jídla + slot/čas + oblíbené */}
-            <div className="flex items-start justify-between gap-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <DishMedallion name={meal.name} slot={meal.slot} size="md" />
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[11px] font-semibold text-[var(--text-muted)]">
-                    <span className="text-[var(--text-main)]">{meal.slotLabel}</span>
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)]">
+                    <span className="whitespace-nowrap text-[var(--text-main)]">{meal.slotLabel}</span>
                     <span className="opacity-45" aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       {meal.prepMinutes} min
                     </span>
                   </span>
@@ -139,7 +139,7 @@ export function MealCard({
                       )}
                     >
                       <Pin className={cx('h-3.5 w-3.5 shrink-0', isPinned && 'fill-current')} aria-hidden="true" />
-                      {isPinned && <span>Stálice</span>}
+                      {isPinned && <span className="whitespace-nowrap">Stálice</span>}
                     </button>
                   )}
                   {onToggleFavorite && (

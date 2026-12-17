@@ -126,7 +126,7 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2.5">
+            <div key="onboarding-final-actions" className="flex items-center gap-2 sm:gap-2.5">
               <button
                 type="button"
                 onClick={() => goTo(step - 1)}
@@ -138,14 +138,14 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
               <button
                 type="button"
                 onClick={() => finish('profile')}
-                className="btn-ghost min-h-[46px] flex-1 rounded-full px-4 text-sm font-medium touch-manipulation"
+                className="btn-ghost min-h-[46px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium touch-manipulation sm:px-5 sm:text-sm"
               >
                 Upravit profil
               </button>
               <button
                 type="button"
                 onClick={() => finish('plan')}
-                className="btn-primary min-h-[46px] flex-[1.35] rounded-full px-5 text-sm font-semibold touch-manipulation"
+                className="btn-primary min-h-[46px] flex-1 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold touch-manipulation sm:px-5 sm:text-sm"
               >
                 Zobrazit jídelníček
               </button>
