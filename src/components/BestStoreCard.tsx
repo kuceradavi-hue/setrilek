@@ -1,13 +1,13 @@
 import { Check, ChevronDown, Store, Trophy } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { Deal, UserProfile } from '../types';
 import { trackEvent } from '../lib/analytics';
 import { cx, czk } from '../lib/format';
 import { haptic, springInterruptible, useAppReducedMotion } from '../lib/motion';
 import { ALL_STORES, STORE_DOT } from '../lib/presets';
 import type { ShoppingSummary } from '../lib/shopping';
-import { rankSingleStores } from '../lib/storeOptimizer';
+import { rankSingleStores, type StoreComparison } from '../lib/storeOptimizer';
 
 export function BestStoreCard({
   profile,
@@ -27,19 +27,22 @@ export function BestStoreCard({
   onSelectStores: (stores: string[]) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [ready, setReady] = useState(false);
   const reduced = useAppReducedMotion();
   const deferredProfile = useDeferredValue(profile);
   const deferredDeals = useDeferredValue(deals);
   const deferredSeed = useDeferredValue(seed);
 
-  const baseRanking = useMemo(() => {
-    if (!isActive) return [];
-    return rankSingleStores(deferredProfile, deferredDeals, {
-      seed: deferredSeed,
-      hidePantryStaples,
+  useEffect(() => {
+    if (!isActive || ready) return;
+    const id = requestAnimationFrame(() => {
+      startTransition(() => setReady(true));
     });
-  }, [
-    isActive,
+    return () => cancelAnimationFrame(id);
+  }, [isActive, ready]);
+
+  const cacheRef = useRef<{ deps: unknown[]; result: StoreComparison[] } | null>(null);
+  const rankingDeps = [
     deferredSeed,
     deferredProfile.dailyKcal,
     deferredProfile.goal,
@@ -61,7 +64,26 @@ export function BestStoreCard({
     deferredProfile.customRecipes,
     deferredDeals,
     hidePantryStaples,
-  ]);
+  ];
+
+  // Udržujeme výsledek v cache i při přepnutí na jinou záložku, aby se 7 obchodů nepřepočítávalo při každém návratu
+  const baseRanking = useMemo(() => {
+    if (!ready) return [];
+    const prev = cacheRef.current;
+    const sameInputs =
+      prev !== null &&
+      prev.deps.length === rankingDeps.length &&
+      prev.deps.every((v, i) => Object.is(v, rankingDeps[i]));
+    if (sameInputs) return prev.result;
+    if (!isActive) return prev?.result ?? [];
+    const next = rankSingleStores(deferredProfile, deferredDeals, {
+      seed: deferredSeed,
+      hidePantryStaples,
+    });
+    cacheRef.current = { deps: rankingDeps, result: next };
+    return next;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, isActive, ...rankingDeps]);
 
   const isSingleStoreActive = profile.stores.length === 1;
   const activeSingleStore = isSingleStoreActive ? profile.stores[0] : null;

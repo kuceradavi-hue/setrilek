@@ -1,6 +1,6 @@
 import { Bell, RotateCcw, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
-import { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, memo, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SEED_DEALS } from './data/seedDeals';
 import type { Deal, MealPlan, MealSlot, Recipe, UserProfile } from './types';
 import { BrandMark } from './components/DishMedallion';
@@ -61,6 +61,14 @@ export function migrateLegacyDeals(
 }
 
 const isDealArray = (v: unknown): v is Deal[] => Array.isArray(v);
+
+/** Skryté keep-alive záložky se nepřekreslují při klikání v aktivní záložce. */
+const FrozenPanel = memo(
+  function FrozenPanel({ active, children }: { active: boolean; children: ReactNode }) {
+    return <div className={active ? 'block' : 'hidden'}>{children}</div>;
+  },
+  (prev, next) => !prev.active && !next.active,
+);
 
 export default function App() {
   const [page, setPageState] = useState<Page>('plan');
@@ -481,7 +489,7 @@ export default function App() {
             </div>
           )}
           {mountedPages.has('plan') && (
-            <div className={page === 'plan' ? 'block' : 'hidden'}>
+            <FrozenPanel active={page === 'plan'}>
               <PlanView
                 plan={plan}
                 profile={profile}
@@ -509,10 +517,10 @@ export default function App() {
                 shopSummary={shopSummary}
                 generating={generating}
               />
-            </div>
+            </FrozenPanel>
           )}
           {mountedPages.has('recipes') && (
-            <div className={page === 'recipes' ? 'block' : 'hidden'}>
+            <FrozenPanel active={page === 'recipes'}>
               <Suspense fallback={null}>
                 <RecipesView
                   profile={profile}
@@ -523,10 +531,10 @@ export default function App() {
                   onNavigatePlan={() => setPage('plan')}
                 />
               </Suspense>
-            </div>
+            </FrozenPanel>
           )}
           {mountedPages.has('shopping') && (
-            <div className={page === 'shopping' ? 'block' : 'hidden'}>
+            <FrozenPanel active={page === 'shopping'}>
               <Suspense fallback={null}>
                 <ShoppingView
                   summary={shopSummary}
@@ -544,10 +552,10 @@ export default function App() {
                   onOpenProfile={() => setPage('profile')}
                 />
               </Suspense>
-            </div>
+            </FrozenPanel>
           )}
           {mountedPages.has('deals') && (
-            <div className={page === 'deals' ? 'block' : 'hidden'}>
+            <FrozenPanel active={page === 'deals'}>
               <Suspense fallback={null}>
                 <DealsView
                   deals={deals}
@@ -558,10 +566,10 @@ export default function App() {
                   }}
                 />
               </Suspense>
-            </div>
+            </FrozenPanel>
           )}
           {mountedPages.has('profile') && (
-            <div className={page === 'profile' ? 'block' : 'hidden'}>
+            <FrozenPanel active={page === 'profile'}>
               <Suspense fallback={null}>
                 <ProfileView
                   profile={profile}
@@ -584,7 +592,7 @@ export default function App() {
                   onOpenOnboarding={() => setShowOnboarding(true)}
                 />
               </Suspense>
-            </div>
+            </FrozenPanel>
           )}
         </main>
 

@@ -304,7 +304,6 @@
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
     accent-color: var(--brand-600);
     scrollbar-color: var(--text-faint) transparent;
     @media (prefers-reduced-motion: no-preference) {
@@ -334,14 +333,6 @@
     font-family: var(--font-display);
     letter-spacing: -0.022em;
     text-wrap: balance;
-  }
-
-  h3 {
-    text-wrap: balance;
-  }
-
-  p, li {
-    text-wrap: pretty;
   }
 
   button,
@@ -446,16 +437,7 @@ dialog::backdrop {
     box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.42), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
   }
 
-  @media (min-width: 768px) {
-    .glass-bar {
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-    }
-    .glass-pill {
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-    }
-  }
+  /* Pozadí je 96% kryté, takže bez backdrop-filter blur nezpomaluje scroll a překreslování na PC ani mobilu */
 
   /* Podtržený tab dle WCAG 1.4.1 (tvarový indikátor pomocí border-block-end) */
   .tab-underline {
@@ -500,16 +482,14 @@ dialog::backdrop {
   }
 
   .btn {
-    transition-timing-function: var(--spring-bounce);
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 active:scale-[0.95] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,color,opacity] duration-150 ease-out active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-primary {
     background-color: var(--brand-600);
     color: #ffffff;
     box-shadow: 0 3px 12px -2px color-mix(in srgb, var(--brand-600) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-    transition-timing-function: var(--spring-bounce);
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition-all duration-200 hover:brightness-105 active:scale-[0.95] active:translate-y-[1.5px] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition-[transform,background-color,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary:active {
     box-shadow: 0 1px 4px -1px color-mix(in srgb, var(--brand-600) 40%, transparent);
@@ -519,15 +499,13 @@ dialog::backdrop {
     background-color: var(--bg-card);
     color: var(--text-main);
     border: 1px solid var(--border-hairline);
-    transition-timing-function: var(--spring-bounce);
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 hover:opacity-90 active:scale-[0.95] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-[transform,background-color,border-color,color,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-soft {
     background-color: var(--bg-subtle);
     color: var(--text-main);
-    transition-timing-function: var(--spring-bounce);
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 active:scale-[0.95] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-[transform,background-color,color,opacity] duration-150 ease-out active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .input {
@@ -681,10 +659,9 @@ dialog::backdrop {
 /* Jemné nadzdvižení interaktivních karet při najetí myší + hmatové promáčknutí při prokliku */
 .card-interactive {
   transition:
-    translate 0.26s var(--spring-smooth),
-    scale 0.26s var(--spring-bounce),
-    box-shadow 0.22s ease-out,
-    border-color 0.2s ease-out;
+    translate 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.16s ease-out,
+    border-color 0.16s ease-out;
 }
 
 @media (hover: hover) {

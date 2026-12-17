@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import kupiDealsData from '../../data/kupiDeals.json';
 import { NUTRITION_DB } from '../../data/nutritionDb';
 import { SEED_DEALS } from '../../data/seedDeals';
@@ -10,6 +10,7 @@ import { haptic } from '../../lib/motion';
 import { STORE_DOT } from '../../lib/presets';
 import { SetrilekMascot } from '../DishMedallion';
 
+const PAGE_SIZE = 30;
 const NUTR_CATS: ('all' | NutritionCategory)[] = ['all', 'bílkoviny', 'sacharidy', 'tuky', 'zelenina/ovoce'];
 
 export function DealsView({
@@ -24,15 +25,15 @@ export function DealsView({
   const [storeFilter, setStoreFilter] = useState<string>('all');
   const [catFilter, setCatFilter] = useState<'all' | NutritionCategory>('all');
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [visibleLimit, setVisibleLimit] = useState(18);
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const feedbackTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      startTransition(() => setVisibleLimit(1000));
-    });
+    setVisibleLimit(PAGE_SIZE);
+  }, [storeFilter, catFilter]);
+
+  useEffect(() => {
     return () => {
-      cancelAnimationFrame(id);
       if (feedbackTimerRef.current !== null) {
         window.clearTimeout(feedbackTimerRef.current);
       }
@@ -297,6 +298,18 @@ export function DealsView({
             </div>
             );
           })}
+        </div>
+      )}
+
+      {filtered.length > visibleLimit && (
+        <div className="flex justify-center pt-1">
+          <button
+            type="button"
+            onClick={() => setVisibleLimit((n) => n + PAGE_SIZE)}
+            className="btn-ghost px-5 text-sm"
+          >
+            Zobrazit další akce ({filtered.length - visibleLimit} zbývá)
+          </button>
         </div>
       )}
     </div>

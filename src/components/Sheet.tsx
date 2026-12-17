@@ -80,7 +80,7 @@ export function Sheet({
         }
         pressedOutsideRef.current = false;
       }}
-      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/55 md:bg-black/45 md:backdrop-blur-[4px] p-0 md:p-5 overscroll-contain"
+      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/55 p-0 md:p-5 overscroll-contain"
     >
       <motion.div
         ref={sheetRef}

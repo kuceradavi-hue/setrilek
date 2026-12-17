@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
-import { startTransition, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { NUTRITION_DB } from '../../data/nutritionDb';
 import { RECIPES } from '../../data/recipes';
 import type { Deal, PlannedMeal, UserProfile } from '../../types';
@@ -24,6 +24,8 @@ import { buildDealIndex, recipeNutrition, recipeToPlannedMeal, saleCoverage } fr
 import { DishMedallion, SetrilekMascot } from '../DishMedallion';
 import { FavoriteHeart } from '../FavoriteHeart';
 import { RecipeModal } from '../RecipeModal';
+
+const PAGE_SIZE = 24;
 
 const TYPE_LABELS: Record<'breakfast' | 'main' | 'snack', string> = {
   breakfast: 'Snídaně',
@@ -47,18 +49,16 @@ export function RecipesView({
   onNavigatePlan?: () => void;
 }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
   const [activeTab, setActiveTab] = useState<'all' | 'breakfast' | 'main' | 'snack' | 'favorites' | 'deleted'>('all');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'custom' | 'kucharka' | 'curated' | 'base'>('all');
   const [onlySale, setOnlySale] = useState(false);
   const [selectedMealModal, setSelectedMealModal] = useState<PlannedMeal | null>(null);
-  const [visibleLimit, setVisibleLimit] = useState(18);
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      startTransition(() => setVisibleLimit(1000));
-    });
-    return () => cancelAnimationFrame(id);
-  }, []);
+    setVisibleLimit(PAGE_SIZE);
+  }, [deferredSearch, activeTab, sourceFilter, onlySale]);
 
   const dealIndex = useMemo(() => buildDealIndex(deals, profile.stores), [deals, profile.stores]);
 
@@ -79,7 +79,7 @@ export function RecipesView({
   }, [allCatalog, hiddenSet, favSet]);
 
   const filteredRecipes = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return allCatalog.filter((r) => {
       const isHidden = hiddenSet.has(r.id);
       if (activeTab === 'deleted') {
@@ -111,7 +111,7 @@ export function RecipesView({
 
       return true;
     });
-  }, [allCatalog, activeTab, sourceFilter, onlySale, searchQuery, hiddenSet, favSet, dealIndex]);
+  }, [allCatalog, activeTab, sourceFilter, onlySale, deferredSearch, hiddenSet, favSet, dealIndex]);
 
   const handleToggleHideRecipe = (id: string) => {
     if (onToggleHide) {
@@ -405,6 +405,18 @@ export function RecipesView({
               </article>
             );
           })}
+        </div>
+      )}
+
+      {filteredRecipes.length > visibleLimit && (
+        <div className="flex justify-center pt-1">
+          <button
+            type="button"
+            onClick={() => setVisibleLimit((n) => n + PAGE_SIZE)}
+            className="btn-ghost px-5 text-sm"
+          >
+            Zobrazit další recepty ({filteredRecipes.length - visibleLimit} zbývá)
+          </button>
         </div>
       )}
 

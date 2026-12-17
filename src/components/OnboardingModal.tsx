@@ -6,7 +6,7 @@ import {
   Tag,
   X,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion, type PanInfo } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { Page } from './Sidebar';
 import { BrandMark, DishMedallion } from './DishMedallion';
@@ -22,13 +22,16 @@ const TOTAL_STEPS = 3;
 
 export function OnboardingModal({ onFinish }: OnboardingModalProps) {
   const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState(1);
   const reduced = useAppReducedMotion();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') {
+        setDirection(1);
         setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1));
       } else if (e.key === 'ArrowLeft') {
+        setDirection(-1);
         setStep((s) => Math.max(0, s - 1));
       }
     };
@@ -37,8 +40,21 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
   }, []);
 
   const goTo = (next: number) => {
+    const clamped = Math.max(0, Math.min(TOTAL_STEPS - 1, next));
+    if (clamped === step) return;
     haptic(6);
-    setStep(Math.max(0, Math.min(TOTAL_STEPS - 1, next)));
+    setDirection(clamped > step ? 1 : -1);
+    setStep(clamped);
+  };
+
+  const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    const swipedLeft = info.offset.x < -50 || info.velocity.x < -300;
+    const swipedRight = info.offset.x > 50 || info.velocity.x > 300;
+    if (swipedLeft && step < TOTAL_STEPS - 1) {
+      goTo(step + 1);
+    } else if (swipedRight && step > 0) {
+      goTo(step - 1);
+    }
   };
 
   const finish = (targetPage?: Page) => {
@@ -51,7 +67,7 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
       onClose={() => finish()}
       labelledBy="onboarding-title"
       maxWidthClass="md:max-w-lg"
-      bodyClassName="px-6 pt-2 pb-5 sm:px-8 sm:pt-3 sm:pb-6"
+      bodyClassName="overflow-x-hidden px-6 pt-2 pb-5 sm:px-8 sm:pt-3 sm:pb-6"
       header={
         <header className="flex items-center justify-between gap-3 px-6 pt-3 pb-1 sm:px-8 sm:pt-5">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -87,7 +103,7 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
                 >
                   <span
                     className={cx(
-                      'block h-1.5 rounded-full transition-all duration-150',
+                      'block h-1.5 rounded-full transition-[width,background-color] duration-150',
                       active ? 'w-6 bg-[var(--brand-600)]' : 'w-1.5 bg-[var(--border-strong)]',
                     )}
                   />
@@ -156,8 +172,15 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
     >
       <motion.div
         key={step}
-        initial={reduced ? false : { opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
+        drag="x"
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={0.18}
+        dragDirectionLock
+        onDragEnd={handleDragEnd}
+        style={{ touchAction: 'pan-y' }}
+        className="cursor-grab select-none active:cursor-grabbing"
+        initial={reduced ? false : { opacity: 0, x: direction * 20 }}
+        animate={{ opacity: 1, x: 0 }}
         transition={{ duration: reduced ? 0 : 0.16, ease: 'easeOut' }}
       >
         {step === 0 && (
