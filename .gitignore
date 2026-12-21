@@ -15,3 +15,8 @@ generate_icons.mjs
 .dev.vars*
 !.dev.vars.example
 !.env.example
+
+# local agent skills & scratch notebooks
+.agents/
+skills-lock.json
+colab/

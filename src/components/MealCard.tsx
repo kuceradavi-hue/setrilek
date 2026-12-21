@@ -134,7 +134,7 @@ export function MealCard({
                       className={cx(
                         'inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-full transition-[background-color,color,transform] duration-150 active:scale-90',
                         isPinned
-                          ? 'bg-[var(--gold-soft)] px-2.5 text-[11px] font-bold text-[var(--gold-text)]'
+                          ? 'confirm-pulse bg-[var(--gold-soft)] px-2.5 text-[11px] font-bold text-[var(--gold-text)]'
                           : 'w-9 bg-[var(--bg-subtle)] text-[var(--text-faint)] hover:text-[var(--gold-text)]',
                       )}
                     >
@@ -154,7 +154,7 @@ export function MealCard({
               )}
             </div>
 
-            {/* Název pokrmu + jemné dosednutí a follow-through štítku slevy po výměně */}
+            {/* Název pokrmu + jemné dosednutí po výměně */}
             <motion.div
               key={swapCount > 0 ? `${meal.recipeId}-${swapCount}` : 'static'}
               initial={swapCount > 0 && !reduced ? { opacity: 0.4, y: 6 } : false}
@@ -207,7 +207,7 @@ export function MealCard({
                 <button
                   type="button"
                   onClick={handleSwapClick}
-                  className="pointer-events-auto relative z-20 inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-main)] transition-[transform,opacity] duration-150 hover:opacity-85 active:scale-95"
+                  className="pointer-events-auto relative z-20 inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition-[transform,opacity] duration-150 hover:opacity-85 active:scale-95"
                   title="Vyměnit toto jídlo za jinou variantu ze slev"
                 >
                   <motion.span

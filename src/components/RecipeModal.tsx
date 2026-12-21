@@ -137,7 +137,7 @@ export function RecipeModal({
         type="button"
         onClick={onClose}
         aria-label="Zavřít recept"
-        className="grid h-10 w-10 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-main)] transition hover:opacity-85 active:scale-95"
+        className="grid h-11 w-11 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-main)] transition hover:opacity-85 active:scale-95"
       >
         <X className="h-4.5 w-4.5" />
       </button>
@@ -184,7 +184,7 @@ export function RecipeModal({
           {czk(meal.cost * persons)}
         </strong>
       </div>
-      <button type="button" onClick={onClose} className="btn-primary py-2 px-6 text-xs">
+      <button type="button" onClick={onClose} className="btn-primary min-h-[44px] py-2.5 px-7 text-sm">
         Hotovo
       </button>
     </footer>

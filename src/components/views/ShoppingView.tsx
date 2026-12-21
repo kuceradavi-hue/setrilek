@@ -187,6 +187,7 @@ export function ShoppingView({
   const [leftoversSavedMsg, setLeftoversSavedMsg] = useState<string | null>(null);
   const [showCompleted, setShowCompleted] = useState(true);
   const [selectedStore, setSelectedStore] = useState<string>('all');
+  const [checkingKeys, setCheckingKeys] = useState<Set<string>>(() => new Set());
   const timersRef = useRef<Set<number>>(new Set());
   const prefersReducedMotion = useAppReducedMotion();
 
@@ -222,9 +223,29 @@ export function ShoppingView({
   };
 
   const checkOffInstant = (key: string) => {
+    if (checkingKeys.has(key)) return;
     haptic(6);
     setEditingKey((prev) => (prev === key ? null : prev));
-    toggle(key);
+    if (prefersReducedMotion) {
+      toggle(key);
+      return;
+    }
+    setCheckingKeys((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+    const timerId = window.setTimeout(() => {
+      timersRef.current.delete(timerId);
+      setCheckingKeys((prev) => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+      toggle(key);
+    }, 300);
+    timersRef.current.add(timerId);
   };
 
   const shareText = useMemo(() => shoppingListToText(summary), [summary]);
@@ -415,7 +436,10 @@ export function ShoppingView({
               <button
                 type="button"
                 onClick={() => void copyList()}
-                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
+                className={cx(
+                  'flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--bg-elevated)] active:scale-[0.99]',
+                  copied && 'confirm-pulse bg-[var(--brand-50)]/60',
+                )}
               >
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--text-main)]">
                   {copied ? <Check className="h-4 w-4 text-[var(--brand-700)]" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
@@ -850,21 +874,49 @@ export function ShoppingView({
                       <ul className="relative divide-y divide-[var(--border-hairline)]">
                           {dept.items.map((item) => {
                             const isEditing = editingKey === item.key;
+                            const isChecking = checkingKeys.has(item.key);
                             return (
-                            <li key={item.key}>
-                              <div className="flex items-center gap-1">
+                            <li
+                              key={item.key}
+                              className="t-row"
+                              data-state={isChecking ? 'closed' : 'open'}
+                            >
+                              <div className="t-row-clip">
+                              <div className="t-row-inner flex items-center gap-1">
                                 <button
                                   type="button"
+                                  role="checkbox"
                                   onClick={() => checkOffInstant(item.key)}
+                                  aria-checked={isChecking}
                                   className="group flex min-h-[52px] min-w-0 flex-1 items-center gap-3.5 rounded-2xl px-2.5 py-2.5 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-[var(--bg-elevated)] active:scale-[0.985]"
                                 >
                                   <span
                                     aria-hidden="true"
-                                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-[var(--border-strong)] transition-colors duration-150 group-hover:border-[var(--brand-600)]"
-                                  />
+                                    data-checked={isChecking ? 'true' : 'false'}
+                                    className="t-check grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-[var(--border-strong)] text-white group-hover:border-[var(--brand-600)]"
+                                  >
+                                    <svg
+                                      viewBox="0 0 12 12"
+                                      className="h-3.5 w-3.5"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="2.2"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    >
+                                      <path d="M2.2 6.4L4.9 9.1L9.8 3.2" />
+                                    </svg>
+                                  </span>
                                   <span className="min-w-0 flex-1 text-sm">
                                     <span className="flex flex-wrap items-baseline gap-x-1.5">
-                                      <span className="font-semibold text-[var(--text-main)]">
+                                      <span
+                                        className={cx(
+                                          'font-semibold transition-colors duration-150',
+                                          isChecking
+                                            ? 'line-through text-[var(--text-muted)]'
+                                            : 'text-[var(--text-main)]',
+                                        )}
+                                      >
                                         {item.name}
                                       </span>
                                       <span className="font-bold text-[var(--text-main)] tabular-nums">
@@ -928,14 +980,15 @@ export function ShoppingView({
                                     exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: -4 }}
                                     transition={prefersReducedMotion ? { duration: 0.08 } : springInterruptible}
                                   >
-                                    <BoughtWeightEditor
-                                      item={item}
-                                      onUpdate={updateBoughtOverride}
-                                      onDone={() => setEditingKey(null)}
-                                    />
-                                  </motion.div>
-                                )}
-                              </AnimatePresence>
+                                      <BoughtWeightEditor
+                                        item={item}
+                                        onUpdate={updateBoughtOverride}
+                                        onDone={() => setEditingKey(null)}
+                                      />
+                                    </motion.div>
+                                  )}
+                                </AnimatePresence>
+                              </div>
                             </li>
                             );
                           })}

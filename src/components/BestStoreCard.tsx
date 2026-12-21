@@ -9,6 +9,8 @@ import { ALL_STORES, STORE_DOT } from '../lib/presets';
 import type { ShoppingSummary } from '../lib/shopping';
 import { rankSingleStores, type StoreComparison } from '../lib/storeOptimizer';
 
+import { StoreComparisonChart } from './charts/StoreComparisonChart';
+
 export function BestStoreCard({
   profile,
   deals,
@@ -183,6 +185,8 @@ export function BestStoreCard({
               Nechceš objíždět víc obchodů? Tady je cena celého tvého jídelníčku (včetně zamknutých stálic), když
               nakoupíš <strong className="text-[var(--text-main)]">vše na jednom místě</strong>:
             </p>
+
+            <StoreComparisonChart ranking={ranking} activeSingleStore={activeSingleStore} />
 
             <div className="space-y-1.5">
               {ranking.map((row, idx) => {

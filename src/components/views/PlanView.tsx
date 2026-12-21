@@ -73,10 +73,20 @@ export function PlanView({
 }) {
   const [activeDay, setActiveDay] = useState(1);
   const [direction, setDirection] = useState(1);
+  const [edgeBounce, setEdgeBounce] = useState(0);
   const [compactSummary, setCompactSummary] = useState(false);
   const [pdfHtml, setPdfHtml] = useState<string | null>(null);
   const summaryAnchorRef = useRef<HTMLDivElement | null>(null);
+  const edgeBounceTimerRef = useRef<number | null>(null);
   const prefersReducedMotion = useAppReducedMotion();
+
+  useEffect(() => {
+    return () => {
+      if (edgeBounceTimerRef.current !== null) {
+        window.clearTimeout(edgeBounceTimerRef.current);
+      }
+    };
+  }, []);
 
   const safeDay = Math.min(activeDay, plan.days.length || 1);
   const currentDay = plan.days.find((d) => d.day === safeDay) ?? plan.days[0];
@@ -113,6 +123,16 @@ export function PlanView({
         selectDay(safeDay + 1);
       } else if (dx > 0 && safeDay > 1) {
         selectDay(safeDay - 1);
+      } else if (!prefersReducedMotion) {
+        // Jemný pružný doraz na prvním / posledním dni
+        if (edgeBounceTimerRef.current !== null) {
+          window.clearTimeout(edgeBounceTimerRef.current);
+        }
+        setEdgeBounce(dx > 0 ? 14 : -14);
+        edgeBounceTimerRef.current = window.setTimeout(() => {
+          edgeBounceTimerRef.current = null;
+          setEdgeBounce(0);
+        }, 170);
       }
     }
   };
@@ -217,7 +237,7 @@ export function PlanView({
           </button>
           <button
             type="button"
-            className="btn-primary h-10 min-h-[40px] px-3.5 sm:px-4 text-xs"
+            className="btn-primary h-10 min-h-[42px] px-4 sm:px-5 text-xs"
             onClick={onRegenerate}
             disabled={generating}
           >
@@ -484,9 +504,15 @@ export function PlanView({
             key={safeDay}
             role="tabpanel"
             aria-labelledby={`day-tab-${safeDay}`}
-            initial={prefersReducedMotion ? false : { opacity: 0, x: direction * 14 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={prefersReducedMotion ? { duration: 0 } : springInterruptible}
+            initial={prefersReducedMotion ? false : { opacity: 0.4, x: direction * 12 }}
+            animate={{ opacity: 1, x: edgeBounce }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : edgeBounce !== 0
+                  ? springSnappy
+                  : springInterruptible
+            }
             className="grid grid-cols-1 gap-4 overflow-x-clip md:grid-cols-2"
           >
             {currentDay.meals.map((meal) => (

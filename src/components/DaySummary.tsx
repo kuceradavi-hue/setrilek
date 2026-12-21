@@ -7,6 +7,8 @@ import { springInterruptible, useAppReducedMotion } from '../lib/motion';
 import { AnimatedNumber } from './AnimatedNumber';
 import { ProgressBar } from './ProgressBar';
 
+import { MacrosSplitChart } from './charts/MacrosSplitChart';
+
 export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: Nutrition; persons: number }) {
   const [expanded, setExpanded] = useState(false);
   const reduced = useAppReducedMotion();
@@ -127,7 +129,8 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
             transition={reduced ? { duration: 0.1 } : springInterruptible}
             className="relative z-10 bg-[var(--bg-card)] text-[var(--text-main)]"
           >
-            <div className="space-y-2.5 border-t border-[var(--border-hairline)] px-4 py-4 sm:px-6">
+            <div className="space-y-3 border-t border-[var(--border-hairline)] px-4 py-4 sm:px-6">
+              <MacrosSplitChart totals={t} targets={targets} />
               <ProgressBar label="Energie celkem" value={t.kcal} target={targets.kcal} unit="kcal" large barColor="var(--text-main)" />
               <motion.div
                 initial={reduced ? false : { opacity: 0, y: 5 }}

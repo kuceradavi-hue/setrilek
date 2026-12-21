@@ -117,7 +117,7 @@ export function DealsView({
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className="flex items-center gap-2 rounded-[22px] bg-[var(--brand-50)] px-4 py-3 text-xs font-semibold text-[var(--brand-700)] sm:text-sm"
+            className="confirm-pulse flex items-center gap-2 rounded-[22px] bg-[var(--brand-50)] px-4 py-3 text-xs font-semibold text-[var(--brand-700)] sm:text-sm"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{feedback}</span>

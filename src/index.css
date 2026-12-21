@@ -682,11 +682,107 @@ dialog::backdrop {
   transition: block-size 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
 }
 
+/* 1. Pulse to confirm – krátký hmatový pulz potvrzení akce (< 380 ms) */
+@keyframes confirm-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-500) 45%, transparent);
+    transform: scale(0.97);
+  }
+  45% {
+    transform: scale(1.025);
+  }
+  100% {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--brand-500) 0%, transparent);
+    transform: scale(1);
+  }
+}
+
+.confirm-pulse {
+  animation: confirm-pulse 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Animace odškrtnutí položky v nákupním seznamu:
+   0–145 ms nakreslení fajfky → 120–230 ms zmizení řádku → 170–300 ms sbalení výšky (sedí na 300 ms timeout) */
+:root {
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --check-box: 110ms;
+  --check-draw: 130ms;
+  --check-delay: 15ms;
+  --check-uncheck: 110ms;
+  --rows-enter: 200ms;
+  --rows-fade-delay: 120ms;
+  --rows-exit: 110ms;
+  --rows-collapse-delay: 170ms;
+  --rows-collapse: 130ms;
+  --rows-distance: 4px;
+}
+
+.t-check {
+  transition:
+    background-color var(--check-box) var(--ease-smooth-out),
+    border-color var(--check-box) var(--ease-smooth-out),
+    transform var(--check-box) var(--ease-bounce);
+}
+.t-check[data-checked='true'] {
+  background-color: var(--brand-600);
+  border-color: var(--brand-600);
+  transform: scale(1.06);
+}
+.t-check svg path {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  transition: stroke-dashoffset var(--check-uncheck) var(--ease-smooth-out);
+}
+.t-check[data-checked='true'] svg path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--check-draw) var(--ease-smooth-out) var(--check-delay);
+}
+
+.t-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--rows-enter) var(--ease-smooth-out);
+}
+.t-row[data-state='closed'] {
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--rows-collapse) var(--ease-smooth-out) var(--rows-collapse-delay);
+}
+.t-row-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+.t-row-inner {
+  transition:
+    opacity var(--rows-enter) var(--ease-smooth-out),
+    translate var(--rows-enter) var(--ease-smooth-out);
+}
+.t-row[data-state='closed'] .t-row-inner {
+  opacity: 0;
+  translate: 0 calc(var(--rows-distance) * -1);
+  transition:
+    opacity var(--rows-exit) ease-out var(--rows-fade-delay),
+    translate var(--rows-exit) ease-out var(--rows-fade-delay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-check,
+  .t-check svg path,
+  .t-row,
+  .t-row-inner {
+    transition: none !important;
+  }
+  .t-row[data-state='closed'] .t-row-inner {
+    translate: none;
+  }
+}
+
 :root[data-reduce-motion='true'] {
   & .skeleton-box::after,
   & .card-stagger,
   & .fade-in-panel,
-  & .mascot-idle {
+  & .mascot-idle,
+  & .confirm-pulse {
     animation: none !important;
   }
   & .card-interactive,
@@ -694,7 +790,11 @@ dialog::backdrop {
   & .btn,
   & .btn-primary,
   & .btn-ghost,
-  & .disclosure-body {
+  & .disclosure-body,
+  & .t-check,
+  & .t-check svg path,
+  & .t-row,
+  & .t-row-inner {
     transition-duration: 0.01ms !important;
   }
 }
