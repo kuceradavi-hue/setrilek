@@ -42,38 +42,40 @@ export function safeParseStoredValue<T>(
   raw: string,
   fallback: T | (() => T),
   validate?: (value: unknown) => value is T,
+  sanitize?: (value: T) => T,
 ): T {
   const parsed: unknown = JSON.parse(raw, (k, v) => (FORBIDDEN_KEYS.has(k) ? undefined : v));
+  const finish = (val: T): T => (sanitize ? sanitize(val) : val);
   const resolveFallback = () =>
-    typeof fallback === 'function' ? (fallback as () => T)() : fallback;
+    finish(typeof fallback === 'function' ? (fallback as () => T)() : fallback);
 
   if (parsed === null || parsed === undefined) return resolveFallback();
 
   if (validate) {
-    return validate(parsed) ? parsed : resolveFallback();
+    return validate(parsed) ? finish(parsed) : resolveFallback();
   }
 
   if (typeof fallback === 'function') {
-    return parsed as T;
+    return finish(parsed as T);
   }
 
   if (Array.isArray(fallback)) {
-    return (Array.isArray(parsed) ? parsed : fallback) as T;
+    return finish((Array.isArray(parsed) ? parsed : fallback) as T);
   }
   if (typeof fallback === 'boolean') {
-    return (typeof parsed === 'boolean' ? parsed : fallback) as T;
+    return finish((typeof parsed === 'boolean' ? parsed : fallback) as T);
   }
   if (typeof fallback === 'number') {
-    return (typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : fallback) as T;
+    return finish((typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : fallback) as T);
   }
   if (typeof fallback === 'string') {
-    return (typeof parsed === 'string' ? parsed : fallback) as T;
+    return finish((typeof parsed === 'string' ? parsed : fallback) as T);
   }
   if (isPlainObject(fallback)) {
-    if (!isPlainObject(parsed)) return fallback;
-    return mergeSafeObject(fallback, parsed) as T;
+    if (!isPlainObject(parsed)) return finish(fallback);
+    return finish(mergeSafeObject(fallback, parsed) as T);
   }
-  return parsed as T;
+  return finish(parsed as T);
 }
 
 /**
@@ -84,15 +86,17 @@ export function useLocalStorage<T>(
   key: string,
   initial: T | (() => T),
   validate?: (value: unknown) => value is T,
+  sanitize?: (value: T) => T,
 ) {
   const [value, setValue] = useState<T>(() => {
     try {
       const raw = localStorage.getItem(key);
-      if (raw != null) return safeParseStoredValue(raw, initial, validate);
+      if (raw != null) return safeParseStoredValue(raw, initial, validate, sanitize);
     } catch {
       /* poškozená data – použij výchozí */
     }
-    return typeof initial === 'function' ? (initial as () => T)() : initial;
+    const base = typeof initial === 'function' ? (initial as () => T)() : initial;
+    return sanitize ? sanitize(base) : base;
   });
 
   const latestRef = useRef(value);

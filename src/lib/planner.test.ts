@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { migrateLegacyDeals } from '../App';
+import { migrateLegacyDeals, sanitizeStoredProfile } from '../App';
 import { NUTRITION_DB } from '../data/nutritionDb';
 import { RECIPES } from '../data/recipes';
 import { SEED_DEALS, enrichLiveDeal, matchDealIngredientKey } from '../data/seedDeals';
@@ -739,5 +739,17 @@ describe('nákupní seznam & prompt', () => {
     expect(modalTescoOnly.ingredients.find((i) => i.key === 'kureci_prsa')?.deal).toBeUndefined();
     const modalLidlOnly = recipeToPlannedMeal(chickenRecipe, [chickenDeal], ['Lidl']);
     expect(modalLidlOnly.ingredients.find((i) => i.key === 'kureci_prsa')?.deal?.store).toBe('Lidl');
+
+    // 6. sanitizeStoredProfile bezpečně ořízne extrémní hodnoty z poškozeného localStorage
+    const clamped = safeParseStoredValue(
+      '{"days":999999,"persons":-5,"dailyKcal":0,"mealsPerDay":99}',
+      DEFAULT_PROFILE,
+      undefined,
+      sanitizeStoredProfile,
+    );
+    expect(clamped.days).toBe(14);
+    expect(clamped.persons).toBe(1);
+    expect(clamped.dailyKcal).toBe(1200);
+    expect(clamped.mealsPerDay).toBe(DEFAULT_PROFILE.mealsPerDay);
   });
 });

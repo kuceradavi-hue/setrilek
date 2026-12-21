@@ -161,6 +161,21 @@ export function PlanView({
     return () => observer.disconnect();
   }, [safeDay, generating, hasEmptyMeals]);
 
+  const visibleIssues = useMemo(() => {
+    const raw = plan.issues.filter((i) => i.level !== 'info').map((i) => i.message);
+    const unique = Array.from(new Set(raw));
+    const dayIssues = unique.filter((m) => /^Den \d+:\s*/.test(m));
+    const otherIssues = unique.filter((m) => !/^Den \d+:\s*/.test(m));
+    if (dayIssues.length > 2) {
+      const sample = dayIssues[0].replace(/^Den \d+:\s*/, '');
+      return [
+        ...otherIssues,
+        `U ${dayIssues.length} ze ${plan.days.length} dnů vychází odchylka od cíle (např. ${sample})`,
+      ];
+    }
+    return unique;
+  }, [plan.issues, plan.days.length]);
+
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Kompaktní připnutý souhrn dne při odscrollování na mobilu */}
@@ -349,17 +364,15 @@ export function PlanView({
         />
       )}
 
-      {/* Upozornění / validace */}
-      {plan.issues.filter((i) => i.level !== 'info').length > 0 && (
+      {/* Upozornění / validace (deduplikovaná a bez tapety opakujících se dnů) */}
+      {visibleIssues.length > 0 && (
         <div className="space-y-1.5 rounded-2xl bg-[var(--accent-amber-bg)] p-3.5 text-xs font-medium text-[var(--accent-amber-fg)] sm:text-sm">
-          {plan.issues
-            .filter((i) => i.level !== 'info')
-            .map((iss, idx) => (
-              <p key={idx} className="flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-                {iss.message}
-              </p>
-            ))}
+          {visibleIssues.map((msg) => (
+            <p key={msg} className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{msg}</span>
+            </p>
+          ))}
         </div>
       )}
 

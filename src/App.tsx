@@ -62,6 +62,25 @@ export function migrateLegacyDeals(
 
 const isDealArray = (v: unknown): v is Deal[] => Array.isArray(v);
 
+const clampInt = (n: number, min: number, max: number, fallback: number): number =>
+  Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+
+/** Bezpečné oříznutí číselných mezí profilu načteného z localStorage. */
+export function sanitizeStoredProfile(p: UserProfile): UserProfile {
+  const meals = p.mealsPerDay === 3 || p.mealsPerDay === 4 || p.mealsPerDay === 5 ? p.mealsPerDay : DEFAULT_PROFILE.mealsPerDay;
+  return {
+    ...p,
+    days: clampInt(p.days, 1, 14, DEFAULT_PROFILE.days),
+    persons: clampInt(p.persons, 1, 6, DEFAULT_PROFILE.persons),
+    dailyKcal: clampInt(p.dailyKcal, 1200, 4500, DEFAULT_PROFILE.dailyKcal),
+    mealsPerDay: meals,
+    mealPrepDays:
+      p.mealPrepDays !== undefined
+        ? (clampInt(p.mealPrepDays, 2, 5, 2) as 2 | 3 | 4 | 5)
+        : undefined,
+  };
+}
+
 /** Skryté keep-alive záložky se nepřekreslují při klikání v aktivní záložce. */
 const FrozenPanel = memo(
   function FrozenPanel({ active, children }: { active: boolean; children: ReactNode }) {
@@ -93,7 +112,12 @@ export default function App() {
     });
   };
 
-  const [profile, setProfile] = useLocalStorage<UserProfile>('setrilek:profile:v8', DEFAULT_PROFILE);
+  const [profile, setProfile] = useLocalStorage<UserProfile>(
+    'setrilek:profile:v8',
+    DEFAULT_PROFILE,
+    undefined,
+    sanitizeStoredProfile,
+  );
   const [deals, setDeals] = useLocalStorage<Deal[]>('setrilek:deals:v9', () => migrateLegacyDeals(), isDealArray);
   const [checkedKeys, setCheckedKeys] = useLocalStorage<string[]>('setrilek:checked_shopping:v8', []);
   const [appliedLeftoverKeys, setAppliedLeftoverKeys] = useLocalStorage<string[]>('setrilek:applied_leftovers:v1', []);

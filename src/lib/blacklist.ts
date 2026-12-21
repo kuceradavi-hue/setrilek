@@ -76,21 +76,43 @@ interface Matchable {
   synonyms?: string[];
 }
 
+interface NormalizedMatchable {
+  tags: string[];
+  texts: string[];
+  words: string[];
+}
+
+const MATCHABLE_CACHE = new WeakMap<Matchable, NormalizedMatchable>();
+
+function getNormalizedMatchable(item: Matchable): NormalizedMatchable {
+  let cached = MATCHABLE_CACHE.get(item);
+  if (!cached) {
+    const tags = (item.tags ?? []).map(normalize);
+    const texts = [item.name, ...(item.synonyms ?? [])].map(normalize);
+    const words: string[] = [];
+    for (const t of texts) {
+      for (const w of t.split(/[\s,()/-]+/)) {
+        if (w.length > 0) words.push(w);
+      }
+    }
+    cached = { tags, texts, words };
+    MATCHABLE_CACHE.set(item, cached);
+  }
+  return cached;
+}
+
 /** Odpovídá surovina danému výrazu z blacklistu? (tagy, aliasy, názvy i synonyma) */
 export function ingredientMatchesTerm(item: Matchable, rawTerm: string): boolean {
   const term = normalize(rawTerm);
   if (!term) return false;
 
-  const tags = (item.tags ?? []).map(normalize);
+  const { tags, texts, words } = getNormalizedMatchable(item);
   const aliasTags = ALIASES[term] ?? [term];
   if (tags.some((t) => aliasTags.includes(t))) return true;
 
-  const texts = [item.name, ...(item.synonyms ?? [])].map(normalize);
   // jednoduchý "stemming" pro volné výrazy (rajčata -> rajca…, kuřecí -> kurec…)
   const stem = term.length > 5 ? term.slice(0, -2) : term;
-  return texts.some(
-    (t) => t.includes(term) || t.split(/[\s,()/-]+/).some((w) => w.length > 0 && w.startsWith(stem)),
-  );
+  return texts.some((t) => t.includes(term)) || words.some((w) => w.startsWith(stem));
 }
 
 export function isBlacklisted(item: Matchable, blacklist: string[]): boolean {
