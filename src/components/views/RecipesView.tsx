@@ -36,6 +36,7 @@ const TYPE_LABELS: Record<'breakfast' | 'main' | 'snack', string> = {
 export function RecipesView({
   profile,
   deals,
+  dockCompact = false,
   onProfile,
   onToggleFavorite,
   onToggleHide,
@@ -43,6 +44,7 @@ export function RecipesView({
 }: {
   profile: UserProfile;
   deals: Deal[];
+  dockCompact?: boolean;
   onProfile: (patch: Partial<UserProfile>) => void;
   onToggleFavorite?: (recipeId: string) => void;
   onToggleHide?: (recipeId: string) => void;
@@ -134,7 +136,7 @@ export function RecipesView({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-20 md:pb-0">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold leading-tight text-[var(--text-main)] sm:text-[26px]">
@@ -159,7 +161,7 @@ export function RecipesView({
       {/* Zaoblený ovládací panel bez fotek */}
       <section className="card p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-          <div className="relative flex-1 max-w-md">
+          <div className="relative hidden flex-1 max-w-md md:block">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
             <input
               type="text"
@@ -419,6 +421,44 @@ export function RecipesView({
           </button>
         </div>
       )}
+
+      {/* Mobilní vyhledávání v dosahu palce hned nad spodní lištou */}
+      <div
+        className={cx(
+          'pointer-events-none fixed inset-x-0 z-20 flex justify-center px-3.5 transition-[bottom] duration-200 ease-out md:hidden',
+          dockCompact
+            ? 'bottom-[calc(4.45rem+env(safe-area-inset-bottom))]'
+            : 'bottom-[calc(5.15rem+env(safe-area-inset-bottom))]',
+        )}
+      >
+        <div className="glass-pill pointer-events-auto relative flex w-full max-w-md items-center rounded-full">
+          <Search className="pointer-events-none absolute left-4 h-4 w-4 text-[var(--text-faint)]" aria-hidden="true" />
+          <input
+            type="text"
+            inputMode="search"
+            enterKeyHint="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Hledat recept nebo surovinu…"
+            aria-label="Hledat recept nebo surovinu"
+            className="w-full min-h-[44px] rounded-full bg-transparent pl-10 pr-16 text-sm text-[var(--text-main)] placeholder:text-[var(--text-faint)] outline-none"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Vymazat hledání"
+              className="absolute right-2 grid h-9 w-9 place-items-center rounded-full text-[var(--text-muted)] active:scale-90"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : (
+            <span className="pointer-events-none absolute right-4 text-[11px] font-semibold text-[var(--text-faint)] tabular-nums">
+              {filteredRecipes.length}
+            </span>
+          )}
+        </div>
+      </div>
 
       {/* Modal s celým receptem */}
       <AnimatePresence>

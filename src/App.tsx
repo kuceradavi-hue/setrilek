@@ -73,6 +73,8 @@ const FrozenPanel = memo(
 export default function App() {
   const [page, setPageState] = useState<Page>('plan');
   const [mountedPages, setMountedPages] = useState<Set<Page>>(() => new Set([page]));
+  const [dockCompact, setDockCompact] = useState(false);
+  const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const { mode: themeMode, setMode: setThemeMode, resolvedTheme, toggleComfort } = useTheme();
 
   const setPage = (nextPage: Page) => {
@@ -148,6 +150,37 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.reduceMotion = reduceMotion ? 'true' : 'false';
   }, [reduceMotion]);
+
+  useEffect(() => {
+    setDockCompact(false);
+    setHeaderCollapsed(false);
+    let lastY = window.scrollY;
+    let rafId = 0;
+
+    const onScroll = () => {
+      if (window.innerWidth >= 768 || rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const y = window.scrollY;
+        const dy = y - lastY;
+        lastY = y;
+        setHeaderCollapsed(y > 64);
+        if (y < 48) {
+          setDockCompact(false);
+        } else if (dy > 14 && y > 110) {
+          setDockCompact(true);
+        } else if (dy < -10) {
+          setDockCompact(false);
+        }
+      });
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [page]);
 
   const [seed, setSeed] = useState<number>(() => 101);
   const [plan, setPlan] = useLocalStorage<MealPlan>(
@@ -404,23 +437,63 @@ export default function App() {
     () => shopSummary.items.filter((i) => !checkedKeys.includes(i.key)).length,
     [shopSummary.items, checkedKeys],
   );
+  const activeNavItem = NAV_ITEMS.find((n) => n.id === page) ?? NAV_ITEMS[0];
+  const collapsedSubtitle =
+    page === 'shopping'
+      ? remainingShoppingCount > 0
+        ? `Zbývá ${remainingShoppingCount} ${remainingShoppingCount === 1 ? 'položka' : remainingShoppingCount < 5 ? 'položky' : 'položek'} · nahoru`
+        : 'Vše nakoupeno · nahoru'
+      : page === 'deals'
+        ? `${deals.length} aktuálních akcí · nahoru`
+        : `${profile.days} ${profile.days === 1 ? 'den' : profile.days < 5 ? 'dny' : 'dní'} · ${profile.persons} ${profile.persons === 1 ? 'osoba' : profile.persons < 5 ? 'osoby' : 'osob'} · nahoru`;
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
       <div className="min-h-dvh w-full max-w-full overflow-x-clip text-[var(--text-main)] md:grid md:grid-cols-[248px_1fr]">
-        {/* Mobilní kompaktní hlavička navržená i pro 360px Android displeje */}
+        {/* Mobilní kompaktní hlavička se skládáním nadpisu při odscrollování */}
         <header className="glass-bar sticky top-0 z-30 flex w-full max-w-full items-center justify-between gap-2 overflow-x-clip border-b px-3.5 py-2.5 sm:px-4 md:hidden">
           <button
             type="button"
-            onClick={() => setPage('plan')}
-            className="flex min-w-0 shrink-0 items-center gap-2.5 text-left"
+            onClick={() => {
+              if (headerCollapsed) {
+                window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+              } else {
+                setPage('plan');
+              }
+            }}
+            aria-label={headerCollapsed ? `${activeNavItem.label} – posunout nahoru` : 'Šetřílek – přejít na jídelníček'}
+            className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
           >
             <BrandMark size="sm" />
-            <div className="min-w-0">
-              <div className="font-display text-[17px] font-bold leading-none text-[var(--text-main)]">Šetřílek</div>
-              <div className="mt-0.5 text-[11px] font-medium text-[var(--text-faint)] tabular-nums">
-                {profile.days} {profile.days === 1 ? 'den' : profile.days < 5 ? 'dny' : 'dní'} · {profile.persons}{' '}
-                {profile.persons === 1 ? 'osoba' : profile.persons < 5 ? 'osoby' : 'osob'}
+            <div className="relative h-[34px] min-w-0 flex-1 overflow-hidden">
+              <div
+                aria-hidden={headerCollapsed}
+                className={cx(
+                  'absolute inset-0 flex flex-col justify-center transition-[transform,opacity] duration-200 ease-out',
+                  headerCollapsed ? '-translate-y-2.5 opacity-0 pointer-events-none' : 'translate-y-0 opacity-100',
+                )}
+              >
+                <div className="font-display truncate text-[17px] font-bold leading-none text-[var(--text-main)]">
+                  Šetřílek
+                </div>
+                <div className="mt-0.5 truncate text-[11px] font-medium text-[var(--text-faint)] tabular-nums">
+                  {profile.days} {profile.days === 1 ? 'den' : profile.days < 5 ? 'dny' : 'dní'} · {profile.persons}{' '}
+                  {profile.persons === 1 ? 'osoba' : profile.persons < 5 ? 'osoby' : 'osob'}
+                </div>
+              </div>
+              <div
+                aria-hidden={!headerCollapsed}
+                className={cx(
+                  'absolute inset-0 flex flex-col justify-center transition-[transform,opacity] duration-200 ease-out',
+                  headerCollapsed ? 'translate-y-0 opacity-100' : 'translate-y-2.5 opacity-0 pointer-events-none',
+                )}
+              >
+                <div className="font-display truncate text-[16px] font-bold leading-none text-[var(--text-main)]">
+                  {activeNavItem.label}
+                </div>
+                <div className="mt-0.5 truncate text-[11px] font-medium text-[var(--brand-700)] tabular-nums">
+                  {collapsedSubtitle}
+                </div>
               </div>
             </div>
           </button>
@@ -525,6 +598,7 @@ export default function App() {
                 <RecipesView
                   profile={profile}
                   deals={deals}
+                  dockCompact={dockCompact}
                   onProfile={updateProfile}
                   onToggleFavorite={handleToggleFavorite}
                   onToggleHide={handleToggleHideRecipe}
@@ -602,13 +676,19 @@ export default function App() {
           </AnimatePresence>
         </Suspense>
 
-        {/* Mobilní spodní navigace: 98% krytí bez blur, centrovaná na 100% šířky displeje */}
+        {/* Mobilní spodní navigace: při scrollu dolů se kompaktně zmenší, při scrollu nahoru vrátí popisky */}
         <nav
           aria-label="Mobilní navigace"
           className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center overflow-x-clip px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
         >
-          <div className="dock-capsule pointer-events-auto flex w-full max-w-md items-center overflow-hidden rounded-full p-1">
-            {NAV_ITEMS.map(({ id, shortLabel, icon: Icon }) => {
+          <div
+            data-compact={dockCompact ? 'true' : 'false'}
+            className={cx(
+              'dock-capsule pointer-events-auto flex w-full items-center overflow-hidden rounded-full p-1 transition-[max-width] duration-200 ease-out',
+              dockCompact ? 'max-w-[296px]' : 'max-w-md',
+            )}
+          >
+            {NAV_ITEMS.map(({ id, label, shortLabel, icon: Icon }) => {
               const active = page === id;
               const badge = id === 'shopping' && remainingShoppingCount > 0 ? remainingShoppingCount : null;
               return (
@@ -616,9 +696,11 @@ export default function App() {
                   key={id}
                   type="button"
                   onClick={() => setPage(id)}
+                  aria-label={label}
                   aria-current={active ? 'page' : undefined}
                   className={cx(
-                    'relative flex flex-1 min-h-[54px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-semibold touch-manipulation select-none transition-[colors,transform] duration-100 active:scale-95 active:duration-75',
+                    'relative flex flex-1 min-w-0 flex-col items-center justify-center rounded-full px-1 text-[11px] font-semibold touch-manipulation select-none transition-[min-height,background-color,color,transform] duration-150 active:scale-95',
+                    dockCompact ? 'min-h-[44px] gap-0 py-0.5' : 'min-h-[54px] gap-0.5 py-1',
                     active
                       ? 'bg-[var(--dock-pill)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
                       : 'text-white/70 hover:text-white',
@@ -626,7 +708,7 @@ export default function App() {
                 >
                   <span className="relative flex items-center justify-center">
                     <Icon
-                      className={cx('h-4 w-4 transition-transform duration-100', active && 'scale-110')}
+                      className={cx('h-4 w-4 transition-transform duration-150', active && 'scale-110')}
                       aria-hidden="true"
                     />
                     {badge !== null && (
@@ -635,7 +717,15 @@ export default function App() {
                       </span>
                     )}
                   </span>
-                  <span className={cx('truncate', active && 'font-semibold')}>{shortLabel}</span>
+                  <span
+                    className={cx(
+                      'truncate overflow-hidden transition-[max-height,opacity] duration-150',
+                      dockCompact ? 'max-h-0 opacity-0' : 'max-h-4 opacity-100',
+                      active && 'font-semibold',
+                    )}
+                  >
+                    {shortLabel}
+                  </span>
                 </button>
               );
             })}
