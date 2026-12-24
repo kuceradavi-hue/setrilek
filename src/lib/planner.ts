@@ -142,6 +142,43 @@ export function saleCoverage(recipe: Recipe, dealIndex: Map<string, Deal>): numb
   return total > 0 ? onSale / total : 0;
 }
 
+export interface RecipeCostMetrics {
+  baseCost: number;
+  costPer500Kcal: number;
+  /** 0 (drahý recept >= 75 Kč / 500 kcal) až 1 (velmi úsporný <= 15 Kč / 500 kcal) */
+  priceScore: number;
+  /** Penalizace za drahou neakční surovinu (např. losos, krevety, treska mimo akci), 0 až 0.9 */
+  luxuryNonSalePenalty: number;
+}
+
+/** Spočítá reálnou cenu receptu (po započtení akcí), cenu na 500 kcal a penalizaci za drahé neakční suroviny. */
+export function recipeCostMetrics(recipe: Recipe, dealIndex: Map<string, Deal>): RecipeCostMetrics {
+  let baseCost = 0;
+  let luxuryPenalty = 0;
+  for (const ri of recipe.ingredients) {
+    const ing = NUTRITION_DB[ri.key];
+    const regPricePerKg = ing?.pricePerKg ?? 100;
+    const deal = dealIndex.get(ri.key);
+    const pricePerGram = deal ? deal.price / deal.packGrams : regPricePerKg / 1000;
+    const ingCost = ri.grams * pricePerGram;
+    baseCost += ingCost;
+
+    // Drahá hlavní surovina mimo akci (losos, krevety, treska apod., ne malá lžička oleje či koření)
+    if (!deal && regPricePerKg >= 280 && ingCost >= 20) {
+      luxuryPenalty += 0.55;
+    }
+  }
+  const kcal = Math.max(100, recipeNutrition(recipe).kcal);
+  const costPer500Kcal = (baseCost / kcal) * 500;
+  const priceScore = Math.min(1, Math.max(0, (75 - costPer500Kcal) / 60));
+  return {
+    baseCost,
+    costPer500Kcal,
+    priceScore,
+    luxuryNonSalePenalty: Math.min(0.9, luxuryPenalty),
+  };
+}
+
 export interface SnapResult {
   grams: number;
   displayAmount: string;
@@ -233,11 +270,11 @@ export const PORTION_CAPS: Record<string, { min: number; max: number }> = {
   veprova_panenka: { min: 25, max: 250 },
   veprova_krkovice: { min: 25, max: 230 },
   veprova_kyta: { min: 25, max: 250 },
-  sunka: { min: 20, max: 160 },
-  losos: { min: 20, max: 250 },
-  treska: { min: 25, max: 260 },
-  krevety: { min: 20, max: 240 },
-  tunak: { min: 20, max: 190 },
+  sunka: { min: 20, max: 90 },
+  losos: { min: 20, max: 180 },
+  treska: { min: 25, max: 200 },
+  krevety: { min: 20, max: 180 },
+  tunak: { min: 20, max: 130 },
   tofu: { min: 25, max: 250 },
   uzene_tofu: { min: 25, max: 250 },
   sojove_mleko: { min: 50, max: 320 },
@@ -265,7 +302,7 @@ export const PORTION_CAPS: Record<string, { min: number; max: number }> = {
   tvaroh_light: { min: 25, max: 320 },
   skyr: { min: 25, max: 350 },
   cottage: { min: 20, max: 260 },
-  eidam: { min: 10, max: 80 },
+  eidam: { min: 10, max: 60 },
   balkansky_syr: { min: 15, max: 90 },
   mleko: { min: 25, max: 280 },
   maslo: { min: 3, max: 25 },
@@ -284,7 +321,7 @@ export const PORTION_CAPS: Record<string, { min: number; max: number }> = {
   rajcata: { min: 15, max: 190 },
   rajcata_pasirovana: { min: 15, max: 220 },
   okurka: { min: 15, max: 180 },
-  spenat: { min: 10, max: 160 },
+  spenat: { min: 10, max: 100 },
   cuketa: { min: 15, max: 220 },
   zampiony: { min: 15, max: 160 },
   kukurice: { min: 20, max: 150 },
@@ -296,7 +333,7 @@ export const PORTION_CAPS: Record<string, { min: number; max: number }> = {
   fazolky: { min: 15, max: 190 },
   banan: { min: 30, max: 170 },
   jablko: { min: 30, max: 170 },
-  boruvky: { min: 15, max: 150 },
+  boruvky: { min: 15, max: 100 },
   med: { min: 3, max: 25 },
   kokosove_mleko: { min: 15, max: 150 },
   sojova_omacka: { min: 3, max: 25 },
@@ -537,6 +574,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
   const days: DayPlan[] = [];
 
   const coverage = new Map(recipes.map((r) => [r.id, saleCoverage(r, dealIndex)]));
+  const costMetrics = new Map(recipes.map((r) => [r.id, recipeCostMetrics(r, dealIndex)]));
   const pshare = new Map(recipes.map((r) => [r.id, proteinShare(recipeNutrition(r))]));
 
   const score = (r: Recipe, dayNum: number): number => {
@@ -544,12 +582,15 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
     const diff = ps >= targetPShare ? (ps - targetPShare) * 0.4 : targetPShare - ps;
     const proteinScore = 1 - Math.min(1, diff / 0.2);
     const sale = coverage.get(r.id) ?? 0;
+    const cm = costMetrics.get(r.id);
+    const priceScore = cm?.priceScore ?? 0.5;
     const usedCount = usage.get(r.id) ?? 0;
     const variety = usedCount * 0.85;
 
     // Bonus za oblíbená / vlastní jídla uživatele – zařadíme je přednostně a přizpůsobíme slevám a kaloriím
     const isFav = favSet.has(r.id) || r.isCustom;
     const favBonus = isFav ? (usedCount === 0 ? 1.25 : usedCount === 1 ? 0.35 : 0) : 0;
+    const luxuryPenalty = isFav ? 0 : (cm?.luxuryNonSalePenalty ?? 0);
 
     // Bonus za suroviny, které už má uživatel doma
     let homeMatchCount = 0;
@@ -583,7 +624,18 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
       }
     }
 
-    return 0.4 * sale + 0.35 * proteinScore + zeroWasteBonus + favBonus + homeBonus + meatScore + 0.15 * rng() - variety;
+    return (
+      0.35 * sale +
+      0.55 * priceScore +
+      0.35 * proteinScore +
+      zeroWasteBonus +
+      favBonus +
+      homeBonus +
+      meatScore +
+      0.15 * rng() -
+      luxuryPenalty -
+      variety
+    );
   };
 
   const DAY_GENITIVE = ['z pondělí', 'z úterý', 'ze středy', 'ze čtvrtka', 'z pátku', 'ze soboty', 'z neděle'];
@@ -706,13 +758,18 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
               return mp.length > 0 ? mp : rawAltPool;
             })()
           : rawAltPool;
-        const alt = filteredAltPool.sort(
-          (a, b) =>
-            pshare.get(b.id)! * 0.9 +
-            coverage.get(b.id)! * 0.1 -
-            (usage.get(b.id) ?? 0) * 0.05 -
-            (pshare.get(a.id)! * 0.9 + coverage.get(a.id)! * 0.1 - (usage.get(a.id) ?? 0) * 0.05),
-        )[0];
+        const altScore = (r: Recipe) => {
+          const cm = costMetrics.get(r.id);
+          const isFavAlt = favSet.has(r.id) || !!r.isCustom;
+          return (
+            (pshare.get(r.id) ?? 0) * 0.72 +
+            (cm?.priceScore ?? 0.5) * 0.18 +
+            (coverage.get(r.id) ?? 0) * 0.1 -
+            (isFavAlt ? 0 : (cm?.luxuryNonSalePenalty ?? 0) * 0.25) -
+            (usage.get(r.id) ?? 0) * 0.05
+          );
+        };
+        const alt = filteredAltPool.sort((a, b) => altScore(b) - altScore(a))[0];
         if (alt) {
           if (chosen[i]) usedToday.delete(chosen[i]!.id);
           chosen[i] = alt;
@@ -1020,15 +1077,21 @@ export function swapMeal(
 
   if (candidates.length === 0) return plan;
 
-  // Vybereme nejvhodnější alternativu (oblíbené + pokrytí akcemi + náhoda)
+  // Vybereme nejvhodnější alternativu (skutečná cena porce + akce + oblíbené + náhoda)
   const rng = createRng(seed);
-  const sorted = [...candidates].sort((a, b) => {
-    const covA = saleCoverage(a, dealIndex) + (favSet.has(a.id) || a.isCustom ? 0.45 : 0);
-    const covB = saleCoverage(b, dealIndex) + (favSet.has(b.id) || b.isCustom ? 0.45 : 0);
-    return covB + rng() * 0.35 - (covA + rng() * 0.35);
+  const scoredCandidates = candidates.map((r) => {
+    const isFavCand = favSet.has(r.id) || !!r.isCustom;
+    const cm = recipeCostMetrics(r, dealIndex);
+    const val =
+      saleCoverage(r, dealIndex) * 0.4 +
+      cm.priceScore * 0.55 +
+      (isFavCand ? 0.45 : -cm.luxuryNonSalePenalty * 0.5) +
+      rng() * 0.35;
+    return { recipe: r, val };
   });
+  scoredCandidates.sort((a, b) => b.val - a.val);
 
-  const nextRecipe = sorted[0];
+  const nextRecipe = scoredCandidates[0].recipe;
   const isFav = favSet.has(nextRecipe.id) || !!nextRecipe.isCustom;
 
   // Škálování na kalorie původního jídla

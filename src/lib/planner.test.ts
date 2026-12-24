@@ -9,6 +9,7 @@ import {
   buildDealIndex,
   generateMealPlan,
   isRecipeAllowed,
+  recipeCostMetrics,
   recipeNutrition,
   recipeToPlannedMeal,
   swapMeal,
@@ -751,5 +752,66 @@ describe('nákupní seznam & prompt', () => {
     expect(clamped.persons).toBe(1);
     expect(clamped.dailyKcal).toBe(1200);
     expect(clamped.mealsPerDay).toBe(DEFAULT_PROFILE.mealsPerDay);
+  });
+
+  it('cenová inteligence: plánovač zohledňuje cenu v Kč, penalizuje drahé neakční suroviny a krotí porce šunky/tuňáka', () => {
+    const dealIndex = buildDealIndex(SEED_DEALS, base.stores);
+    const shrimp = RECIPES.find((r) => r.id === 'm-shrimp-couscous')!;
+    const cheapMain = RECIPES.find((r) => r.id === 'm-lentil-bolognese')!;
+    const shrimpMetrics = recipeCostMetrics(shrimp, dealIndex);
+    const cheapMetrics = recipeCostMetrics(cheapMain, dealIndex);
+
+    // Krevety mimo akci mají horší priceScore i penalizaci za drahou neakční surovinu
+    expect(cheapMetrics.priceScore).toBeGreaterThan(shrimpMetrics.priceScore + 0.5);
+    expect(shrimpMetrics.luxuryNonSalePenalty).toBeGreaterThan(0);
+
+    // Jakmile jsou krevety v akci, penalizace za drahou neakční surovinu zmizí
+    const shrimpDeal: Deal = {
+      id: 'test-shrimp-sale',
+      store: 'Lidl',
+      name: 'Krevety loupané',
+      ingredientKey: 'krevety',
+      price: 99,
+      originalPrice: 169,
+      packGrams: 300,
+      unitLabel: '300 g',
+      nutritionCategory: 'bílkoviny',
+      source: 'seed',
+    };
+    const shrimpSaleMetrics = recipeCostMetrics(shrimp, buildDealIndex([shrimpDeal], base.stores));
+    expect(shrimpSaleMetrics.luxuryNonSalePenalty).toBe(0);
+
+    // Běžný 7denní plán (2000 kcal / 4 jídla) drží úspornou cenu a nebere drahé neakční krevety/tresku
+    for (let seed = 1; seed <= 10; seed++) {
+      const plan = generateMealPlan(base, SEED_DEALS, { seed });
+      const avgDayCost = plan.days.reduce((s, d) => s + d.cost, 0) / plan.days.length;
+      expect(avgDayCost).toBeLessThan(125);
+      for (const d of plan.days) {
+        for (const m of d.meals) {
+          expect(m.recipeId).not.toBe('m-shrimp-couscous');
+          expect(m.recipeId).not.toBe('m-cod-sweetpotato');
+          const ham = m.ingredients.find((i) => i.key === 'sunka');
+          if (ham) expect(ham.grams).toBeLessThanOrEqual(90);
+          const tuna = m.ingredients.find((i) => i.key === 'tunak');
+          if (tuna) expect(tuna.grams).toBeLessThanOrEqual(130);
+        }
+      }
+    }
+
+    // Vaječné muffiny i při zamknutí na 2000 a 3000 kcal drží rozumnou cenu a gramáž šunky
+    for (const [kcal, maxCost] of [
+      [2000, 45],
+      [3000, 60],
+    ] as const) {
+      const p = generateMealPlan(
+        { ...base, days: 2, dailyKcal: kcal, pinnedRecipes: { breakfast: 'b-mp-egg-muffins-ham' } },
+        SEED_DEALS,
+        { seed: 7 },
+      );
+      const bfast = p.days[0].meals.find((m) => m.slot === 'breakfast')!;
+      expect(bfast.cost).toBeLessThanOrEqual(maxCost);
+      const ham = bfast.ingredients.find((i) => i.key === 'sunka')!;
+      expect(ham.grams).toBeLessThanOrEqual(90);
+    }
   });
 });
