@@ -376,8 +376,8 @@ export function PlanView({
         </div>
       )}
 
-      {/* Horizontální přepínač dnů bez layoutId měření pro okamžité přepnutí na mobilu */}
-      <div role="tablist" aria-label="Dny v týdnu" className="day-tablist gap-2 pb-1 md:grid md:grid-cols-7 md:overflow-visible md:pb-0">
+      {/* Vzdušný kalendářový přepínač dnů (Hlavička V1) bez těžkých rámečků */}
+      <div role="tablist" aria-label="Dny v týdnu" className="day-tablist gap-1.5 pb-1 md:grid md:grid-cols-7 md:overflow-visible md:pb-0">
         {plan.days.map((d, idx) => {
           const active = d.day === safeDay;
           const dayName = CZECH_DAYS[idx % 7];
@@ -395,31 +395,28 @@ export function PlanView({
               aria-selected={active}
               onClick={() => selectDay(d.day)}
               className={cx(
-                'day-tab relative min-w-[96px] min-h-[52px] rounded-[20px] px-3 py-2 text-left transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] md:min-w-0',
+                'day-tab relative min-w-[76px] min-h-[54px] rounded-[18px] px-2.5 py-2 text-center transition-[background-color,color,transform,box-shadow] duration-150 active:scale-[0.97] md:min-w-0',
                 active
-                  ? 'bg-[var(--brand-600)] text-white shadow-xs'
-                  : 'bg-[var(--bg-card)] text-[var(--text-main)] border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)]',
+                  ? 'bg-[var(--brand-700)] text-white shadow-[0_8px_18px_-6px_rgba(32,69,48,0.42)] dark:bg-[var(--brand-600)]'
+                  : 'bg-transparent text-[var(--text-main)] hover:bg-[var(--bg-card)]',
               )}
             >
-              <div className="flex items-center gap-1">
-                <span className="font-display truncate text-sm font-bold">{dayName}</span>
-                <span className="hidden xl:inline text-[11px] opacity-75 font-normal">({dayShort})</span>
+              <div
+                className={cx(
+                  'text-[11px] font-semibold tracking-wide',
+                  active ? 'text-[var(--gold)]' : 'text-[var(--text-faint)]',
+                )}
+              >
+                <span className="md:hidden">{dayShort}</span>
+                <span className="hidden md:inline">{dayName}</span>
               </div>
               <div
                 className={cx(
-                  'mt-0.5 truncate text-xs font-semibold tabular-nums',
-                  active ? 'text-[var(--gold)]' : 'text-[var(--brand-700)]',
+                  'font-display mt-0.5 truncate text-sm font-bold tabular-nums',
+                  active ? 'text-white' : 'text-[var(--text-main)]',
                 )}
               >
                 {czk(d.cost)}
-              </div>
-              <div
-                className={cx(
-                  'truncate text-[11px] tabular-nums',
-                  active ? 'text-white/75' : 'text-[var(--text-faint)]',
-                )}
-              >
-                {num(d.totals.kcal)} kcal
               </div>
             </button>
           );
@@ -528,26 +525,33 @@ export function PlanView({
             }
             className="grid grid-cols-1 gap-4 overflow-x-clip md:grid-cols-2"
           >
-            {currentDay.meals.map((meal) => (
-              <div key={meal.slot} className="relative flex w-full">
-                <MealCard
-                  meal={meal}
-                  dayNum={currentDay.day}
-                  persons={profile.persons}
-                  isFavorite={favIds.has(meal.recipeId) || !!meal.isCustom || !!meal.isFavorite}
-                  onToggleFavorite={onToggleFavorite}
-                  isPinned={profile.pinnedRecipes?.[meal.slot] === meal.recipeId}
-                  onTogglePin={onTogglePin ? () => onTogglePin(meal.slot, meal.recipeId) : undefined}
-                  isHidden={hiddenIds.has(meal.recipeId)}
-                  onToggleHide={onToggleHide}
-                  onSwap={
-                    onSwapMeal
-                      ? () => onSwapMeal(currentDay.day, meal.slot)
-                      : undefined
-                  }
-                />
-              </div>
-            ))}
+            {currentDay.meals.map((meal) => {
+              const isSpotlight = meal.slot === 'lunch';
+              return (
+                <div
+                  key={meal.slot}
+                  className={cx('relative flex w-full', isSpotlight && 'md:col-span-2')}
+                >
+                  <MealCard
+                    meal={meal}
+                    featured={isSpotlight}
+                    dayNum={currentDay.day}
+                    persons={profile.persons}
+                    isFavorite={favIds.has(meal.recipeId) || !!meal.isCustom || !!meal.isFavorite}
+                    onToggleFavorite={onToggleFavorite}
+                    isPinned={profile.pinnedRecipes?.[meal.slot] === meal.recipeId}
+                    onTogglePin={onTogglePin ? () => onTogglePin(meal.slot, meal.recipeId) : undefined}
+                    isHidden={hiddenIds.has(meal.recipeId)}
+                    onToggleHide={onToggleHide}
+                    onSwap={
+                      onSwapMeal
+                        ? () => onSwapMeal(currentDay.day, meal.slot)
+                        : undefined
+                    }
+                  />
+                </div>
+              );
+            })}
           </motion.div>
         </motion.div>
       )}

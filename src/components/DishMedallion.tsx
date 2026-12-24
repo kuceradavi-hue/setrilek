@@ -14,6 +14,7 @@ import {
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import type { MealSlot, RecipeType } from '../types';
+import { getDishPhotoUrl } from '../lib/dishImages';
 import { cx } from '../lib/format';
 import { haptic, springBouncy, useAppReducedMotion } from '../lib/motion';
 
@@ -116,22 +117,78 @@ export function getDishVisual(name: string, slot?: MealSlot | RecipeType): DishV
 export function DishMedallion({
   name,
   slot,
+  recipeId,
   size = 'md',
+  priority = false,
   className,
 }: {
   name: string;
   slot?: MealSlot | RecipeType;
-  size?: 'sm' | 'md' | 'lg';
+  recipeId?: string;
+  size?: 'sm' | 'md' | 'lg' | 'card' | 'hero' | 'modal';
+  priority?: boolean;
   className?: string;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const photoUrl = !imgFailed ? getDishPhotoUrl(recipeId) : null;
+
+  if (photoUrl) {
+    const plateDims =
+      size === 'sm'
+        ? 'h-10 w-10 shadow-[0_3px_8px_rgba(21,24,22,0.12)]'
+        : size === 'md'
+          ? 'h-12 w-12 shadow-[0_5px_14px_rgba(21,24,22,0.12)]'
+          : size === 'card'
+            ? 'h-[74px] w-[74px] sm:h-20 sm:w-20 shadow-[0_8px_18px_rgba(21,24,22,0.13)] dark:shadow-[0_10px_22px_rgba(0,0,0,0.52)]'
+            : size === 'hero'
+              ? 'h-36 w-36 sm:h-40 sm:w-40 shadow-[0_14px_30px_rgba(21,24,22,0.16)] dark:shadow-[0_16px_34px_rgba(0,0,0,0.60)]'
+              : size === 'modal'
+                ? 'h-48 w-48 sm:h-52 sm:w-52 shadow-[12px_22px_38px_rgba(42,34,22,0.24),2px_5px_12px_rgba(42,34,22,0.12)] dark:shadow-[0_24px_48px_rgba(0,0,0,0.62)]'
+                : 'h-16 w-16 shadow-[0_6px_16px_rgba(21,24,22,0.13)]';
+
+    return (
+      <span
+        className={cx(
+          'relative inline-block shrink-0 overflow-hidden rounded-full bg-[#f4f1ea] ring-1 ring-black/[0.06] dark:bg-[#232824] dark:ring-white/10',
+          plateDims,
+          className,
+        )}
+      >
+        <img
+          src={photoUrl}
+          alt={name}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          onError={() => setImgFailed(true)}
+          className="h-full w-full scale-[1.50] object-cover transition-transform duration-300 group-hover:scale-[1.54] dark:brightness-[0.91] dark:contrast-[1.04]"
+        />
+      </span>
+    );
+  }
+
   const { Icon, bgClass, fgClass } = getDishVisual(name, slot);
   const dims =
     size === 'sm'
       ? 'h-9 w-9 rounded-2xl'
-      : size === 'lg'
-        ? 'h-14 w-14 rounded-[20px]'
-        : 'h-10 w-10 rounded-2xl';
-  const iconDims = size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-6 w-6' : 'h-4.5 w-4.5';
+      : size === 'card'
+        ? 'h-[74px] w-[74px] sm:h-20 sm:w-20 rounded-full'
+        : size === 'hero'
+          ? 'h-28 w-28 rounded-full'
+          : size === 'modal'
+            ? 'h-24 w-24 rounded-full'
+            : size === 'lg'
+              ? 'h-14 w-14 rounded-[20px]'
+              : 'h-10 w-10 rounded-2xl';
+  const iconDims =
+    size === 'sm'
+      ? 'h-4 w-4'
+      : size === 'card'
+        ? 'h-7 w-7'
+        : size === 'hero' || size === 'modal'
+          ? 'h-10 w-10'
+          : size === 'lg'
+            ? 'h-6 w-6'
+            : 'h-4.5 w-4.5';
 
   return (
     <span

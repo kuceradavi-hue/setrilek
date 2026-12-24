@@ -117,6 +117,14 @@ export function RecipeModal({
 
   const n = meal.nutrition;
   const saleCount = meal.ingredients.filter((i) => i.deal).length;
+  const portionSavings = meal.ingredients.reduce((acc, i) => {
+    if (i.deal && i.deal.originalPrice && i.deal.originalPrice > i.deal.price) {
+      return acc + ((i.deal.originalPrice - i.deal.price) / i.deal.packGrams) * i.grams;
+    }
+    return acc;
+  }, 0);
+  const originalCost = portionSavings >= 1 ? Math.round(meal.cost + portionSavings) : null;
+  const bestStore = meal.ingredients.find((i) => i.deal)?.deal?.store;
 
   const hasTips = Boolean(
     meal.zeroWasteBadge || (meal.seasoning && meal.seasoning.length > 0) || meal.chefTip,
@@ -132,17 +140,17 @@ export function RecipeModal({
   const fPct = Math.max(0, 100 - pPct - cPct);
 
   const header = (
-    <header className="flex items-center justify-between gap-3 px-5 pt-3 pb-2 sm:px-6 sm:pt-4">
+    <header className="flex items-center justify-between gap-3 px-5 pt-3 pb-1 sm:px-6 sm:pt-4">
       <button
         type="button"
         onClick={onClose}
         aria-label="Zavřít recept"
-        className="grid h-11 w-11 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-main)] transition hover:opacity-85 active:scale-95"
+        className="grid h-10 w-10 place-items-center rounded-full bg-white/85 text-[var(--text-main)] shadow-xs ring-1 ring-black/[0.08] backdrop-blur-md transition hover:opacity-85 active:scale-95 dark:bg-white/12 dark:text-white dark:ring-white/18"
       >
         <X className="h-4.5 w-4.5" />
       </button>
 
-      <span className="rounded-full bg-[var(--brand-50)] px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--brand-700)]">
+      <span className="rounded-full bg-white/85 px-3 py-1 text-[11px] font-bold tracking-wide text-[var(--brand-700)] ring-1 ring-black/[0.06] backdrop-blur-md dark:bg-white/12 dark:text-[var(--gold)] dark:ring-white/15">
         {meal.slotLabel}
       </span>
 
@@ -154,10 +162,10 @@ export function RecipeModal({
             aria-label={isHidden ? 'Obnovit recept do nabídky' : 'Vyřadit recept z nabídky'}
             title={isHidden ? 'Vrátit recept zpět do jídelníčku' : 'Vyřadit recept z nabídky'}
             className={cx(
-              'grid h-10 w-10 place-items-center rounded-full transition active:scale-95',
+              'grid h-10 w-10 place-items-center rounded-full backdrop-blur-md transition active:scale-95',
               isHidden
                 ? 'bg-[var(--brand-600)] text-white'
-                : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-rose-fg)]',
+                : 'bg-white/85 text-[var(--text-muted)] ring-1 ring-black/[0.08] hover:text-[var(--accent-rose-fg)] dark:bg-white/12 dark:text-white/80 dark:ring-white/18',
             )}
           >
             <Trash2 className="h-4 w-4" />
@@ -168,7 +176,7 @@ export function RecipeModal({
             active={Boolean(isFavorite)}
             onToggle={() => onToggleFavorite(meal.recipeId)}
             className="h-10 w-10"
-            inactiveClassName="bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--accent-rose-fg)]"
+            inactiveClassName="bg-white/85 text-[var(--text-muted)] ring-1 ring-black/[0.08] backdrop-blur-md hover:text-[var(--accent-rose-fg)] dark:bg-white/12 dark:text-white/80 dark:ring-white/18"
             iconClassName="h-4.5 w-4.5"
           />
         )}
@@ -177,14 +185,18 @@ export function RecipeModal({
   );
 
   const footer = (
-    <footer className="flex items-center justify-between border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-5 py-3.5 sm:px-6">
-      <div className="text-xs text-[var(--text-muted)]">
+    <footer className="flex items-center justify-between border-t border-[var(--border-hairline)] bg-[var(--bg-card)]/90 px-5 py-3.5 backdrop-blur-md sm:px-6 dark:border-white/10 dark:bg-[#13251b]/95">
+      <div className="text-xs text-[var(--text-muted)] dark:text-white/75">
         Cena za {persons} {persons === 1 ? 'porci' : persons < 5 ? 'porce' : 'porcí'}:{' '}
-        <strong className="text-sm font-extrabold text-[var(--brand-700)] tabular-nums">
+        <strong className="text-sm font-extrabold text-[var(--brand-700)] tabular-nums dark:text-[var(--gold)]">
           {czk(meal.cost * persons)}
         </strong>
       </div>
-      <button type="button" onClick={onClose} className="btn-primary min-h-[44px] py-2.5 px-7 text-sm">
+      <button
+        type="button"
+        onClick={onClose}
+        className="btn-primary min-h-[44px] py-2.5 px-7 text-sm dark:!bg-gradient-to-b dark:from-[#fae08c] dark:to-[#f2c451] dark:!text-[var(--gold-ink)] dark:font-bold"
+      >
         Hotovo
       </button>
     </footer>
@@ -196,17 +208,26 @@ export function RecipeModal({
     ...(hasTips ? [{ id: 'tips' as const, label: 'Tipy & Koření' }] : []),
   ];
 
+  const backdrop = (
+    <div
+      aria-hidden="true"
+      className="recipe-sheet-backdrop pointer-events-none absolute inset-x-0 top-0 z-0 h-[390px]"
+    />
+  );
+
   return (
     <Sheet
       onClose={onClose}
       labelledBy="recipe-dialog-title"
+      sheetClassName="recipe-sheet-surface"
+      backdropSlot={backdrop}
       header={header}
       footer={footer}
-      bodyClassName="space-y-5 px-5 pt-2 pb-6 sm:px-6"
+      bodyClassName="space-y-5 px-5 pt-1 pb-6 sm:px-6"
     >
       {/* Varianta pro meal prep várku nebo poznámka k ohřevu */}
       {meal.mealPrepBatchSize && meal.mealPrepBatchSize > 1 && (
-        <div className="rounded-2xl bg-[var(--brand-50)] px-4 py-3 text-xs font-medium text-[var(--brand-700)]">
+        <div className="rounded-2xl bg-[var(--brand-50)]/95 px-4 py-3 text-xs font-medium text-[var(--brand-700)] backdrop-blur-sm">
           {meal.mealPrepDayIndex === 1 ? (
             <span>
               Příprava do krabiček: vaříte najednou{' '}
@@ -224,63 +245,56 @@ export function RecipeModal({
         </div>
       )}
 
-      {/* Centrovaný zaoblený medailon, název a barevné pilulky */}
-      <div className="text-center space-y-3">
+      {/* Velký kulatý talíř plovoucí přímo na travertinu / tmavém lese bez tvrdého švu */}
+      <div className="space-y-3 text-center">
         <motion.div
-          initial={{ scale: 0.5, opacity: 0, rotate: -12 }}
-          animate={{ scale: 1, opacity: 1, rotate: 0 }}
-          transition={{ ...springBouncy, delay: 0.06 }}
+          initial={{ scale: 0.88, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ ...springBouncy, delay: 0.04 }}
           className="mx-auto w-fit"
         >
-          <DishMedallion name={meal.name} slot={meal.slot} size="lg" className="mx-auto" />
+          <DishMedallion name={meal.name} slot={meal.slot} recipeId={meal.recipeId} size="modal" priority className="mx-auto" />
         </motion.div>
+
+        {(portionSavings >= 1 || saleCount > 0) && (
+          <div className="flex justify-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#fae08c] to-[#f2c451] px-3.5 py-1 text-xs font-bold text-[var(--gold-ink)] shadow-sm tabular-nums">
+              <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {portionSavings >= 1
+                ? `${bestStore ? `${bestStore} · ` : ''}ušetříš ${Math.round(portionSavings)} Kč`
+                : `${saleCount}× v akci${bestStore ? ` (${bestStore})` : ''}`}
+            </span>
+          </div>
+        )}
+
         <motion.h2
           id="recipe-dialog-title"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-          className="text-xl font-extrabold leading-tight tracking-tight text-[var(--text-main)] sm:text-2xl"
+          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}
+          className="font-display text-xl font-extrabold leading-tight tracking-tight text-[var(--text-main)] sm:text-2xl dark:text-white"
         >
           {meal.name}
         </motion.h2>
 
-        <motion.div
-          className="flex flex-wrap items-center justify-center gap-2"
-          initial="hidden"
-          animate="show"
-          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.045, delayChildren: 0.16 } } }}
-        >
-          {[
-            <span key="kcal" className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-coral-bg)] px-3 py-1 text-xs font-bold text-[var(--accent-coral-fg)] tabular-nums">
-              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-              {num(n.kcal)} kcal
-            </span>,
-            <span key="time" className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-amber-bg)] px-3 py-1 text-xs font-bold text-[var(--accent-amber-fg)] tabular-nums">
-              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              {meal.prepMinutes} min
-            </span>,
-            <span key="cost" className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-mint-bg)] px-3 py-1 text-xs font-bold text-[var(--accent-mint-fg)] tabular-nums">
-              {czk(meal.cost)} / porce
-            </span>,
-            ...(saleCount > 0
-              ? [
-                  <span key="sale" className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-50)] px-3 py-1 text-xs font-bold text-[var(--brand-700)] tabular-nums">
-                    <Tag className="h-3 w-3" aria-hidden="true" />
-                    {saleCount}× v akci
-                  </span>,
-                ]
-              : []),
-          ].map((pill) => (
-            <motion.span
-              key={pill.key}
-              className="inline-flex"
-              variants={{ hidden: { opacity: 0, scale: 0.8, y: 6 }, show: { opacity: 1, scale: 1, y: 0 } }}
-              transition={springBouncy}
-            >
-              {pill}
-            </motion.span>
-          ))}
-        </motion.div>
+        <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-medium text-[var(--text-muted)] tabular-nums dark:text-white/75">
+          <strong className="text-sm font-bold text-[var(--brand-700)] dark:text-[var(--gold)]">
+            {czk(meal.cost)}
+          </strong>
+          {originalCost && (
+            <span className="line-through opacity-60">{czk(originalCost)}</span>
+          )}
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1">
+            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+            {meal.prepMinutes} min
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1">
+            <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+            {num(n.kcal)} kcal
+          </span>
+        </p>
       </div>
 
       {/* 3 pastelové karty maker s mini prstenci */}

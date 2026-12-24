@@ -7,6 +7,8 @@ interface SheetProps {
   labelledBy?: string;
   ariaLabel?: string;
   maxWidthClass?: string;
+  sheetClassName?: string;
+  backdropSlot?: ReactNode;
   children: ReactNode;
   header?: ReactNode;
   heroSlot?: ReactNode;
@@ -25,6 +27,8 @@ export function Sheet({
   labelledBy,
   ariaLabel,
   maxWidthClass = 'md:max-w-2xl',
+  sheetClassName,
+  backdropSlot,
   children,
   header,
   heroSlot,
@@ -95,11 +99,14 @@ export function Sheet({
         exit={{ opacity: 0, y: 36, scale: 0.985 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         className={cx(
-          'w-full max-h-[91dvh] flex flex-col overflow-hidden rounded-t-[30px] md:rounded-[28px] shadow-2xl',
+          'relative w-full max-h-[91dvh] flex flex-col overflow-hidden rounded-t-[30px] md:rounded-[28px] shadow-2xl',
           'bg-[var(--bg-card)] text-[var(--text-main)] border border-[var(--border-hairline)]',
           maxWidthClass,
+          sheetClassName,
         )}
       >
+        {backdropSlot}
+
         {/* Horní úchop + hlavička nebo full-bleed hero obrázek s podporou tažení dolů */}
         <div
           onPointerDown={(e) => {
@@ -107,7 +114,7 @@ export function Sheet({
               dragControls.start(e);
             }
           }}
-          className="relative shrink-0 touch-pan-x select-none"
+          className="relative z-10 shrink-0 touch-pan-x select-none"
         >
           {heroSlot ? (
             <>
@@ -129,8 +136,8 @@ export function Sheet({
         {/* Scrollovatelný obsah */}
         <div
           className={cx(
-            'flex-1 overflow-y-auto overscroll-contain',
-            Boolean(heroSlot) && 'relative z-10 -mt-5 rounded-t-[26px] bg-[var(--bg-card)]',
+            'relative z-10 flex-1 overflow-y-auto overscroll-contain',
+            Boolean(heroSlot) && '-mt-5 rounded-t-[26px] bg-[var(--bg-card)]',
             bodyClassName,
           )}
         >
@@ -139,7 +146,7 @@ export function Sheet({
 
         {/* Fixní spodní lišta pokud existuje */}
         {footer && (
-          <div className="shrink-0 pb-safe">
+          <div className="relative z-10 shrink-0 pb-safe">
             {footer}
           </div>
         )}

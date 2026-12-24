@@ -4,7 +4,6 @@ import {
   ChevronRight,
   Clock,
   Coffee,
-  Flame,
   Heart,
   RotateCcw,
   Search,
@@ -325,16 +324,28 @@ export function RecipesView({
                   className="absolute inset-0 z-0 cursor-pointer rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-500)]"
                 />
                 <div className="pointer-events-none relative z-10">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <DishMedallion name={r.name} slot={r.type} size="md" />
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)]">
-                        <span className="text-[var(--text-main)]">{TYPE_LABELS[r.type]}</span>
-                        <span className="opacity-45">·</span>
-                        <span className="inline-flex items-center gap-0.5">
-                          <Clock className="h-3 w-3" /> {r.prepMinutes} min
-                        </span>
-                      </span>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <DishMedallion name={r.name} slot={r.type} recipeId={r.id} size="card" />
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                            <span className="text-[var(--text-main)]">{TYPE_LABELS[r.type]}</span>
+                            <span className="opacity-45">·</span>
+                            <span className="inline-flex items-center gap-0.5">
+                              <Clock className="h-3 w-3" /> {r.prepMinutes} min
+                            </span>
+                          </span>
+                          {cov > 0 && (
+                            <span className="rounded-full bg-[var(--gold-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--gold-text)] tabular-nums">
+                              {cov} % v akci
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-display text-[15.5px] font-bold leading-snug text-[var(--text-main)] line-clamp-2">
+                          {r.name}
+                        </h3>
+                      </div>
                     </div>
 
                     <div className="pointer-events-auto relative z-20 flex items-center gap-1 shrink-0">
@@ -364,31 +375,10 @@ export function RecipesView({
                     </div>
                   </div>
 
-                  <h3 className="font-display mt-3 text-[16px] font-bold leading-snug text-[var(--text-main)] line-clamp-2">
-                    {r.name}
-                  </h3>
-                  <p className="mt-1 text-[11px] text-[var(--text-muted)] line-clamp-1">{ingNames}</p>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-coral-bg)] px-2.5 py-0.5 text-[var(--accent-coral-fg)]">
-                      <Flame className="h-3 w-3" aria-hidden="true" />
-                      {num(n.kcal)} kcal
-                    </span>
-                    <span className="rounded-full bg-[var(--accent-rose-bg)] px-2 py-0.5 text-[var(--accent-rose-fg)]">
-                      B {num(n.protein)} g
-                    </span>
-                    <span className="rounded-full bg-[var(--accent-mint-bg)] px-2 py-0.5 text-[var(--accent-mint-fg)]">
-                      S {num(n.carbs)} g
-                    </span>
-                    <span className="rounded-full bg-[var(--accent-amber-bg)] px-2 py-0.5 text-[var(--accent-amber-fg)]">
-                      T {num(n.fat)} g
-                    </span>
-                    {cov > 0 && (
-                      <span className="rounded-full bg-[var(--gold-soft)] px-2 py-0.5 text-[var(--gold-text)]">
-                        {cov} % akce
-                      </span>
-                    )}
-                  </div>
+                  <p className="mt-2.5 text-[11.5px] text-[var(--text-muted)] line-clamp-1">{ingNames}</p>
+                  <p className="mt-1 text-[11px] font-medium text-[var(--text-faint)] tabular-nums">
+                    {num(n.kcal)} kcal · B {num(n.protein)} g · S {num(n.carbs)} g · T {num(n.fat)} g
+                  </p>
                 </div>
 
                 <footer className="pointer-events-none relative z-10 mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs">

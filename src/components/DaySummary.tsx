@@ -64,10 +64,10 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
           </span>
         </div>
 
-        {/* Hlavní dominanta karty: cena za den a reálná úspora ze slev */}
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
+        {/* Hlavní dominanta karty: cena za den a zlatá úspora ze slev */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="font-display text-4xl font-bold leading-none text-white sm:text-[42px] tabular-nums">
+            <span className="font-display text-4xl font-bold leading-none text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.22)] sm:text-[42px] tabular-nums">
               <AnimatedNumber value={day.cost} duration={0.25} format={(v) => czk(v)} />
             </span>
             {totalSavings >= 1 && (
@@ -79,7 +79,7 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
           </div>
 
           {(totalSavings >= 1 || salePct > 0) && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--gold)] px-3.5 py-1.5 text-xs font-bold text-[var(--gold-ink)] shadow-xs tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#fae08c] to-[#f2c451] px-3.5 py-2 text-xs font-bold text-[var(--gold-ink)] shadow-[0_6px_16px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.55)] tabular-nums">
               <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {totalSavings >= 1 ? (
                 <span>

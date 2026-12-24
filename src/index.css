@@ -411,11 +411,61 @@ dialog::backdrop {
     border-color: var(--border-hairline);
   }
 
-  /* Atmosférická hlavní hero karta dne */
+  /* Atmosférická hlavní hero karta dne s organickými lesními bylinkami (Nano Banana) */
   .hero-surface {
-    background-image: var(--hero-gradient);
-    box-shadow: 0 18px 34px -18px color-mix(in srgb, var(--brand-600) 58%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.2);
-    @apply relative overflow-hidden rounded-[28px] text-white;
+    background-image:
+      linear-gradient(98deg, rgba(20, 46, 31, 0.90) 0%, rgba(22, 50, 34, 0.66) 56%, rgba(16, 38, 25, 0.24) 100%),
+      url('/bg/forest-herbs.webp'),
+      var(--hero-gradient);
+    background-size: cover;
+    background-position: right center;
+    box-shadow: 0 18px 36px -14px rgba(20, 46, 31, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    @apply relative overflow-hidden rounded-[26px] text-white;
+  }
+
+  /* Plynulé celistvé pozadí detailu receptu (Styl 1 ve světlém = travertin, Styl 3 v tmavém = tmavý les) */
+  .recipe-sheet-surface {
+    background-color: var(--bg-app);
+  }
+  .recipe-sheet-backdrop {
+    background-image: url('/bg/kitchen-travertine.webp');
+    background-size: cover;
+    background-position: center top;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 54%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 54%, transparent 100%);
+  }
+  :root[data-theme='dark'] .recipe-sheet-surface {
+    background-color: #13251b;
+  }
+  :root[data-theme='dark'] .recipe-sheet-backdrop {
+    background-image: url('/bg/forest-herbs.webp');
+    background-position: right top;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.85) 46%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.85) 46%, transparent 100%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .recipe-sheet-surface {
+      background-color: #13251b;
+    }
+    :root:not([data-theme='light']) .recipe-sheet-backdrop {
+      background-image: url('/bg/forest-herbs.webp');
+      background-position: right top;
+      -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.85) 46%, transparent 100%);
+      mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.85) 46%, transparent 100%);
+    }
+  }
+
+  /* Pódium pro velkou fotku Oběda dne na hlavní kartě */
+  .meal-spotlight-stage {
+    background: #f3efe6;
+  }
+  :root[data-theme='dark'] .meal-spotlight-stage {
+    background: radial-gradient(circle at 50% 48%, #242b25 0%, #161a17 78%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .meal-spotlight-stage {
+      background: radial-gradient(circle at 50% 48%, #242b25 0%, #161a17 78%);
+    }
   }
 
   /* Funkční vrstva: na mobilu bez těžkého backdrop-blur pro okamžitý 60 FPS scroll/tap, na desktopu lehké sklo */

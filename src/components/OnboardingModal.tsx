@@ -270,7 +270,7 @@ export function OnboardingModal({ onFinish }: OnboardingModalProps) {
               </div>
 
               <div className="flex items-center gap-3 rounded-2xl bg-[var(--bg-card)] px-3.5 py-3 shadow-sm ring-1 ring-[var(--border-hairline)]">
-                <DishMedallion name="Kuře na paprice" slot="lunch" size="sm" />
+                <DishMedallion name="Kuře na paprice" recipeId="kucharka-p210" slot="lunch" size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-medium text-[var(--text-muted)]">Oběd v jídelníčku</p>
                   <p className="truncate text-[13px] font-bold text-[var(--text-main)] sm:text-sm">
