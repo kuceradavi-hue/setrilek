@@ -4,7 +4,6 @@ import {
   CalendarDays,
   ChevronRight,
   FileDown,
-  Heart,
   RotateCcw,
   ShoppingCart,
   Shuffle,
@@ -18,11 +17,9 @@ import { trackEvent } from '../../lib/analytics';
 import { cx, czk, num } from '../../lib/format';
 import { springInterruptible, springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { buildPlanPdfHtml } from '../../lib/pdfExport';
-import { planSaleShare } from '../../lib/planner';
 import { resolveCookingMode, resolveMealPrepDays } from '../../lib/presets';
 import type { ShoppingSummary } from '../../lib/shopping';
 import { AnimatedNumber } from '../AnimatedNumber';
-import { BestStoreCard } from '../BestStoreCard';
 import { DaySummary } from '../DaySummary';
 import { SetrilekMascot } from '../DishMedallion';
 import { MealCard } from '../MealCard';
@@ -37,16 +34,16 @@ const CZECH_DAYS_SHORT = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
 export function PlanView({
   plan,
   profile,
-  deals,
-  seed,
-  isActive = true,
-  hidePantryStaples = false,
+  deals: _deals,
+  seed: _seed,
+  isActive: _isActive = true,
+  hidePantryStaples: _hidePantryStaples = false,
   onRegenerate,
   onSwapMeal,
   onToggleFavorite,
   onTogglePin,
   onToggleHide,
-  onSelectStores,
+  onSelectStores: _onSelectStores,
   onResetFilters,
   onNavigateShopping,
   onNavigateProfile,
@@ -90,20 +87,10 @@ export function PlanView({
 
   const safeDay = Math.min(activeDay, plan.days.length || 1);
   const currentDay = plan.days.find((d) => d.day === safeDay) ?? plan.days[0];
-  const saleShare = useMemo(() => planSaleShare(plan), [plan]);
   const shopPreview = shopSummary;
 
   const favIds = useMemo(() => new Set(profile.favoriteRecipeIds ?? []), [profile.favoriteRecipeIds]);
   const hiddenIds = useMemo(() => new Set(profile.hiddenRecipeIds ?? []), [profile.hiddenRecipeIds]);
-  const favCountInPlan = useMemo(() => {
-    let count = 0;
-    for (const d of plan.days) {
-      for (const m of d.meals) {
-        if (favIds.has(m.recipeId) || m.isCustom || m.isFavorite) count++;
-      }
-    }
-    return count;
-  }, [plan, favIds]);
 
   const tabRefs = useRef<Record<number, HTMLButtonElement | null>>({});
 
@@ -213,58 +200,9 @@ export function PlanView({
           </motion.div>
         )}
       </AnimatePresence>
-      {/* Kompaktní hlavička */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-2xl font-bold leading-tight text-[var(--text-main)] sm:text-[26px]">
-              Jídelníček ze slev
-            </h1>
-            {favCountInPlan > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-rose-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-rose-fg)]">
-                <Heart className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                {favCountInPlan}×
-              </span>
-            )}
-          </div>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)] sm:text-sm">
-            <span className="font-semibold text-[var(--brand-700)] tabular-nums">
-              {Math.round(saleShare * 100)} % nákupu v akci
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{num(plan.targets.kcal)} kcal/den</span>
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            className="btn-ghost h-10 min-h-[40px] w-10 px-0 sm:w-auto sm:px-3.5 text-xs"
-            onClick={() => {
-              trackEvent('pdf_exported', 'plan');
-              setPdfHtml(buildPlanPdfHtml(plan, profile, { shopSummary }));
-            }}
-            aria-label="Náhled a export receptů do PDF"
-            title="Náhled a export receptů do PDF"
-          >
-            <FileDown className="h-4 w-4 text-[var(--brand-700)]" />
-            <span className="hidden sm:inline">PDF</span>
-          </button>
-          <button
-            type="button"
-            className="btn-primary h-10 min-h-[42px] px-4 sm:px-5 text-xs"
-            onClick={onRegenerate}
-            disabled={generating}
-          >
-            <Shuffle className={cx('h-4 w-4 transition-opacity', generating && 'animate-pulse opacity-65')} aria-hidden="true" />
-            <span>Jiná varianta</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Čistá souhrnná týdenní karta s medově zlatou úsporou + přímé přepnutí do profilu/nákupu */}
+      {/* Čistá souhrnná týdenní karta s přímými akcemi PDF / Jiná varianta (bez nadpisu Jídelníček ze slev a bez Nejlepší 1 obchod) */}
       <div className="card overflow-hidden">
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-2">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3.5 py-2 sm:px-4">
           <button
             type="button"
             onClick={onNavigateProfile}
@@ -304,17 +242,39 @@ export function PlanView({
             )}
           </button>
 
-          {onNavigateShopping && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onNavigateShopping && (
+              <button
+                type="button"
+                onClick={onNavigateShopping}
+                className="hidden min-h-[32px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)] transition hover:opacity-85 active:scale-95 sm:inline-flex"
+              >
+                <ShoppingCart className="h-3.5 w-3.5 text-[var(--brand-700)]" aria-hidden="true" />
+                <span>Seznam ({shopPreview.items.length})</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={onNavigateShopping}
-              className="hidden min-h-[32px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)] transition hover:opacity-85 active:scale-95 sm:inline-flex"
+              className="grid h-8 w-8 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--brand-700)] transition hover:opacity-85 active:scale-95"
+              onClick={() => {
+                trackEvent('pdf_exported', 'plan');
+                setPdfHtml(buildPlanPdfHtml(plan, profile, { shopSummary }));
+              }}
+              aria-label="Náhled a export receptů do PDF"
+              title="Exportovat do PDF"
             >
-              <ShoppingCart className="h-3.5 w-3.5 text-[var(--brand-700)]" aria-hidden="true" />
-              <span>Seznam ({shopPreview.items.length})</span>
-              <ChevronRight className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
+              <FileDown className="h-3.5 w-3.5" />
             </button>
-          )}
+            <button
+              type="button"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--brand-600)] px-3 text-[11.5px] font-semibold text-white transition hover:opacity-90 active:scale-95 disabled:opacity-60"
+              onClick={onRegenerate}
+              disabled={generating}
+            >
+              <Shuffle className={cx('h-3.5 w-3.5 transition-opacity', generating && 'animate-pulse opacity-65')} aria-hidden="true" />
+              <span>Jiná varianta</span>
+            </button>
+          </div>
         </div>
 
         <button
@@ -350,19 +310,6 @@ export function PlanView({
           </div>
         </button>
       </div>
-
-      {/* Porovnání: Který 1 obchod je tento týden nejvýhodnější */}
-      {onSelectStores && !generating && (
-        <BestStoreCard
-          profile={profile}
-          deals={deals}
-          seed={seed}
-          isActive={isActive}
-          hidePantryStaples={hidePantryStaples}
-          activeShopSummary={shopSummary}
-          onSelectStores={onSelectStores}
-        />
-      )}
 
       {/* Upozornění / validace (deduplikovaná a bez tapety opakujících se dnů) */}
       {visibleIssues.length > 0 && (
@@ -525,33 +472,26 @@ export function PlanView({
             }
             className="grid grid-cols-1 gap-4 overflow-x-clip md:grid-cols-2"
           >
-            {currentDay.meals.map((meal) => {
-              const isSpotlight = meal.slot === 'lunch';
-              return (
-                <div
-                  key={meal.slot}
-                  className={cx('relative flex w-full', isSpotlight && 'md:col-span-2')}
-                >
-                  <MealCard
-                    meal={meal}
-                    featured={isSpotlight}
-                    dayNum={currentDay.day}
-                    persons={profile.persons}
-                    isFavorite={favIds.has(meal.recipeId) || !!meal.isCustom || !!meal.isFavorite}
-                    onToggleFavorite={onToggleFavorite}
-                    isPinned={profile.pinnedRecipes?.[meal.slot] === meal.recipeId}
-                    onTogglePin={onTogglePin ? () => onTogglePin(meal.slot, meal.recipeId) : undefined}
-                    isHidden={hiddenIds.has(meal.recipeId)}
-                    onToggleHide={onToggleHide}
-                    onSwap={
-                      onSwapMeal
-                        ? () => onSwapMeal(currentDay.day, meal.slot)
-                        : undefined
-                    }
-                  />
-                </div>
-              );
-            })}
+            {currentDay.meals.map((meal) => (
+              <div key={meal.slot} className="relative flex w-full">
+                <MealCard
+                  meal={meal}
+                  dayNum={currentDay.day}
+                  persons={profile.persons}
+                  isFavorite={favIds.has(meal.recipeId) || !!meal.isCustom || !!meal.isFavorite}
+                  onToggleFavorite={onToggleFavorite}
+                  isPinned={profile.pinnedRecipes?.[meal.slot] === meal.recipeId}
+                  onTogglePin={onTogglePin ? () => onTogglePin(meal.slot, meal.recipeId) : undefined}
+                  isHidden={hiddenIds.has(meal.recipeId)}
+                  onToggleHide={onToggleHide}
+                  onSwap={
+                    onSwapMeal
+                      ? () => onSwapMeal(currentDay.day, meal.slot)
+                      : undefined
+                  }
+                />
+              </div>
+            ))}
           </motion.div>
         </motion.div>
       )}
