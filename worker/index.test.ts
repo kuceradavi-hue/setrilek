@@ -218,4 +218,26 @@ describe('worker analytics', () => {
     expect(escaped).not.toContain('<script>alert(1)</script>');
     expect(escaped).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });
+
+  it('přesměruje www i workers.dev přes 301 na setrilekapp.cz dřív než obslouží /api/e nebo /stats', async () => {
+    const { env, executed } = createFakeEnv();
+    const { ctx, flush } = createFakeCtx();
+
+    const wdevHome = await worker.fetch(new Request('https://setrilek.kuceradavi.workers.dev/'), env, ctx);
+    expect(wdevHome.status).toBe(301);
+    expect(wdevHome.headers.get('location')).toBe('https://setrilekapp.cz/');
+
+    const wdevApi = await worker.fetch(
+      new Request('https://setrilek.kuceradavi.workers.dev/api/e', {
+        method: 'POST',
+        headers: { Origin: 'https://setrilek.kuceradavi.workers.dev', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: 'app_visit' }),
+      }),
+      env,
+      ctx,
+    );
+    expect(wdevApi.status).toBe(301);
+    await flush();
+    expect(executed).toHaveLength(0);
+  });
 });

@@ -6,7 +6,7 @@ export default defineConfig({
     compatibilityDate: '2026-11-30',
     entrypoint: './worker/index.ts',
     domains: ['setrilekapp.cz', 'www.setrilekapp.cz'],
-    workersDev: false,
+    workersDev: true,
     previewUrls: false,
     observability: {
       enabled: true,
@@ -17,7 +17,7 @@ export default defineConfig({
     },
     assets: {
       notFoundHandling: 'single-page-application',
-      runWorkerFirst: ['/api/*', '/stats'],
+      runWorkerFirst: ['/', '/api/*', '/stats'],
     },
     env: {
       ASSETS: bindings.assets(),
