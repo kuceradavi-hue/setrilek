@@ -145,12 +145,12 @@ export function RecipeModal({
         type="button"
         onClick={onClose}
         aria-label="Zavřít recept"
-        className="grid h-10 w-10 place-items-center rounded-full bg-white/85 text-[var(--text-main)] shadow-xs ring-1 ring-black/[0.08] backdrop-blur-md transition hover:opacity-85 active:scale-95 dark:bg-white/12 dark:text-white dark:ring-white/18"
+        className="grid h-10 w-10 place-items-center rounded-full bg-[var(--bg-card)]/90 text-[var(--text-main)] shadow-xs ring-1 ring-[var(--border-hairline)] backdrop-blur-md transition hover:opacity-85 active:scale-95"
       >
         <X className="h-4.5 w-4.5" />
       </button>
 
-      <span className="rounded-full bg-white/85 px-3 py-1 text-[11px] font-bold tracking-wide text-[var(--brand-700)] ring-1 ring-black/[0.06] backdrop-blur-md dark:bg-white/12 dark:text-[var(--gold)] dark:ring-white/15">
+      <span className="rounded-full bg-[var(--bg-card)]/90 px-3 py-1 text-[11px] font-bold tracking-wide text-[var(--brand-700)] ring-1 ring-[var(--border-hairline)] backdrop-blur-md">
         {meal.slotLabel}
       </span>
 
@@ -165,7 +165,7 @@ export function RecipeModal({
               'grid h-10 w-10 place-items-center rounded-full backdrop-blur-md transition active:scale-95',
               isHidden
                 ? 'bg-[var(--brand-600)] text-white'
-                : 'bg-white/85 text-[var(--text-muted)] ring-1 ring-black/[0.08] hover:text-[var(--accent-rose-fg)] dark:bg-white/12 dark:text-white/80 dark:ring-white/18',
+                : 'bg-[var(--bg-card)]/90 text-[var(--text-muted)] ring-1 ring-[var(--border-hairline)] hover:text-[var(--accent-rose-fg)]',
             )}
           >
             <Trash2 className="h-4 w-4" />
@@ -176,7 +176,7 @@ export function RecipeModal({
             active={Boolean(isFavorite)}
             onToggle={() => onToggleFavorite(meal.recipeId)}
             className="h-10 w-10"
-            inactiveClassName="bg-white/85 text-[var(--text-muted)] ring-1 ring-black/[0.08] backdrop-blur-md hover:text-[var(--accent-rose-fg)] dark:bg-white/12 dark:text-white/80 dark:ring-white/18"
+            inactiveClassName="bg-[var(--bg-card)]/90 text-[var(--text-muted)] ring-1 ring-[var(--border-hairline)] backdrop-blur-md hover:text-[var(--accent-rose-fg)]"
             iconClassName="h-4.5 w-4.5"
           />
         )}
@@ -185,17 +185,17 @@ export function RecipeModal({
   );
 
   const footer = (
-    <footer className="flex items-center justify-between border-t border-[var(--border-hairline)] bg-[var(--bg-card)]/90 px-5 py-3.5 backdrop-blur-md sm:px-6 dark:border-white/10 dark:bg-[#13251b]/95">
-      <div className="text-xs text-[var(--text-muted)] dark:text-white/75">
+    <footer className="flex items-center justify-between border-t border-[var(--border-hairline)] bg-[var(--bg-card)]/95 px-5 py-3.5 backdrop-blur-md sm:px-6">
+      <div className="text-xs text-[var(--text-muted)]">
         Cena za {persons} {persons === 1 ? 'porci' : persons < 5 ? 'porce' : 'porcí'}:{' '}
-        <strong className="text-sm font-extrabold text-[var(--brand-700)] tabular-nums dark:text-[var(--gold)]">
+        <strong className="text-sm font-extrabold text-[var(--brand-700)] tabular-nums">
           {czk(meal.cost * persons)}
         </strong>
       </div>
       <button
         type="button"
         onClick={onClose}
-        className="btn-primary min-h-[44px] py-2.5 px-7 text-sm dark:!bg-gradient-to-b dark:from-[#fae08c] dark:to-[#f2c451] dark:!text-[var(--gold-ink)] dark:font-bold"
+        className="btn-primary min-h-[44px] py-2.5 px-7 text-sm"
       >
         Hotovo
       </button>
@@ -272,13 +272,13 @@ export function RecipeModal({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}
-          className="font-display text-xl font-extrabold leading-tight tracking-tight text-[var(--text-main)] sm:text-2xl dark:text-white"
+          className="font-display text-xl font-extrabold leading-tight tracking-tight text-[var(--text-main)] sm:text-2xl"
         >
           {meal.name}
         </motion.h2>
 
-        <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-medium text-[var(--text-muted)] tabular-nums dark:text-white/75">
-          <strong className="text-sm font-bold text-[var(--brand-700)] dark:text-[var(--gold)]">
+        <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-medium text-[var(--text-muted)] tabular-nums">
+          <strong className="text-sm font-bold text-[var(--brand-700)]">
             {czk(meal.cost)}
           </strong>
           {originalCost && (

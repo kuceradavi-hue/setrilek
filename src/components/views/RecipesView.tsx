@@ -323,29 +323,21 @@ export function RecipesView({
                   aria-label={`${r.name}, ${TYPE_LABELS[r.type]}, ${num(n.kcal)} kcal. Otevřít recept`}
                   className="absolute inset-0 z-0 cursor-pointer rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-500)]"
                 />
-                <div className="pointer-events-none relative z-10">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <DishMedallion name={r.name} slot={r.type} recipeId={r.id} size="card" />
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
-                            <span className="text-[var(--text-main)]">{TYPE_LABELS[r.type]}</span>
-                            <span className="opacity-45">·</span>
-                            <span className="inline-flex items-center gap-0.5">
-                              <Clock className="h-3 w-3" /> {r.prepMinutes} min
-                            </span>
-                          </span>
-                          {cov > 0 && (
-                            <span className="rounded-full bg-[var(--gold-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--gold-text)] tabular-nums">
-                              {cov} % v akci
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="font-display text-[15.5px] font-bold leading-snug text-[var(--text-main)] line-clamp-2">
-                          {r.name}
-                        </h3>
-                      </div>
+                <div className="pointer-events-none relative z-10 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                        <span className="text-[var(--text-main)]">{TYPE_LABELS[r.type]}</span>
+                        <span className="opacity-45">·</span>
+                        <span className="inline-flex items-center gap-0.5">
+                          <Clock className="h-3 w-3" /> {r.prepMinutes} min
+                        </span>
+                      </span>
+                      {cov > 0 && (
+                        <span className="rounded-full bg-[var(--gold-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--gold-text)] tabular-nums">
+                          {cov} % v akci
+                        </span>
+                      )}
                     </div>
 
                     <div className="pointer-events-auto relative z-20 flex items-center gap-1 shrink-0">
@@ -375,10 +367,18 @@ export function RecipesView({
                     </div>
                   </div>
 
-                  <p className="mt-2.5 text-[11.5px] text-[var(--text-muted)] line-clamp-1">{ingNames}</p>
-                  <p className="mt-1 text-[11px] font-medium text-[var(--text-faint)] tabular-nums">
-                    {num(n.kcal)} kcal · B {num(n.protein)} g · S {num(n.carbs)} g · T {num(n.fat)} g
-                  </p>
+                  <div className="flex items-center gap-3">
+                    <DishMedallion name={r.name} slot={r.type} recipeId={r.id} size="card" />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-display text-[15.5px] font-bold leading-snug text-[var(--text-main)] line-clamp-3">
+                        {r.name}
+                      </h3>
+                      <p className="mt-1 text-[11.5px] text-[var(--text-muted)] line-clamp-1">{ingNames}</p>
+                      <p className="mt-0.5 text-[11px] font-medium text-[var(--text-faint)] tabular-nums">
+                        {num(n.kcal)} kcal · B {num(n.protein)} g · S {num(n.carbs)} g · T {num(n.fat)} g
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
                 <footer className="pointer-events-none relative z-10 mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs">

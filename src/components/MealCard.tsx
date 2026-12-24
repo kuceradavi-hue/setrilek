@@ -253,7 +253,7 @@ export function MealCard({
           </div>
         </article>
       ) : (
-        /* Čistá food-first karta pro Snídani, Svačinu a Večeři s velkým kulatým talířem vlevo */
+        /* Čistá food-first karta s plným prostorem pro čitelný název jídla + kulatou miniaturou */
         <article className="card card-interactive group relative flex w-full flex-col justify-between p-4 text-left sm:p-4.5">
           <button
             type="button"
@@ -262,53 +262,56 @@ export function MealCard({
             className="absolute inset-0 z-0 cursor-pointer rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-500)]"
           />
 
-          <div className="pointer-events-none relative z-10 flex items-start gap-3.5">
-            <motion.div
-              key={swapCount > 0 ? `plate-${meal.recipeId}-${swapCount}` : 'plate-static'}
-              initial={swapCount > 0 && !reduced ? { opacity: 0.4, scale: 0.92 } : false}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={springInterruptible}
-              className="mt-0.5 shrink-0"
-            >
-              <DishMedallion name={meal.name} slot={meal.slot} recipeId={meal.recipeId} size="card" />
-            </motion.div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <span className="text-[11.5px] font-semibold text-[var(--text-muted)]">
-                    {meal.slotLabel}
+          <div className="pointer-events-none relative z-10 space-y-2.5">
+            {/* Řádek 1 (celá šířka): slot + akční štítek vlevo, Pin & Srdíčko vpravo (neubírají šířku názvu!) */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-main)]">
+                  {meal.slotLabel}
+                </span>
+                {dealIngredients.length > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--gold-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--gold-text)] tabular-nums">
+                    {portionSavings >= 1
+                      ? `${bestDealStore ? `${bestDealStore} ` : ''}−${Math.round(portionSavings)} Kč`
+                      : `${bestDealStore ?? 'V akci'}`}
                   </span>
-                  {dealIngredients.length > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--gold-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--gold-text)] tabular-nums">
-                      {portionSavings >= 1
-                        ? `${bestDealStore ? `${bestDealStore} ` : ''}−${Math.round(portionSavings)} Kč`
-                        : `${bestDealStore ?? 'V akci'}`}
-                    </span>
-                  )}
-                  {mealPrepBadge}
-                </div>
-                {actionControls}
+                )}
+                {mealPrepBadge}
               </div>
+              {actionControls}
+            </div>
+
+            {/* Řádek 2: kulatá miniatura vlevo + celý prostor pro název jídla vpravo */}
+            <div className="flex items-center gap-3.5">
+              <motion.div
+                key={swapCount > 0 ? `plate-${meal.recipeId}-${swapCount}` : 'plate-static'}
+                initial={swapCount > 0 && !reduced ? { opacity: 0.4, scale: 0.92 } : false}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={springInterruptible}
+                className="shrink-0"
+              >
+                <DishMedallion name={meal.name} slot={meal.slot} recipeId={meal.recipeId} size="card" />
+              </motion.div>
 
               <motion.div
                 key={swapCount > 0 ? `${meal.recipeId}-${swapCount}` : 'static'}
                 initial={swapCount > 0 && !reduced ? { opacity: 0.4, y: 6 } : false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={springInterruptible}
+                className="min-w-0 flex-1"
               >
-                <h3 className="font-display mt-1 text-[16px] font-bold leading-snug text-[var(--text-main)] line-clamp-2">
+                <h3 className="font-display text-[16px] font-bold leading-snug text-[var(--text-main)] line-clamp-3">
                   {meal.name}
                 </h3>
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-[var(--text-faint)] tabular-nums">
+                <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--text-muted)] tabular-nums">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
                     {meal.prepMinutes} min
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{num(n.kcal)} kcal</span>
-                  <span className="hidden sm:inline" aria-hidden="true">·</span>
-                  <span className="hidden sm:inline">{num(n.protein)} g B</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{num(n.protein)} g B</span>
                 </p>
               </motion.div>
             </div>

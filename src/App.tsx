@@ -696,7 +696,13 @@ export default function App() {
 
         <Suspense fallback={null}>
           <AnimatePresence>
-            {showOnboarding && <OnboardingModal onFinish={handleCloseOnboarding} />}
+            {showOnboarding && (
+              <OnboardingModal
+                profile={profile}
+                onProfile={updateProfile}
+                onFinish={handleCloseOnboarding}
+              />
+            )}
           </AnimatePresence>
         </Suspense>
 
