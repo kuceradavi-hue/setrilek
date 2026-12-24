@@ -19,6 +19,21 @@ export const ALLOWED_EVENTS = new Set([
   'feedback_copied',
 ]);
 
+const ALLOWED_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
+  app_visit: new Set(),
+  plan_regenerated: new Set(),
+  shopping_opened: new Set(),
+  feedback_opened: new Set(),
+  single_store_selected: new Set(['lidl', 'kaufland', 'albert', 'billa', 'penny', 'tesco', 'globus', 'all']),
+  meal_swapped: new Set(['breakfast', 'snack1', 'lunch', 'snack2', 'dinner']),
+  meal_pinned: new Set(['breakfast', 'snack1', 'lunch', 'snack2', 'dinner']),
+  shopping_shared: new Set(['copy', 'native']),
+  pdf_exported: new Set(['plan', 'shopping']),
+  feedback_copied: new Set(['idea', 'bug', 'deal']),
+};
+
+const STATS_COOKIE_NAME = 'stats_auth';
+const STATS_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 dní
 const MAX_EVENT_BODY_BYTES = 1024;
 const BOT_UA_RE = /bot|crawl|spider|slurp|headless|lighthouse|pingdom|uptime|monitor|curl|wget|python-requests/i;
 const MOBILE_UA_RE = /android|iphone|ipad|ipod|mobile/i;
@@ -77,22 +92,51 @@ async function computeDailyVisitorHash(secret: string, day: string, ip: string, 
   return hex;
 }
 
-function extractToken(request: Request, url: URL): string | null {
-  const auth = request.headers.get('authorization');
-  if (auth && auth.toLowerCase().startsWith('bearer ')) {
-    return auth.slice(7).trim();
+function parseCookie(cookieHeader: string | null, name: string): string | null {
+  if (!cookieHeader) return null;
+  for (const part of cookieHeader.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq === -1) continue;
+    if (part.slice(0, eq).trim() === name) {
+      const val = part.slice(eq + 1).trim();
+      try {
+        return decodeURIComponent(val);
+      } catch {
+        return val;
+      }
+    }
   }
-  return url.searchParams.get('key');
+  return null;
 }
 
-async function handleTrackEvent(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+function extractToken(request: Request, url: URL): { token: string | null; via: 'bearer' | 'cookie' | 'query' | null } {
+  const auth = request.headers.get('authorization');
+  if (auth && auth.toLowerCase().startsWith('bearer ')) {
+    return { token: auth.slice(7).trim(), via: 'bearer' };
+  }
+  const cookieToken = parseCookie(request.headers.get('cookie'), STATS_COOKIE_NAME);
+  if (cookieToken) {
+    return { token: cookieToken, via: 'cookie' };
+  }
+  const queryToken = url.searchParams.get('key');
+  if (queryToken) {
+    return { token: queryToken, via: 'query' };
+  }
+  return { token: null, via: null };
+}
+
+async function handleTrackEvent(request: Request, url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (request.method !== 'POST') {
     return new Response(null, { status: 405, headers: { Allow: 'POST' } });
   }
 
-  // Odmítnout zjevné cross-site requesty a boty
+  // Vyžadovat same-origin POST (odmítne cross-site i prosté skripty bez Origin)
   const fetchSite = request.headers.get('sec-fetch-site');
-  if (fetchSite === 'cross-site') {
+  if (fetchSite && fetchSite !== 'same-origin') {
+    return new Response(null, { status: 403 });
+  }
+  const origin = request.headers.get('origin');
+  if (!origin || origin !== url.origin) {
     return new Response(null, { status: 403 });
   }
   const ua = request.headers.get('user-agent') ?? '';
@@ -122,8 +166,10 @@ async function handleTrackEvent(request: Request, env: Env, ctx: ExecutionContex
     return new Response(null, { status: 400 });
   }
 
-  const detail = sanitizeField(payload.detail, 40);
-  const source = sanitizeField(payload.source, 40) || 'direct';
+  const rawDetail = sanitizeField(payload.detail, 40);
+  const allowedDetails = ALLOWED_EVENT_DETAILS[event];
+  const detail = allowedDetails && allowedDetails.has(rawDetail) ? rawDetail : '';
+  const source = sanitizeField(payload.source, 40).replace(/[^a-z0-9._-]+/g, '-') || 'direct';
   const device = MOBILE_UA_RE.test(ua) ? 'mobile' : 'desktop';
   const day = getPragueDate();
   const ip = request.headers.get('cf-connecting-ip') ?? '0.0.0.0';
@@ -259,14 +305,14 @@ export default {
     }
 
     if (url.pathname === '/api/e') {
-      return handleTrackEvent(request, env, ctx);
+      return handleTrackEvent(request, url, env, ctx);
     }
 
     if (url.pathname === '/stats' || url.pathname === '/api/stats') {
       if (request.method !== 'GET') {
         return new Response(null, { status: 405, headers: { Allow: 'GET' } });
       }
-      const token = extractToken(request, url);
+      const { token, via } = extractToken(request, url);
       const authorized = await verifySecretToken(token, env.STATS_TOKEN);
       if (!authorized) {
         return new Response('Not Found', {
@@ -277,6 +323,23 @@ export default {
 
       const rawDays = Number(url.searchParams.get('days'));
       const daysWindow = rawDays === 30 || rawDays === 90 ? rawDays : 7;
+
+      // Při přihlášení přes ?key= na /stats přesuneme token do HttpOnly cookie a vyčistíme URL
+      if (url.pathname === '/stats' && via === 'query') {
+        const cleanLocation = daysWindow === 7 ? '/stats' : `/stats?days=${daysWindow}`;
+        const secureAttr = url.protocol === 'https:' ? '; Secure' : '';
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: cleanLocation,
+            'Set-Cookie': `${STATS_COOKIE_NAME}=${encodeURIComponent(token!)}; HttpOnly${secureAttr}; SameSite=Strict; Path=/stats; Max-Age=${STATS_COOKIE_MAX_AGE}`,
+            'Cache-Control': 'no-store',
+            'Referrer-Policy': 'no-referrer',
+            'X-Robots-Tag': 'noindex, nofollow',
+          },
+        });
+      }
+
       const report = await queryStatsReport(env, daysWindow);
 
       const commonHeaders = {
@@ -293,7 +356,7 @@ export default {
         });
       }
 
-      return new Response(renderStatsDashboardHtml(report, token!), {
+      return new Response(renderStatsDashboardHtml(report), {
         headers: {
           ...commonHeaders,
           'Content-Type': 'text/html; charset=utf-8',

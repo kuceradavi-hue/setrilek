@@ -112,8 +112,8 @@ function formatCzechNum(val) {
 
 export function parseOriginalPriceFromBlock(block, price) {
   const origMatch =
-    block.match(/původně\s*(\d+[\d\s]*([.,]\d{1,2})?)\s*Kč/i) ||
-    block.match(/<span class="[^"]*old_price[^"]*">(\d+[\d\s]*([.,]\d{1,2})?)\s*Kč/i);
+    block.match(/původně\s*(\d+(?:\s+\d+)*(?:[.,]\d{1,2})?)\s*Kč/i) ||
+    block.match(/<span class="[^"]*old_price[^"]*">(\d+(?:\s+\d+)*(?:[.,]\d{1,2})?)\s*Kč/i);
   if (origMatch) {
     const orig = parseFloat(origMatch[1].replace(/\s/g, '').replace(',', '.'));
     if (Number.isFinite(orig) && orig > price && orig <= 10000) return orig;
@@ -201,7 +201,7 @@ export async function scrapeKupi() {
 
         const priceValMatch =
           block.match(/<strong class="discount_price_value"[^>]*>([\s\S]*?)<\/strong>/i) ||
-          block.match(/(\d+[\d\s]*([.,]\d{1,2})?)\s*(?:&nbsp;|\s)*Kč/i);
+          block.match(/(\d+(?:\s+\d+)*(?:[.,]\d{1,2})?)\s*(?:&nbsp;|\s)*Kč/i);
         if (!priceValMatch) continue;
         const rawPriceText = priceValMatch[1]
           .replace(/&nbsp;/g, '')

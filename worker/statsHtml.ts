@@ -93,14 +93,13 @@ function renderBarRows(rows: CountRow[], emptyText: string, labelMap?: Record<st
     .join('');
 }
 
-export function renderStatsDashboardHtml(report: StatsReport, token: string): string {
+export function renderStatsDashboardHtml(report: StatsReport): string {
   const maxDaily = Math.max(1, ...report.daily.map((d) => d.visitors));
-  const encodedKey = encodeURIComponent(token);
 
   const rangeLinks = [7, 30, 90]
     .map((d) => {
       const active = report.daysWindow === d;
-      return `<a href="/stats?key=${encodedKey}&days=${d}" class="pill${active ? ' pill-active' : ''}">${d} dní</a>`;
+      return `<a href="/stats?days=${d}" class="pill${active ? ' pill-active' : ''}">${d} dní</a>`;
     })
     .join('');
 

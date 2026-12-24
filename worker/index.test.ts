@@ -50,15 +50,31 @@ describe('worker analytics', () => {
     expect(sanitizeField('  Instagram / Reels <script>  ', 40)).toBe('instagram-/-reels-script');
   });
 
-  it('POST /api/e zapíše validní událost do D1 a odmítne neplatné vstupy i boty', async () => {
+  it('POST /api/e zapíše validní událost do D1 a odmítne neplatné vstupy, cizí origin i boty', async () => {
     const { env, executed } = createFakeEnv();
     const { ctx, flush } = createFakeCtx();
+
+    // Chybějící Origin -> 403
+    const noOrigin = await worker.fetch(
+      new Request('https://setrilek.test/api/e', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 Chrome/126' },
+        body: JSON.stringify({ event: 'app_visit' }),
+      }),
+      env,
+      ctx,
+    );
+    expect(noOrigin.status).toBe(403);
 
     // Neznámá událost -> 400
     const badEvent = await worker.fetch(
       new Request('https://setrilek.test/api/e', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 Chrome/126' },
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://setrilek.test',
+          'User-Agent': 'Mozilla/5.0 Chrome/126',
+        },
         body: JSON.stringify({ event: 'evil_event' }),
       }),
       env,
@@ -70,7 +86,11 @@ describe('worker analytics', () => {
     const crossSite = await worker.fetch(
       new Request('https://setrilek.test/api/e', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://evil.example',
+          'Sec-Fetch-Site': 'cross-site',
+        },
         body: JSON.stringify({ event: 'app_visit' }),
       }),
       env,
@@ -82,7 +102,11 @@ describe('worker analytics', () => {
     const botRes = await worker.fetch(
       new Request('https://setrilek.test/api/e', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Googlebot/2.1' },
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://setrilek.test',
+          'User-Agent': 'Googlebot/2.1',
+        },
         body: JSON.stringify({ event: 'app_visit' }),
       }),
       env,
@@ -98,6 +122,8 @@ describe('worker analytics', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Origin: 'https://setrilek.test',
+          'Sec-Fetch-Site': 'same-origin',
           'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile',
           'cf-connecting-ip': '203.0.113.10',
         },
@@ -113,17 +139,55 @@ describe('worker analytics', () => {
     expect(executed[0].params[3]).toBe('mobile');
     expect(executed[1].params[1]).toBe('single_store_selected');
     expect(executed[1].params[2]).toBe('tesco');
+
+    // Nepovolená hodnota detail (spam/poisoning) se zahodí na prázdný řetězec
+    const spamDetailRes = await worker.fetch(
+      new Request('https://setrilek.test/api/e', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://setrilek.test',
+          'User-Agent': 'Mozilla/5.0 Chrome/126',
+          'cf-connecting-ip': '203.0.113.11',
+        },
+        body: JSON.stringify({ event: 'single_store_selected', detail: 'spam-shop-xyz', source: 'direct' }),
+      }),
+      env,
+      ctx,
+    );
+    expect(spamDetailRes.status).toBe(204);
+    await flush();
+    expect(executed[3].params[2]).toBe('');
   });
 
-  it('/stats vrací 404 bez správného tokenu a s tokenem vrátí bezpečný HTML dashboard bez XSS', async () => {
-    const { env } = createFakeEnv('secret-dashboard-token-999');
+  it('/stats přesune ?key= do HttpOnly cookie a vrátí bezpečný HTML dashboard bez tokenu v HTML i bez XSS', async () => {
+    const secret = 'secret-dashboard-token-999';
+    const { env } = createFakeEnv(secret);
     const { ctx } = createFakeCtx();
 
     const unauth = await worker.fetch(new Request('https://setrilek.test/stats?key=wrong'), env, ctx);
     expect(unauth.status).toBe(404);
 
+    // První přístup přes ?key= nastaví HttpOnly cookie a přesměruje na čistou URL bez klíče
+    const loginRes = await worker.fetch(
+      new Request(`https://setrilek.test/stats?key=${secret}&days=30`),
+      env,
+      ctx,
+    );
+    expect(loginRes.status).toBe(302);
+    expect(loginRes.headers.get('location')).toBe('/stats?days=30');
+    const setCookie = loginRes.headers.get('set-cookie') ?? '';
+    expect(setCookie).toContain(`stats_auth=${secret}`);
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('Secure');
+    expect(setCookie).toContain('SameSite=Strict');
+    expect(setCookie).toContain('Path=/stats');
+
+    // Následný přístup přes cookie vrátí HTML bez tokenu v odkazech
     const auth = await worker.fetch(
-      new Request('https://setrilek.test/stats?key=secret-dashboard-token-999&days=30'),
+      new Request('https://setrilek.test/stats?days=30', {
+        headers: { Cookie: `stats_auth=${secret}` },
+      }),
       env,
       ctx,
     );
@@ -133,25 +197,24 @@ describe('worker analytics', () => {
     const html = await auth.text();
     expect(html).toContain('Šetřílek · Statistiky');
     expect(html).toContain('Za posledních 30 dní');
+    expect(html).not.toContain(secret);
+    expect(html).toContain('href="/stats?days=30"');
 
     // Escapování HTML v datech
-    const escaped = renderStatsDashboardHtml(
-      {
-        daysWindow: 7,
-        today: '2026-12-08',
-        todayVisitors: 1,
-        todayVisits: 2,
-        periodVisitorsSum: 1,
-        periodVisits: 2,
-        allTimeVisitorsSum: 1,
-        mobileSharePct: 100,
-        daily: [{ day: '2026-12-08', visitors: 1, mobile: 1, desktop: 0 }],
-        sources: [{ label: '<script>alert(1)</script>', count: 1 }],
-        events: [],
-        topStores: [],
-      },
-      'tok',
-    );
+    const escaped = renderStatsDashboardHtml({
+      daysWindow: 7,
+      today: '2026-12-08',
+      todayVisitors: 1,
+      todayVisits: 2,
+      periodVisitorsSum: 1,
+      periodVisits: 2,
+      allTimeVisitorsSum: 1,
+      mobileSharePct: 100,
+      daily: [{ day: '2026-12-08', visitors: 1, mobile: 1, desktop: 0 }],
+      sources: [{ label: '<script>alert(1)</script>', count: 1 }],
+      events: [],
+      topStores: [],
+    });
     expect(escaped).not.toContain('<script>alert(1)</script>');
     expect(escaped).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });

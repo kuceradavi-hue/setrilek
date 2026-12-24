@@ -6,7 +6,7 @@ export default defineConfig({
     compatibilityDate: '2026-11-30',
     entrypoint: './worker/index.ts',
     domains: ['setrilekapp.cz', 'www.setrilekapp.cz'],
-    workersDev: true,
+    workersDev: false,
     previewUrls: false,
     observability: {
       enabled: true,

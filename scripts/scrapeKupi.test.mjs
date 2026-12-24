@@ -19,4 +19,11 @@ describe('scrapeKupi.js – parseOriginalPriceFromBlock', () => {
     const html = 'původně 149,90 Kč <span class="discount_percentage">-50 %</span>';
     expect(parseOriginalPriceFromBlock(html, 99.9)).toBe(149.9);
   });
+
+  it('nepodléhá ReDoS při dlouhé řadě číslic bez Kč', () => {
+    const hostile = `původně ${'1'.repeat(50)} X`;
+    const t0 = performance.now();
+    expect(parseOriginalPriceFromBlock(hostile, 50)).toBeUndefined();
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
 });
