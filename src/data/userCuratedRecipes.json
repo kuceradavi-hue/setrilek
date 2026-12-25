@@ -79,15 +79,15 @@
     "ingredients": [
       {
         "key": "vejce",
-        "grams": 110
+        "grams": 120
       },
       {
-        "key": "eidam",
+        "key": "cottage",
         "grams": 100
       },
       {
         "key": "cibule",
-        "grams": 50
+        "grams": 40
       },
       {
         "key": "maslo",
@@ -95,7 +95,7 @@
       },
       {
         "key": "chleb",
-        "grams": 60
+        "grams": 70
       }
     ],
     "seasoning": [
@@ -206,30 +206,35 @@
   },
   {
     "id": "custom-fit-s-7",
-    "name": "Rýžové chlebíčky s cottagem a krůtí šunkou",
+    "name": "Žitný chléb s cottagem, šunkou a okurkou",
     "type": "snack",
     "prepMinutes": 3,
     "ingredients": [
       {
-        "key": "eidam",
-        "grams": 100
+        "key": "chleb",
+        "grams": 50
       },
       {
-        "key": "kruti_prsa",
+        "key": "cottage",
+        "grams": 90
+      },
+      {
+        "key": "sunka",
         "grams": 50
       },
       {
         "key": "okurka",
-        "grams": 100
+        "grams": 80
       }
     ],
     "seasoning": [
-      "Rýžové chlebíčky (3 ks)"
+      "čerstvě mletý pepř",
+      "pažitka"
     ],
-    "chefTip": "Oblíbený fitness recept: quick, high-protein (cca 270 kcal, 24g bílkovin).",
+    "chefTip": "Rychlá a sytá svačina do 3 minut plná kvalitních bílkovin.",
     "steps": [
-      "Chlebíčky rovnoměrně namažte cottage sýrem.",
-      "Poklaďte plátky šunky a doplňte nakrájenou čerstvou okurkou."
+      "Plátek žitného chleba rovnoměrně namažte cottage sýrem.",
+      "Poklaďte plátky šunky, opepřete a doplňte nakrájenou čerstvou okurkou."
     ]
   },
   {
@@ -330,17 +335,21 @@
         "grams": 180
       },
       {
-        "key": "brambory",
-        "grams": 200
+        "key": "batata",
+        "grams": 220
       },
       {
         "key": "brokolice",
         "grams": 150
+      },
+      {
+        "key": "olivovy_olej",
+        "grams": 8
       }
     ],
     "seasoning": [
-      "Olivový olej",
-      "Rozmarýn a sušený česnek"
+      "Rozmarýn a sušený česnek",
+      "sůl a pepř"
     ],
     "chefTip": "Oblíbený fitness recept: one-pot, high-protein, meal-prep (cca 580 kcal, 46g bílkovin).",
     "steps": [
@@ -373,7 +382,7 @@
         "grams": 20
       },
       {
-        "key": "testoviny",
+        "key": "ryzove_nudle",
         "grams": 70
       }
     ],
@@ -667,7 +676,7 @@
     "prepMinutes": 25,
     "ingredients": [
       {
-        "key": "kureci_prsa",
+        "key": "kruti_prsa",
         "grams": 160
       },
       {

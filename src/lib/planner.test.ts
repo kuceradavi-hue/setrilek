@@ -814,4 +814,71 @@ describe('nákupní seznam & prompt', () => {
       expect(ham.grams).toBeLessThanOrEqual(90);
     }
   });
+
+  it('kvalita dat: přesné párování slev bez falešných shod, cenové pojistky a integrita všech receptů', () => {
+    // 1. Falešné shody z letáků nesmí projít
+    expect(matchDealIngredientKey('Vánočka máslová')).toBeUndefined();
+    expect(matchDealIngredientKey('Mléko kondenzované Salko Tatra')).toBeUndefined();
+    expect(matchDealIngredientKey('Kýta z divočáka bez kosti')).toBeUndefined();
+    expect(matchDealIngredientKey('Kýta jelení Petron')).toBeUndefined();
+    expect(matchDealIngredientKey('Kuřecí čtvrtky')).toBeUndefined();
+    expect(matchDealIngredientKey('Skyr jahodový 140 g')).toBeUndefined();
+
+    // Skutečné základní suroviny se stále spolehlivě spárují
+    expect(matchDealIngredientKey('Máslo Jihočeské Madeta')).toBe('maslo');
+    expect(matchDealIngredientKey('Vepřová kýta bez kosti')).toBe('veprova_kyta');
+    expect(matchDealIngredientKey('Kuřecí stehenní řízky')).toBe('kureci_stehna');
+    expect(matchDealIngredientKey('Tvaroh polotučný 250 g')).toBe('tvaroh');
+
+    // 2. Spodní cenová pojistka v buildDealIndex odmítne zkreslenou gramáž (< 25 % běžné ceny)
+    const brokenLowDeal = buildDealIndex([
+      {
+        id: 'broken-low-1',
+        store: 'Lidl',
+        name: 'Kuřecí prsa',
+        ingredientKey: 'kureci_prsa',
+        price: 29,
+        packGrams: 1000,
+        unitLabel: '1 kg',
+        nutritionCategory: 'bílkoviny',
+        source: 'seed',
+      },
+    ]);
+    expect(brokenLowDeal.has('kureci_prsa')).toBe(false);
+
+    // 3. Integrita všech receptů: rozumné kalorie, žádné absurdní gramáže ani uříznuté názvy, shoda klíčových surovin
+    for (const r of RECIPES) {
+      const n = recipeNutrition(r);
+      if (r.type === 'breakfast') {
+        expect(n.kcal, r.id).toBeGreaterThanOrEqual(220);
+        expect(n.kcal, r.id).toBeLessThanOrEqual(750);
+      } else if (r.type === 'main') {
+        expect(n.kcal, r.id).toBeGreaterThanOrEqual(350);
+        expect(n.kcal, r.id).toBeLessThanOrEqual(950);
+      } else {
+        expect(n.kcal, r.id).toBeGreaterThanOrEqual(110);
+        expect(n.kcal, r.id).toBeLessThanOrEqual(480);
+      }
+
+      expect(
+        r.name.trim(),
+        `${r.id} má uříznutý název`,
+      ).not.toMatch(/\b(bílého|mraženým|balkánským|sladkokyselou)\s*$/i);
+
+      const keys = new Set(r.ingredients.map((i) => i.key));
+      if (/cottage/i.test(r.name)) expect(keys.has('cottage'), r.id).toBe(true);
+      if (/balkán/i.test(r.name)) expect(keys.has('balkansky_syr'), r.id).toBe(true);
+      if (/těstovin|špaget|penne/i.test(r.name)) {
+        expect(keys.has('testoviny') || keys.has('celozrnne_testoviny'), r.id).toBe(true);
+      }
+      if (/batát/i.test(r.name)) expect(keys.has('batata'), r.id).toBe(true);
+
+      for (const ing of r.ingredients) {
+        if (ing.key === 'maslo') expect(ing.grams, r.id).toBeLessThanOrEqual(40);
+        if (ing.key === 'olivovy_olej') expect(ing.grams, r.id).toBeLessThanOrEqual(30);
+        if (ing.key === 'eidam') expect(ing.grams, r.id).toBeLessThan(80);
+        if (ing.key === 'boruvky') expect(ing.grams, r.id).toBeLessThanOrEqual(150);
+      }
+    }
+  });
 });

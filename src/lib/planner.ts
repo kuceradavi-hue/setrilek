@@ -107,9 +107,12 @@ export function buildDealIndex(deals: Deal[], stores?: string[]): Map<string, De
             unitLabel: '2 kg',
           }
         : rawDeal;
-    // Ochrana proti „falešným akcím“: položka dražší než 115 % běžné regálové ceny nepatří mezi slevy
-    if (dbItem.pricePerKg > 0 && (d.price / d.packGrams) * 1000 > dbItem.pricePerKg * 1.15) {
-      continue;
+    // Ochrana proti „falešným akcím“ (> 115 % běžné ceny) i podezřele zkreslené gramáži (< 25 % běžné ceny)
+    if (dbItem.pricePerKg > 0) {
+      const dealPerKg = (d.price / d.packGrams) * 1000;
+      if (dealPerKg > dbItem.pricePerKg * 1.15 || dealPerKg < dbItem.pricePerKg * 0.25) {
+        continue;
+      }
     }
     const cur = idx.get(d.ingredientKey!);
     if (!cur || d.price / d.packGrams < cur.price / cur.packGrams) idx.set(d.ingredientKey!, d);
@@ -569,6 +572,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
   const maxFactor = profile.mealsPerDay === 1 ? 8 : profile.mealsPerDay === 2 ? 5 : 3.2;
   const targetPShare = profile.macros.protein / 100;
   const usage = new Map<string, number>();
+  const weeklyIngredients = new Set<string>(homeSet);
   const openPackageQueue: { key: string; day: number }[] = [];
   const issues: ValidationIssue[] = [];
   const days: DayPlan[] = [];
@@ -624,11 +628,36 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
       }
     }
 
+    // Sdílení surovin napříč týdnem – snižuje přebytky celých balení u pokladny bez ztráty pestrosti
+    let basketSharingScore = 0;
+    if (weeklyIngredients.size > 0 && dayNum >= 2) {
+      let nonPantry = 0;
+      let reused = 0;
+      let newPackCount = 0;
+      for (const ing of r.ingredients) {
+        const dbItem = NUTRITION_DB[ing.key];
+        if (!dbItem || dbItem.isPantryStaple) continue;
+        nonPantry++;
+        if (weeklyIngredients.has(ing.key)) {
+          reused++;
+        } else if (dbItem.defaultPackGrams >= 150) {
+          newPackCount++;
+        }
+      }
+      if (nonPantry > 0) {
+        basketSharingScore += 0.32 * (reused / nonPantry);
+        if (!isFav) {
+          basketSharingScore -= Math.min(0.24, newPackCount * 0.06);
+        }
+      }
+    }
+
     return (
       0.35 * sale +
       0.55 * priceScore +
       0.35 * proteinScore +
       zeroWasteBonus +
+      basketSharingScore +
       favBonus +
       homeBonus +
       meatScore +
@@ -785,6 +814,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
       if (!r) return;
       usage.set(r.id, (usage.get(r.id) ?? 0) + 1);
       for (const ing of r.ingredients) {
+        weeklyIngredients.add(ing.key);
         if (isMeatKey(ing.key)) {
           chosenMeats.add(ing.key);
         }

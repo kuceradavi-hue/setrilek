@@ -124,21 +124,62 @@ export function blockingTerm(item: Matchable, blacklist: string[]): string | und
   return blacklist.find((term) => ingredientMatchesTerm(item, term));
 }
 
-const NORMALIZED_SYNONYMS: { ing: Ingredient; synonyms: string[] }[] = NUTRITION_DB_LIST.map((ing) => ({
-  ing,
-  synonyms: ing.synonyms.map(normalize).filter(Boolean),
-}));
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Produkty z letáků, které nejsou základní suroviny (pečivo/sladkosti/uzeniny/hotovky). */
+const GLOBAL_DEAL_EXCLUSIONS =
+  /(^|[^a-z0-9])(vanock\w*|mazanec|croissant|kolac\w*|susenk\w*|oplatk\w*|cokolad\w*|zmrzlin\w*|pudink\w*|dezert\w*|dort\w*|bucht\w*|tycink\w*|chips\w*|krupk\w*|pomazank\w*|bujon\w*|masox|dresink\w*|tatarsk\w*|majonez\w*|kecup\w*|horcic\w*|polevk\w*|pastik\w*|parek|parky|klobas\w*|salam\w*|vysocin\w*|polican|slanin\w*|skvark\w*|sadl\w*|margarin\w*|flora|rama|hera|perla|praci|avivaz|sampon)(?=$|[^a-z0-9])/;
+
+/** Specifická vyloučení pro konkrétní suroviny (např. kondenzované mléko ≠ mléko, čtvrtky s kostí ≠ vykostěná stehna). */
+const PER_KEY_DEAL_EXCLUSIONS: Record<string, RegExp> = {
+  mleko: /(^|[^a-z0-9])(kondenzovan\w*|salko|pikao|piknik|susen\w*|kokosov\w*|sojov\w*|ovesn\w*|mandlov\w*|ryzov\w*|kakaov\w*|ochucen\w*|acidofiln\w*|kefir\w*)(?=$|[^a-z0-9])/,
+  maslo: /(^|[^a-z0-9])(arasidov\w*|mandlov\w*|kakaov\w*|bambuck\w*|pomazankov\w*|peciv\w*|rohlik\w*|chleb\w*|baget\w*|toust\w*)(?=$|[^a-z0-9])/,
+  kureci_stehna: /(^|[^a-z0-9])(ctvrtk\w*|s kosti)(?=$|[^a-z0-9])/,
+  veprova_kyta: /(^|[^a-z0-9])(divocak\w*|jelen\w*|srnc\w*|danci\w*|jehnec\w*|kruti|kureci|hovezi)(?=$|[^a-z0-9])/,
+  chleb: /(^|[^a-z0-9])(chlebicek|chlebicky|strouhank\w*|knedlik\w*|krekry|suchar\w*)(?=$|[^a-z0-9])/,
+  ryze: /(^|[^a-z0-9])(chlebick\w*|kase|mlek\w*|napoj\w*|nudl\w*|mouk\w*|sirup\w*|ocet)(?=$|[^a-z0-9])/,
+  vejce: /(^|[^a-z0-9])(kinder|velikonocn\w*|liker\w*|testovin\w*)(?=$|[^a-z0-9])/,
+  brambory: /(^|[^a-z0-9])(knedlik\w*|hranolk\w*|kroket\w*|lupink\w*|kase|salat|plack\w*|bramborak\w*)(?=$|[^a-z0-9])/,
+  testoviny: /(^|[^a-z0-9])(salat|omack\w*)(?=$|[^a-z0-9])/,
+  tvaroh: /(^|[^a-z0-9])(strudl\w*|knedlik\w*|termix|pribinac\w*|lipanek|tvarohac\w*|ochucen\w*|jahod\w*|vanilk\w*|boruvk\w*)(?=$|[^a-z0-9])/,
+  tvaroh_light: /(^|[^a-z0-9])(strudl\w*|knedlik\w*|termix|pribinac\w*|lipanek|tvarohac\w*|ochucen\w*|jahod\w*|vanilk\w*|boruvk\w*)(?=$|[^a-z0-9])/,
+  skyr: /(^|[^a-z0-9])(jahod\w*|boruvk\w*|malin\w*|vanilk\w*|broskev|mango|ochucen\w*|ovocn\w*|napoj\w*|drink\w*)(?=$|[^a-z0-9])/,
+  sunka: /(^|[^a-z0-9])(pizza|baget\w*|sendvic\w*|toust\w*)(?=$|[^a-z0-9])/,
+};
+
+const NORMALIZED_SYNONYMS: { ing: Ingredient; synonyms: { text: string; re: RegExp }[] }[] = NUTRITION_DB_LIST.map(
+  (ing) => ({
+    ing,
+    synonyms: ing.synonyms
+      .map(normalize)
+      .filter(Boolean)
+      .map((text) => ({
+        text,
+        re: new RegExp(`(^|[^a-z0-9])${escapeRegExp(text)}(?=$|[^a-z0-9])`),
+      })),
+  }),
+);
 
 /**
  * Spáruje volný název (z letáku) se surovinou v databázi.
- * Vybírá nejdelší shodu synonyma, aby "kuřecí stehna" nevyhrálo nad "kuřecí prsa".
+ * Používá shodu celých slov + vyloučení nevhodných produktů (např. „Vánočka máslová“ ≠ máslo),
+ * a vybírá nejdelší shodu synonyma, aby "kuřecí stehna" nevyhrálo nad "kuřecí prsa".
  */
 export function matchIngredient(name: string): Ingredient | undefined {
   const n = normalize(name);
+  if (!n || GLOBAL_DEAL_EXCLUSIONS.test(n)) return undefined;
+
   let best: { ing: Ingredient; len: number } | undefined;
   for (const entry of NORMALIZED_SYNONYMS) {
+    const keyExcl = PER_KEY_DEAL_EXCLUSIONS[entry.ing.key];
+    if (keyExcl?.test(n)) continue;
+
     for (const s of entry.synonyms) {
-      if (n.includes(s) && (!best || s.length > best.len)) best = { ing: entry.ing, len: s.length };
+      if (s.re.test(n) && (!best || s.text.length > best.len)) {
+        best = { ing: entry.ing, len: s.text.length };
+      }
     }
   }
   return best?.ing;
