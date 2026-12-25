@@ -5,35 +5,18 @@
     "type": "breakfast",
     "prepMinutes": 5,
     "ingredients": [
-      {
-        "key": "vlocky",
-        "grams": 60
-      },
-      {
-        "key": "tvaroh_light",
-        "grams": 140
-      },
-      {
-        "key": "mleko",
-        "grams": 120
-      },
-      {
-        "key": "boruvky",
-        "grams": 100
-      },
-      {
-        "key": "med",
-        "grams": 15
-      }
+      { "key": "vlocky", "grams": 60 },
+      { "key": "tvaroh_light", "grams": 125 },
+      { "key": "mleko", "grams": 120 },
+      { "key": "boruvky", "grams": 100 },
+      { "key": "med", "grams": 12 }
     ],
-    "seasoning": [
-      "Skořice mletá"
-    ],
-    "chefTip": "Oblíbený fitness recept: quick, high-protein, meal-prep (cca 480 kcal, 34g bílkovin).",
+    "seasoning": ["mletá skořice", "špetka soli"],
+    "chefTip": "Večer zamícháš za dvě minuty a ráno máš v lednici hotovou krémovou snídani.",
     "steps": [
-      "Ve sklenici promíchejte vločky, tvaroh, mléko, sladidlo a skořici.",
-      "Navrch nasypte mražené ovoce.",
-      "Uzavřete a nechte přes noc v lednici prolnout chutě."
+      "Ve sklenici důkladně promíchejte ovesné vločky, tvaroh, mléko, med, špetku soli a skořici.",
+      "Navrch nasypte borůvky (nebo mražené lesní ovoce).",
+      "Sklenici uzavřete a nechte přes noc v lednici uležet."
     ]
   },
   {
@@ -42,72 +25,40 @@
     "type": "breakfast",
     "prepMinutes": 10,
     "ingredients": [
-      {
-        "key": "vejce",
-        "grams": 165
-      },
-      {
-        "key": "spenat",
-        "grams": 50
-      },
-      {
-        "key": "eidam",
-        "grams": 40
-      },
-      {
-        "key": "chleb",
-        "grams": 60
-      }
+      { "key": "vejce", "grams": 165 },
+      { "key": "spenat", "grams": 50 },
+      { "key": "eidam", "grams": 40 },
+      { "key": "chleb", "grams": 60 },
+      { "key": "olivovy_olej", "grams": 5 }
     ],
-    "seasoning": [
-      "Řepkový olej",
-      "Sůl a pepř"
-    ],
-    "chefTip": "Oblíbený fitness recept: quick, high-protein, one-pot (cca 490 kcal, 32g bílkovin).",
+    "seasoning": ["sůl", "čerstvě mletý pepř", "špetka muškátového oříšku"],
+    "chefTip": "Pod poklicí na mírném plameni se omeleta rovnoměrně zatáhne i bez obracení.",
     "steps": [
-      "Na pánvi na kapce oleje nechte zavadnout špenát.",
-      "Vejce rozšlehejte se solí a pepřem a nalijte na špenát.",
-      "Posypte strouhaným sýrem, přiklopte poklicí a opékejte 3-4 minuty.",
-      "Podávejte s plátkem žitného chleba."
+      "Na pánvi na kapce olivového oleje nechte krátce zavadnout baby špenát.",
+      "Vejce rozšlehejte se solí a pepřem a rovnoměrně nalijte na špenát.",
+      "Posypte nastrouhaným eidamem, přiklopte poklicí a opékejte 3–4 minuty na mírném plameni.",
+      "Podávejte s čerstvým plátkem žitného chleba."
     ]
   },
   {
     "id": "custom-fit-b-3",
-    "name": "Míchaná vajíčka s cottage sýrem a jarní cibulkou",
+    "name": "Míchaná vajíčka s cottage sýrem a cibulkou",
     "type": "breakfast",
     "prepMinutes": 8,
     "ingredients": [
-      {
-        "key": "vejce",
-        "grams": 120
-      },
-      {
-        "key": "cottage",
-        "grams": 100
-      },
-      {
-        "key": "cibule",
-        "grams": 40
-      },
-      {
-        "key": "maslo",
-        "grams": 5
-      },
-      {
-        "key": "chleb",
-        "grams": 70
-      }
+      { "key": "vejce", "grams": 120 },
+      { "key": "cottage", "grams": 90 },
+      { "key": "cibule", "grams": 40 },
+      { "key": "maslo", "grams": 6 },
+      { "key": "chleb", "grams": 70 }
     ],
-    "seasoning": [
-      "sůl",
-      "čerstvě mletý pepř"
-    ],
-    "chefTip": "Oblíbený fitness recept: quick, high-protein, budget (cca 440 kcal, 33g bílkovin).",
+    "seasoning": ["sůl", "čerstvě mletý pepř", "pažitka"],
+    "chefTip": "Cottage vmíchaný těsně před odstavením udrží vajíčka neuvěřitelně krémová a zdvojnásobí bílkoviny.",
     "steps": [
-      "Na másle krátce zpěňte nasekanou jarní cibulku.",
-      "Přidejte vejce a na mírném ohni míchejte.",
-      "Těsně před ztuhnutím odstavte z plotny a vmíchejte cottage pro extra krémovost.",
-      "Osolte a podávejte s chlebem."
+      "Na rozpuštěném másle krátce zpěňte najemno nasekanou cibulku.",
+      "Přilijte rozšlehaná vejce a na mírném ohni pozvolna míchejte.",
+      "Těsně před ztuhnutím odstavte z plotny a vmíchejte cottage sýr pro extra krémovost.",
+      "Osolte, opepřete a podávejte s žitným chlebem."
     ]
   },
   {
@@ -116,33 +67,19 @@
     "type": "breakfast",
     "prepMinutes": 15,
     "ingredients": [
-      {
-        "key": "tvaroh",
-        "grams": 150
-      },
-      {
-        "key": "vejce",
-        "grams": 55
-      },
-      {
-        "key": "vlocky",
-        "grams": 50
-      },
-      {
-        "key": "jablko",
-        "grams": 120
-      }
+      { "key": "tvaroh", "grams": 125 },
+      { "key": "vejce", "grams": 60 },
+      { "key": "vlocky", "grams": 55 },
+      { "key": "jablko", "grams": 120 },
+      { "key": "olivovy_olej", "grams": 4 }
     ],
-    "seasoning": [
-      "Kypřicí prášek",
-      "Skořice"
-    ],
-    "chefTip": "Oblíbený fitness recept: high-protein, budget (cca 460 kcal, 36g bílkovin).",
+    "seasoning": ["kypřicí prášek", "mletá skořice", "špetka soli"],
+    "chefTip": "Dušené jablko se skořicí lívance přirozeně osladí bez kapky přidaného cukru.",
     "steps": [
-      "Tvaroh, vejce, pomleté vločky a kypřicí prášek vymíchejte v hustší těsto.",
-      "Na suché nepřilnavé pánvi tvořte menší lívance a opečte z obou stran.",
-      "Jablko nakrájejte na kostičky a na pánvičce poduste se skořicí a lžící vody.",
-      "Lívance ozdobte teplým jablkem."
+      "Tvaroh, vejce, jemně rozmixované ovesné vločky, špetku soli a půl lžičky kypřicího prášku vymíchejte v hustší těsto.",
+      "Na lehce olejem potřené nepřilnavé pánvi tvořte menší lívance a opékejte z obou stran dozlatova.",
+      "Jablko nakrájejte na kostičky a na pánvičce krátce poduste se skořicí a dvěma lžícemi vody.",
+      "Hotové lívance podávejte přelité teplým skořicovým jablkem."
     ]
   },
   {
@@ -151,29 +88,17 @@
     "type": "breakfast",
     "prepMinutes": 10,
     "ingredients": [
-      {
-        "key": "chleb",
-        "grams": 120
-      },
-      {
-        "key": "avokado",
-        "grams": 60
-      },
-      {
-        "key": "vejce",
-        "grams": 110
-      }
+      { "key": "chleb", "grams": 110 },
+      { "key": "avokado", "grams": 60 },
+      { "key": "vejce", "grams": 120 }
     ],
-    "seasoning": [
-      "Chilli vločky",
-      "Citronová šťáva"
-    ],
-    "chefTip": "Oblíbený fitness recept: quick (cca 450 kcal, 21g bílkovin).",
+    "seasoning": ["chilli vločky", "citronová šťáva", "sůl a černý pepř"],
+    "chefTip": "Kapka citronové šťávy udrží avokádo svěže zelené a zvýrazní chuť tekutého žloutku.",
     "steps": [
-      "Plátky chleba opečte v topinkovači dokřupava.",
-      "Avokádo rozmačkejte vidličkou se solí a citronovou šťávou a namažte na chléb.",
-      "Na pánvi připravte dvě sázená vejce (volská oka).",
-      "Položte vejce na chléb a posypte chilli vločkami."
+      "Plátky žitného chleba opečte v topinkovači nebo nasucho na pánvi dokřupava.",
+      "Avokádo rozmačkejte vidličkou se solí, pepřem a citronovou šťávou a namažte na chléb.",
+      "Na nepřilnavé pánvi připravte sázená vejce (volská oka).",
+      "Vejce položte na avokádový chléb a posypte špetkou chilli vloček."
     ]
   },
   {
@@ -182,26 +107,15 @@
     "type": "snack",
     "prepMinutes": 3,
     "ingredients": [
-      {
-        "key": "tvaroh_light",
-        "grams": 200
-      },
-      {
-        "key": "jablko",
-        "grams": 120
-      },
-      {
-        "key": "vlasske_orechy",
-        "grams": 10
-      }
+      { "key": "tvaroh_light", "grams": 125 },
+      { "key": "jablko", "grams": 130 },
+      { "key": "vlasske_orechy", "grams": 12 }
     ],
-    "seasoning": [
-      "Skořice"
-    ],
-    "chefTip": "Oblíbený fitness recept: quick, high-protein, budget (cca 310 kcal, 28g bílkovin).",
+    "seasoning": ["mletá skořice", "špetka vanilky"],
+    "chefTip": "Když tvaroh krátce prošleháš se lžící vody nebo mléka, získá nadýchanou texturu dezertu.",
     "steps": [
-      "Tvaroh vyšlehejte se lžící vody pro jemnou texturu.",
-      "Přidejte nakrájené jablko, zasypte ořechy a skořicí."
+      "Tvaroh v misce vyšlehejte se lžící vody a špetkou vanilky pro jemnou krémovou texturu.",
+      "Přidejte na kostičky nakrájené jablko, posypte nasekanými vlašskými ořechy a poprašte skořicí."
     ]
   },
   {
@@ -210,27 +124,12 @@
     "type": "snack",
     "prepMinutes": 3,
     "ingredients": [
-      {
-        "key": "chleb",
-        "grams": 50
-      },
-      {
-        "key": "cottage",
-        "grams": 90
-      },
-      {
-        "key": "sunka",
-        "grams": 50
-      },
-      {
-        "key": "okurka",
-        "grams": 80
-      }
+      { "key": "chleb", "grams": 50 },
+      { "key": "cottage", "grams": 90 },
+      { "key": "sunka", "grams": 50 },
+      { "key": "okurka", "grams": 80 }
     ],
-    "seasoning": [
-      "čerstvě mletý pepř",
-      "pažitka"
-    ],
+    "seasoning": ["čerstvě mletý pepř", "čerstvá pažitka"],
     "chefTip": "Rychlá a sytá svačina do 3 minut plná kvalitních bílkovin.",
     "steps": [
       "Plátek žitného chleba rovnoměrně namažte cottage sýrem.",
@@ -239,89 +138,56 @@
   },
   {
     "id": "custom-fit-s-8",
-    "name": "Kefírový shake s banánem a skořicí",
+    "name": "Banánový shake s mlékem, vločkami a skořicí",
     "type": "snack",
-    "prepMinutes": 2,
+    "prepMinutes": 3,
     "ingredients": [
-      {
-        "key": "mleko",
-        "grams": 250
-      },
-      {
-        "key": "banan",
-        "grams": 120
-      },
-      {
-        "key": "vlocky",
-        "grams": 15
-      }
+      { "key": "mleko", "grams": 250 },
+      { "key": "banan", "grams": 120 },
+      { "key": "vlocky", "grams": 20 }
     ],
-    "seasoning": [
-      "Skořice"
-    ],
-    "chefTip": "Oblíbený fitness recept: quick, budget (cca 290 kcal, 16g bílkovin).",
+    "seasoning": ["mletá skořice"],
+    "chefTip": "Zralý tečkovaný banán osladí celý shake přirozeně bez jakéhokoliv cukru.",
     "steps": [
-      "Všechny suroviny vložte do mixéru a mixujte 30 sekund dohladka."
+      "Oloupaný banán nalámejte do mixéru, přidejte ovesné vločky, vychlazené mléko a špetku skořice.",
+      "Mixujte přibližně 30 sekund do hladkého pěnivého nápoje a ihned podávejte."
     ]
   },
   {
     "id": "custom-fit-s-9",
-    "name": "Zeleninové hranolky s česnekovým jogurtovým dipem",
+    "name": "Zeleninové hranolky s česnekovým skyr dipem",
     "type": "snack",
     "prepMinutes": 5,
     "ingredients": [
-      {
-        "key": "skyr",
-        "grams": 150
-      },
-      {
-        "key": "mrkev",
-        "grams": 50
-      },
-      {
-        "key": "okurka",
-        "grams": 100
-      }
+      { "key": "skyr", "grams": 140 },
+      { "key": "mrkev", "grams": 70 },
+      { "key": "okurka", "grams": 100 }
     ],
-    "seasoning": [
-      "Česnek",
-      "Sůl a bylinky"
-    ],
-    "chefTip": "Oblíbený fitness recept: quick, high-protein, budget (cca 180 kcal, 17g bílkovin).",
+    "seasoning": ["stroužek česneku nebo sušený česnek", "sůl, pepř a bylinky"],
+    "chefTip": "Lehká večerní nebo odpolední svačina s minimem kalorií a vysokou dávkou bílkovin.",
     "steps": [
-      "Jogurt promíchejte s prolisovaným česnekem, solí a bylinkami.",
-      "Mrkev a okurku nakrájejte na hranolky a podávejte s dipem."
+      "Skyr v misce promíchejte s prolisovaným česnekem, špetkou soli, pepřem a bylinkami.",
+      "Očištěnou mrkev a salátovou okurku nakrájejte na špalíčky a namáčejte do připraveného dipu."
     ]
   },
   {
     "id": "custom-fit-m-10",
-    "name": "Trhané kuřecí burrito bowl s rýží a fazolemi",
+    "name": "Trhané kuřecí burrito bowl s rýží, fazolemi a kukuřicí",
     "type": "main",
     "prepMinutes": 25,
     "ingredients": [
-      {
-        "key": "kureci_prsa",
-        "grams": 160
-      },
-      {
-        "key": "ryze",
-        "grams": 70
-      },
-      {
-        "key": "fazolky",
-        "grams": 80
-      }
+      { "key": "kureci_prsa", "grams": 150 },
+      { "key": "ryze", "grams": 70 },
+      { "key": "fazole_cervene", "grams": 100 },
+      { "key": "kukurice", "grams": 50 },
+      { "key": "olivovy_olej", "grams": 6 }
     ],
-    "seasoning": [
-      "Kukuřice sterilovaná (50 g)",
-      "Olej řepkový",
-      "Římský kmín a paprika"
-    ],
-    "chefTip": "Oblíbený fitness recept: high-protein, meal-prep (cca 620 kcal, 48g bílkovin).",
+    "seasoning": ["římský kmín", "sladká a uzená paprika", "sůl a pepř"],
+    "chefTip": "Výborné jídlo i do krabičky – rýže s fazolemi a kořeněným kuřetem chutná skvěle i druhý den.",
     "steps": [
-      "Uvařte rýži dle návodu.",
-      "Kuřecí prsa okořeňte paprikou a římským kmínem, opečte na pánvi a dvěma vidličkami natrhejte.",
-      "Do misky poskládejte rýži, propláchnuté fazole, kukuřici a trhané maso."
+      "Rýži propláchněte a uvařte v osolené vodě doměkka.",
+      "Kuřecí prsa obalte v paprice, římském kmínu a soli, opečte na oleji dozlatova a dvěma vidličkami natrhejte na kousky.",
+      "Do misky naskládejte rýži, propláchnuté červené fazole, sladkou kukuřici a trhané kuřecí maso."
     ]
   },
   {
@@ -330,33 +196,18 @@
     "type": "main",
     "prepMinutes": 35,
     "ingredients": [
-      {
-        "key": "kureci_prsa",
-        "grams": 180
-      },
-      {
-        "key": "batata",
-        "grams": 220
-      },
-      {
-        "key": "brokolice",
-        "grams": 150
-      },
-      {
-        "key": "olivovy_olej",
-        "grams": 8
-      }
+      { "key": "kureci_prsa", "grams": 180 },
+      { "key": "batata", "grams": 220 },
+      { "key": "brokolice", "grams": 150 },
+      { "key": "olivovy_olej", "grams": 8 }
     ],
-    "seasoning": [
-      "Rozmarýn a sušený česnek",
-      "sůl a pepř"
-    ],
-    "chefTip": "Oblíbený fitness recept: one-pot, high-protein, meal-prep (cca 580 kcal, 46g bílkovin).",
+    "seasoning": ["rozmarýn a sušený česnek", "sůl a čerstvě mletý pepř"],
+    "chefTip": "Vše se upeče na jednom plechu bez špinavého nádobí – brokolici stačí přidat i na posledních 15 minut.",
     "steps": [
       "Troubu předehřejte na 200 °C.",
-      "Batáty a maso nakrájejte na kostky, brokolici rozeberte na růžičky.",
-      "Vše promíchejte na plechu s olejem, solí a bylinkami.",
-      "Pečte 25-30 minut dozlatova."
+      "Batáty a kuřecí prsa nakrájejte na stejně velké kostky, brokolici rozeberte na menší růžičky.",
+      "Vše promíchejte na plechu s olivovým olejem, solí, pepřem, sušeným česnekem a rozmarýnem.",
+      "Pečte 25–30 minut dozlatova."
     ]
   },
   {
@@ -365,73 +216,40 @@
     "type": "main",
     "prepMinutes": 20,
     "ingredients": [
-      {
-        "key": "hovezi_mlete",
-        "grams": 150
-      },
-      {
-        "key": "mrkev",
-        "grams": 50
-      },
-      {
-        "key": "paprika",
-        "grams": 80
-      },
-      {
-        "key": "sojova_omacka",
-        "grams": 20
-      },
-      {
-        "key": "ryzove_nudle",
-        "grams": 70
-      }
+      { "key": "hovezi_mlete", "grams": 150 },
+      { "key": "mrkev", "grams": 60 },
+      { "key": "paprika", "grams": 80 },
+      { "key": "sojova_omacka", "grams": 20 },
+      { "key": "ryzove_nudle", "grams": 70 }
     ],
-    "seasoning": [
-      "Zázvor a česnek"
-    ],
-    "chefTip": "Oblíbený fitness recept: quick, high-protein (cca 590 kcal, 42g bílkovin).",
+    "seasoning": ["čerstvý zázvor a česnek", "špetka chilli"],
+    "chefTip": "Zeleninu restujte zprudka jen pár minut, aby zůstala barevná a příjemně křupavá.",
     "steps": [
-      "Rýžové nudle zalijte vroucí vodou a nechte 5 minut odstát.",
-      "Na rozpálené pánvi zprudka opečte maso s nastrouhaným česnekem a zázvorem.",
-      "Přidejte mrkev a papriku na tenké nudličky a restujte 3 minuty dokřupava.",
-      "Vlijte sójovou omáčku, přimíchejte nudle a krátce prohřejte."
+      "Rýžové nudle zalijte vroucí vodou, nechte 5 minut změknout a poté sceďte.",
+      "Na rozpálené pánvi zprudka opečte mleté hovězí maso s nastrouhaným česnekem a zázvorem.",
+      "Přidejte mrkev a papriku nakrájenou na tenké nudličky a restujte 3 minuty dokřupava.",
+      "Vlijte sójovou omáčku, přimíchejte rýžové nudle a vše společně krátce prohřejte."
     ]
   },
   {
     "id": "custom-fit-m-13",
-    "name": "Fit kuřecí wrap s jogurtovo-bylinkovým dresinkem",
+    "name": "Fit kuřecí wrap se skyr-bylinkovým dresinkem",
     "type": "main",
     "prepMinutes": 15,
     "ingredients": [
-      {
-        "key": "tortilla",
-        "grams": 60
-      },
-      {
-        "key": "kureci_prsa",
-        "grams": 150
-      },
-      {
-        "key": "skyr",
-        "grams": 60
-      },
-      {
-        "key": "spenat",
-        "grams": 50
-      },
-      {
-        "key": "rajcata",
-        "grams": 50
-      }
+      { "key": "tortilla", "grams": 60 },
+      { "key": "kureci_prsa", "grams": 150 },
+      { "key": "skyr", "grams": 60 },
+      { "key": "spenat", "grams": 50 },
+      { "key": "rajcata", "grams": 60 },
+      { "key": "olivovy_olej", "grams": 5 }
     ],
-    "seasoning": [
-      "Česnek"
-    ],
-    "chefTip": "Oblíbený fitness recept: quick, high-protein (cca 530 kcal, 44g bílkovin).",
+    "seasoning": ["stroužek česneku", "bylinky, sůl a pepř"],
+    "chefTip": "Krátce nahřátá tortilla krásně změkne a při pevném rolování se nikde nepotrhá.",
     "steps": [
-      "Kuřecí maso nakrájejte na proužky a opečte na pánvi se solí a pepřem.",
-      "Jogurt smíchejte s utřeným stroužkem česneku, bylinkami a solí.",
-      "Tortillu krátce nahřejte na suché pánvi, potřete dresinkem, naplňte zeleninou a masem a zarolujte."
+      "Kuřecí prsa nakrájejte na proužky, osolte, opepřete a opečte na pánvi s kapkou oleje dozlatova.",
+      "Skyr v misce smíchejte s utřeným stroužkem česneku, bylinkami a špetkou soli.",
+      "Tortillu krátce nahřejte nasucho na pánvi, potřete skyrovým dresinkem, obložte špenátem, nakrájenými rajčaty a masem a pevně zarolujte."
     ]
   },
   {
@@ -440,33 +258,19 @@
     "type": "main",
     "prepMinutes": 15,
     "ingredients": [
-      {
-        "key": "testoviny",
-        "grams": 85
-      },
-      {
-        "key": "tunak",
-        "grams": 120
-      },
-      {
-        "key": "rajcata",
-        "grams": 150
-      },
-      {
-        "key": "spenat",
-        "grams": 50
-      }
+      { "key": "testoviny", "grams": 85 },
+      { "key": "tunak", "grams": 130 },
+      { "key": "rajcata", "grams": 150 },
+      { "key": "spenat", "grams": 50 },
+      { "key": "olivovy_olej", "grams": 6 }
     ],
-    "seasoning": [
-      "Lučina / žervé (25 g)",
-      "Oregano sušené"
-    ],
-    "chefTip": "Oblíbený fitness recept: quick, budget, high-protein (cca 560 kcal, 41g bílkovin).",
+    "seasoning": ["sušené oregano a česnek", "citronová šťáva, sůl a pepř"],
+    "chefTip": "Dvě lžíce horké škrobové vody z vaření těstovin spojí olivový olej s rajčaty do jemné omáčky.",
     "steps": [
-      "Těstoviny uvařte v osolené vodě al dente.",
-      "Na pánvi prohřejte konzervovaná rajčata s oreganem a česnekem.",
-      "Přidejte okapaného tuňáka, špenát a lžíci lučiny pro zjemnění.",
-      "Smíchejte s uvařenými těstovinami."
+      "Těstoviny uvařte v osolené vodě al dente a před slitím si odložte trochu vody z vaření.",
+      "Na pánvi na olivovém oleji krátce opečte nakrájená rajčata s česnekem a oreganem, dokud nepustí šťávu.",
+      "Vmíchejte okapaného tuňáka, baby špenát a trochu vody z těstovin a nechte špenát zavadnout.",
+      "Spojte s uvařenými těstovinami, zakápněte citronem a ihned podávejte."
     ]
   },
   {
@@ -475,165 +279,98 @@
     "type": "main",
     "prepMinutes": 25,
     "ingredients": [
-      {
-        "key": "hovezi_mlete",
-        "grams": 160
-      },
-      {
-        "key": "brambory",
-        "grams": 250
-      },
-      {
-        "key": "eidam",
-        "grams": 30
-      },
-      {
-        "key": "okurka",
-        "grams": 100
-      }
+      { "key": "hovezi_mlete", "grams": 150 },
+      { "key": "brambory", "grams": 250 },
+      { "key": "eidam", "grams": 30 },
+      { "key": "okurka", "grams": 100 },
+      { "key": "olivovy_olej", "grams": 5 }
     ],
-    "seasoning": [
-      "Plnotučná hořčice"
-    ],
-    "chefTip": "Oblíbený fitness recept: high-protein, meal-prep (cca 610 kcal, 44g bílkovin).",
+    "seasoning": ["plnotučná hořčice", "uzená paprika, sůl a pepř"],
+    "chefTip": "Když necháš mleté hovězí na pánvi minutu bez míchání, vytvoří křupavou burgerovou kůrku.",
     "steps": [
-      "Brambory nakrájejte na měsíčky a upečte v troubě dokřupava (20 min na 200 °C).",
-      "Mleté maso osolte, opepřete a zprudka orestujte na pánvi jako rozdrobený burger.",
-      "Na konci položte na maso sýr a nechte roztéct.",
-      "Do mísy vložte brambory, maso se sýrem a nakrájené okurky zakápnuté hořčicí."
+      "Brambory nakrájejte na měsíčky, promíchejte s kapkou oleje a solí a upečte v troubě dokřupava (20–25 min na 200 °C).",
+      "Hovězí mleté maso osolte, opepřete a zprudka orestujte na pánvi dozlatova.",
+      "Ke konci posypte maso nastrouhaným eidamem a nechte krátce roztéct.",
+      "Do misky poskládejte pečené brambory, maso se sýrem a nakrájenou okurku doplněnou lžičkou hořčice."
     ]
   },
   {
     "id": "custom-fit-m-16",
-    "name": "Kuřecí na kari s lehkým kokosovým mlékem a rýží",
+    "name": "Kuřecí na kari s kokosovým mlékem a rýží",
     "type": "main",
     "prepMinutes": 25,
     "ingredients": [
-      {
-        "key": "kureci_prsa",
-        "grams": 160
-      },
-      {
-        "key": "ryze",
-        "grams": 70
-      },
-      {
-        "key": "mleko",
-        "grams": 100
-      },
-      {
-        "key": "cuketa",
-        "grams": 100
-      }
+      { "key": "kureci_prsa", "grams": 160 },
+      { "key": "ryze", "grams": 70 },
+      { "key": "kokosove_mleko", "grams": 100 },
+      { "key": "cuketa", "grams": 100 },
+      { "key": "olivovy_olej", "grams": 5 }
     ],
-    "seasoning": [
-      "Kari koření"
-    ],
-    "chefTip": "Oblíbený fitness recept: one-pot, high-protein, meal-prep (cca 630 kcal, 45g bílkovin).",
+    "seasoning": ["kari koření", "strouhaný zázvor, sůl a pepř"],
+    "chefTip": "Kari koření nechte na pánvi 20 sekund rozvonět ještě před přilitím kokosového mléka.",
     "steps": [
-      "Dejte vařit jasmínovou rýži.",
-      "Kuřecí kostky zprudka orestujte na pánvi, zasypte kari kořením a přidejte nakrájenou cuketu.",
-      "Zalijte kokosovým mlékem a na mírném plamenu vařte 10 minut do zhoustnutí.",
-      "Podávejte s rýží."
+      "Rýži propláchněte a dejte vařit do osolené vody doměkka.",
+      "Kuřecí prsa nakrájejte na kostky, zprudka orestujte na oleji, zasypte kari kořením a přidejte nakrájenou cuketu.",
+      "Zalijte kokosovým mlékem, osolte a na mírném plameni povařte 8–10 minut do zhoustnutí.",
+      "Podávejte s teplou rýží."
     ]
   },
   {
     "id": "custom-fit-m-17",
-    "name": "Zapečené gnocchi s mletým masem a mozzarellou",
+    "name": "Zapečené těstoviny s mletým hovězím v rajčatové omáčce se sýrem",
     "type": "main",
     "prepMinutes": 25,
     "ingredients": [
-      {
-        "key": "brambory",
-        "grams": 180
-      },
-      {
-        "key": "hovezi_mlete",
-        "grams": 140
-      },
-      {
-        "key": "rajcata",
-        "grams": 150
-      },
-      {
-        "key": "eidam",
-        "grams": 50
-      }
+      { "key": "testoviny", "grams": 80 },
+      { "key": "hovezi_mlete", "grams": 140 },
+      { "key": "rajcata_pasirovana", "grams": 160 },
+      { "key": "eidam", "grams": 45 }
     ],
-    "seasoning": [
-      "Bazalka sušená"
-    ],
-    "chefTip": "Oblíbený fitness recept: one-pot, high-protein (cca 640 kcal, 42g bílkovin).",
+    "seasoning": ["sušená bazalka a oregano", "česnek, sůl a pepř"],
+    "chefTip": "Těstoviny před zapékáním vařte o 2 minuty kratší dobu – v troubě nasáknou rajčatovou omáčku a nebudou rozvařené.",
     "steps": [
-      "Na pánvi orestujte mleté maso se solí a pepřem.",
-      "Přidejte passatu, bylinky a neuvařené gnocchi (změknou v omáčce).",
-      "Přendejte do pekáčku, poklaďte plátky mozzarelly a zapečte v troubě na 200 °C po dobu 12-15 minut."
+      "Těstoviny předvařte v osolené vodě téměř al dente a sceďte.",
+      "Na pánvi orestujte mleté hovězí maso se solí, pepřem a česnekem, přilijte pasírovaná rajčata s bazalkou a krátce povařte.",
+      "Promíchejte s těstovinami, přendejte do zapékací misky, posypte nastrouhaným eidamem a zapečte 12 minut při 200 °C dozlatova."
     ]
   },
   {
     "id": "custom-fit-m-18",
-    "name": "Rychlý dál z červené čočky s jasmínovou rýží",
+    "name": "Rychlý dál z červené čočky s rýží",
     "type": "main",
     "prepMinutes": 25,
     "ingredients": [
-      {
-        "key": "cocka",
-        "grams": 90
-      },
-      {
-        "key": "ryze",
-        "grams": 60
-      },
-      {
-        "key": "rajcata",
-        "grams": 150
-      },
-      {
-        "key": "cibule",
-        "grams": 50
-      }
+      { "key": "cocka", "grams": 85 },
+      { "key": "ryze", "grams": 60 },
+      { "key": "rajcata_pasirovana", "grams": 150 },
+      { "key": "cibule", "grams": 50 },
+      { "key": "olivovy_olej", "grams": 5 }
     ],
-    "seasoning": [
-      "Česnek a římský kmín"
-    ],
-    "chefTip": "Oblíbený fitness recept: budget, one-pot, meal-prep (cca 550 kcal, 26g bílkovin).",
+    "seasoning": ["česnek a římský kmín", "mletá kurkuma nebo kari, sůl"],
+    "chefTip": "Červená čočka je loupaná, takže ji nemusíš předem namáčet a uvaří se za 15 minut.",
     "steps": [
-      "Na lžičce oleje zpěňte cibuli, česnek a římský kmín.",
-      "Přidejte propláchnutou čočku, zalijte rajčaty a 200 ml vody.",
-      "Vařte 15 minut do zhoustnutí, dochuťte solí a podávejte s rýží."
+      "Na olivovém oleji zpěňte nadrobno nakrájenou cibuli, česnek a římský kmín.",
+      "Přidejte propláchnutou červenou čočku, zalijte pasírovanými rajčaty a cca 200 ml vody.",
+      "Vařte na mírném plameni 15 minut do zhoustnutí, dochuťte solí a podávejte s uvařenou rýží."
     ]
   },
   {
     "id": "custom-fit-m-19",
-    "name": "Pečený pstruh s bylinkovými bramborami a fazolkami",
+    "name": "Pečený losos s máslovými bramborami a fazolkami",
     "type": "main",
     "prepMinutes": 25,
     "ingredients": [
-      {
-        "key": "losos",
-        "grams": 150
-      },
-      {
-        "key": "brambory",
-        "grams": 220
-      },
-      {
-        "key": "fazolky",
-        "grams": 120
-      },
-      {
-        "key": "maslo",
-        "grams": 10
-      }
+      { "key": "losos", "grams": 150 },
+      { "key": "brambory", "grams": 220 },
+      { "key": "fazolky", "grams": 120 },
+      { "key": "maslo", "grams": 10 }
     ],
-    "seasoning": [
-      "Citron"
-    ],
-    "chefTip": "Oblíbený fitness recept: one-pot, high-protein (cca 570 kcal, 39g bílkovin).",
+    "seasoning": ["citronová šťáva", "čerstvá petrželka nebo kopr, sůl a pepř"],
+    "chefTip": "Lososa nepřepečte – stačí pár minut kůží dolů a minutu z druhé strany, aby zůstal uvnitř šťavnatý.",
     "steps": [
-      "Brambory uvařte ve slupce a poté krátce opečte na pánvi na másle s bylinkami.",
-      "Rybí filet osolte, opepřete a opečte kůží dolů (cca 4 minuty z jedné a 2 minuty z druhé strany).",
-      "Fazolky krátce poduste na páře a zakápněte citronem."
+      "Brambory uvařte v osolené vodě doměkka a po scezení je promíchejte s máslem a nasekanými bylinkami.",
+      "Filet lososa osolte, opepřete a opečte na nepřilnavé pánvi kůží dolů 4 minuty a z druhé strany 1–2 minuty.",
+      "Fazolové lusky krátce povařte nebo poduste na páře, zakápněte citronem a podávejte s lososem a bramborami."
     ]
   },
   {
@@ -642,69 +379,39 @@
     "type": "main",
     "prepMinutes": 15,
     "ingredients": [
-      {
-        "key": "tortilla",
-        "grams": 60
-      },
-      {
-        "key": "kureci_prsa",
-        "grams": 130
-      },
-      {
-        "key": "eidam",
-        "grams": 45
-      },
-      {
-        "key": "rajcata_pasirovana",
-        "grams": 20
-      }
+      { "key": "tortilla", "grams": 65 },
+      { "key": "kureci_prsa", "grams": 130 },
+      { "key": "eidam", "grams": 45 },
+      { "key": "kukurice", "grams": 50 },
+      { "key": "rajcata_pasirovana", "grams": 30 }
     ],
-    "seasoning": [
-      "Kukuřice sterilovaná (40 g)"
-    ],
-    "chefTip": "Oblíbený fitness recept: quick, high-protein (cca 580 kcal, 46g bílkovin).",
+    "seasoning": ["uzená paprika a oregano", "sůl a pepř"],
+    "chefTip": "Quesadillu krájejte až minutu po sundání z pánve, roztavený sýr uvnitř lépe udrží náplň.",
     "steps": [
-      "Polovinu tortilly potřete protlakem nebo salsou.",
-      "Poklaďte natrhaným kuřecím masem, kukuřicí a bohatě zasypte sýrem.",
-      "Přeložte tortillu napůl a opečte na suché pánvi z obou stran dozlatova, dokud se sýr neroztaví."
+      "Kuřecí prsa nakrájejte na tenké nudličky, okořeňte solí a paprikou a rychle opečte na pánvi.",
+      "Polovinu tortilly potřete pasírovanými rajčaty s oreganem, obložte kuřecím masem, kukuřicí a zasypte nastrouhaným eidamem.",
+      "Tortillu přeložte napůl a opečte nasucho na pánvi z obou stran dozlatova, dokud se sýr nerozpustí."
     ]
   },
   {
     "id": "custom-fit-m-21",
-    "name": "Krůtí asijské kuličky s rýží a okurkovým salátkem",
+    "name": "Krůtí asijské kousky s rýží a okurkovým salátkem",
     "type": "main",
     "prepMinutes": 25,
     "ingredients": [
-      {
-        "key": "kruti_prsa",
-        "grams": 160
-      },
-      {
-        "key": "ryze",
-        "grams": 70
-      },
-      {
-        "key": "cibule",
-        "grams": 50
-      },
-      {
-        "key": "sojova_omacka",
-        "grams": 15
-      },
-      {
-        "key": "okurka",
-        "grams": 100
-      }
+      { "key": "kruti_prsa", "grams": 160 },
+      { "key": "ryze", "grams": 70 },
+      { "key": "cibule", "grams": 40 },
+      { "key": "sojova_omacka", "grams": 15 },
+      { "key": "okurka", "grams": 100 },
+      { "key": "olivovy_olej", "grams": 5 }
     ],
-    "seasoning": [
-      "Sweet chilli omáčka"
-    ],
-    "chefTip": "Oblíbený fitness recept: high-protein, meal-prep (cca 590 kcal, 44g bílkovin).",
+    "seasoning": ["zázvor a česnek", "kapka octa a špetka chilli"],
+    "chefTip": "Krátké marinování krůtích kostek v sójové omáčce se zázvorem zajistí křehké maso za pár minut.",
     "steps": [
-      "Mleté maso smíchejte s nasekanou jarní cibulkou, sójovou omáčkou a solí.",
-      "Vytvarujte kuličky a upečte v troubě na pečicím papíru (15 min na 200 °C).",
-      "Uvařte jasmínovou rýži.",
-      "Podávejte s nakrájenou okurkou přelitou kapkou sweet chilli omáčky."
+      "Rýži propláchněte a uvařte v osolené vodě doměkka.",
+      "Krůtí prsa nakrájejte na kousky, promíchejte se sójovou omáčkou, zázvorem a česnekem a opečte na oleji s cibulí dozlatova.",
+      "Salátovou okurku nakrájejte na tenké plátky, lehce osolte, zakápněte kapkou octa a podávejte k masu s rýží."
     ]
   }
 ]

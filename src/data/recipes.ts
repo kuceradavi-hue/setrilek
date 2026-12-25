@@ -41,14 +41,14 @@ const BASE_RECIPES: Recipe[] = [
       { key: 'vejce', grams: 180 },
       { key: 'spenat', grams: 80 },
       { key: 'chleb', grams: 80 },
-      { key: 'olivovy_olej', grams: 5 },
+      { key: 'maslo', grams: 8 },
     ],
     seasoning: ['čerstvě drcený černý pepř', 'vločková mořská sůl', 'stroužek drceného česneku', 'špetka muškátového oříšku', 'čerstvá pažitka'],
     chefTip: 'Vejce stáhněte z plamene ještě vláčná a lesklá – zbytkové teplo pánve je dovaří a zůstanou šťavnatá.',
     steps: [
-      'Na oleji na mírném ohni 30 sekund orestujte drcený česnek, přidejte špenát, špetku soli a muškátového oříšku a nechte zavadnout.',
+      'Na rozpuštěném másle na mírném ohni 30 sekund orestujte drcený česnek, přidejte špenát, špetku soli a muškátového oříšku a nechte zavadnout.',
       'V misce vidličkou krátce prošlehejte vejce se solí a pepřem, vlijte na pánev a na mírném ohni zvolna stěrkou stahujte ode dna.',
-      'Chléb opečte dokřupava a servírujte posypané nasekanou pažitkou a vločkovou solí.',
+      'Žitný chléb opečte dokřupava a servírujte s vejci posypanými nasekanou pažitkou a vločkovou solí.',
     ],
   },
   {
@@ -58,16 +58,17 @@ const BASE_RECIPES: Recipe[] = [
     prepMinutes: 5,
     ingredients: [
       { key: 'skyr', grams: 250 },
-      { key: 'banan', grams: 120 },
+      { key: 'banan', grams: 110 },
       { key: 'vlocky', grams: 30 },
       { key: 'vlasske_orechy', grams: 15 },
+      { key: 'med', grams: 10 },
     ],
     seasoning: ['pravá vanilka', 'mletá skořice', 'kapka citronové šťávy (pro svěžest)'],
     chefTip: 'Vlašské ořechy a ovesné vločky krátce opražte na suché pánvi – uvolní esenciální oleje a získají výraznou oříškovou chuť.',
     steps: [
       'Skyr v misce vyšlehejte vidličkou s kapkou citronové šťávy a vanilkou dohladka.',
       'Na suché pánvi 2 minuty nasucho opražte ovesné vločky s nasekanými ořechy a špetkou skořice.',
-      'Do misky poskládejte skyr, plátky banánu a posypte křupavou směsí opražených vloček a ořechů.',
+      'Do misky poskládejte skyr, plátky banánu, zakápněte medem a posypte křupavou směsí opražených vloček a ořechů.',
     ],
   },
   {
@@ -256,7 +257,7 @@ const BASE_RECIPES: Recipe[] = [
     steps: [
       'Vejce uvařte natvrdo, zchlaďte a oloupejte.',
       'Rozkrojte a žloutky poprašte uzenou paprikou, solí a čerstvým pepřem.',
-      'Podávejte se špalíčky čerstvé papriky a salátové okurky s kapkou dijonské hořčice.',
+      'Podávejte s plátkem žitného chleba, špalíčky čerstvé papriky a salátové okurky s kapkou dijonské hořčice.',
     ],
   },
   {
@@ -307,7 +308,10 @@ const BASE_RECIPES: Recipe[] = [
     ],
     seasoning: ['mletá skořice', 'špetka mořské soli'],
     chefTip: 'Kombinace kyselkavého jablka, tučných ořechů a špetky soli skvěle zasytí.',
-    steps: ['Jablko nakrájejte na tenké plátky, posypte nasekanými ořechy a poprašte skořicí.'],
+    steps: [
+      'Jablko omyjte, zbavte jádřince a nakrájejte na tenké měsíčky.',
+      'Posypte nahrubo nasekanými vlašskými ořechy, poprašte skořicí a špetkou mořské soli.',
+    ],
   },
   {
     id: 's-chickpea-avocado',
@@ -353,7 +357,7 @@ const BASE_RECIPES: Recipe[] = [
   },
   {
     id: 'm-chili',
-    name: 'Poctivé hovězí chilli con carne s cizrnou, čokoládou a rýží',
+    name: 'Poctivé hovězí chilli con carne s cizrnou a rýží',
     type: 'main',
     prepMinutes: 35,
     ingredients: [
@@ -364,13 +368,13 @@ const BASE_RECIPES: Recipe[] = [
       { key: 'cibule', grams: 50 },
       { key: 'ryze', grams: 70 },
     ],
-    seasoning: ['drcený římský kmín', 'uzená paprika', 'sušené oregáno', 'chilli paprička nebo vločky', 'čtvereček hořké čokolády (nebo špetka skořice)', 'bobkový list'],
+    seasoning: ['drcený římský kmín', 'uzená paprika', 'sušené oregáno', 'chilli paprička nebo vločky', 'špetka skořice nebo kakaa', 'bobkový list'],
     chefTip: 'Římský kmín a uzenou papriku orestujte přímo s masem ještě před zalitím rajčaty – uvolní se hluboká kouřová chuť.',
     steps: [
-      'Na suché pánvi osmahněte cibuli a hovězí maso, dokud se neodpaří voda a maso nezezlátne.',
+      'Na rozpálené pánvi osmahněte cibuli a hovězí mleté maso, dokud se neodpaří voda a maso nezezlátne.',
       'Přisypte římský kmín, uzenou papriku, chilli, oregáno a 1 minutu míchejte, dokud koření nezavoní.',
       'Přidejte nakrájenou papriku, pasírovaná rajčata, cizrnu, bobkový list, osolte a duste 20 minut pod pokličkou.',
-      'Na závěr vmíchejte špetku skořice pro hloubku a podávejte s basmati rýží.',
+      'Na závěr vmíchejte špetku skořice pro hloubku chuti a podávejte s uvařenou basmati rýží.',
     ],
   },
   {
@@ -382,14 +386,14 @@ const BASE_RECIPES: Recipe[] = [
       { key: 'losos', grams: 150 },
       { key: 'brambory', grams: 250 },
       { key: 'fazolky', grams: 150 },
-      { key: 'olivovy_olej', grams: 5 },
+      { key: 'maslo', grams: 10 },
     ],
     seasoning: ['čerstvý kopr nebo petrželka', 'citronová kůra a šťáva', 'čerstvě drcený růžový nebo černý pepř', 'vločková mořská sůl'],
     chefTip: 'Lososa položte kůží dolů na rozpálenou pánev a 80 % času pečte z této strany – kůže bude křupavá a maso jemné.',
     steps: [
       'Brambory uvařte ve slupce v osolené vodě s kmínem doměkka (20 min).',
       'Fazolky povařte 4 minuty ve vroucí vodě a ihned propláchněte studenou vodou (zůstanou jasně zelené a křupavé).',
-      'Filet lososa osolte a opečte na oleji (cca 4 minuty kůží dolů, 1 minutu z druhé strany). Zakápněte citronem a posypte bylinkami.',
+      'Filet lososa osolte, opečte na pánvi (cca 4 minuty kůží dolů, 1 minutu z druhé strany), na závěr zjemněte rozpuštěným máslem s citronovou šťávou a posypte bylinkami.',
     ],
   },
   {
@@ -451,7 +455,7 @@ const BASE_RECIPES: Recipe[] = [
       'Těstoviny uvařte v osolené vodě al dente. Před slitím odeberte 2 lžíce vody z těstovin.',
       'Kuřecí maso nakrájejte na kostky, osolte, opepřete a opečte na suché pánvi dozlatova.',
       'Přidejte rozkrojená rajčata a nechte 1 minutu prohřát.',
-      'Vmíchejte slití těstoviny, pesto a lžíci škrobové vody, dochuťte citronovou šťávou a čerstvým pepřem.',
+      'Vmíchejte slité těstoviny, pesto a lžíci škrobové vody, dochuťte citronovou šťávou a čerstvým pepřem.',
     ],
   },
   {
@@ -528,6 +532,7 @@ const BASE_RECIPES: Recipe[] = [
       { key: 'spenat', grams: 80 },
       { key: 'koriandr', grams: 5 },
       { key: 'ryze', grams: 50 },
+      { key: 'olivovy_olej', grams: 6 },
     ],
     seasoning: ['garam masala nebo kari koření', 'mletá kurkuma', 'drcený římský kmín', 'čerstvý strouhaný zázvor', 'limetková šťáva', 'sůl'],
     chefTip: 'Koření (kari, kurkumu a římský kmín) orestujte na cibuli nasucho 30 sekund – uvolní aromatické silice.',
@@ -601,7 +606,7 @@ const BASE_RECIPES: Recipe[] = [
   },
   {
     id: 'm-burger-bowl',
-    name: 'Americký burger bowl s hovězím masem, pečenými bramborami, čedarem a eidamem',
+    name: 'Americký burger bowl s hovězím masem, pečenými bramborami a sýrem',
     type: 'main',
     prepMinutes: 30,
     ingredients: [
@@ -609,7 +614,7 @@ const BASE_RECIPES: Recipe[] = [
       { key: 'brambory', grams: 200 },
       { key: 'rajcata', grams: 100 },
       { key: 'okurka', grams: 80 },
-      { key: 'eidam', grams: 20 },
+      { key: 'eidam', grams: 25 },
     ],
     seasoning: ['uzená paprika', 'sušený česnek a cibule', 'dijonská hořčice', 'čerstvě mletý pepř', 'mořská sůl'],
     chefTip: 'Mleté maso při opékání neustále nerozmělňujte – nechte ho na jedné straně 3 minuty bez hnutí zkaramelizovat pro chuť pravého burgeru.',
@@ -650,6 +655,7 @@ const BASE_RECIPES: Recipe[] = [
       { key: 'paprika', grams: 100 },
       { key: 'cibule', grams: 50 },
       { key: 'chleb', grams: 60 },
+      { key: 'olivovy_olej', grams: 6 },
     ],
     seasoning: ['mletý římský kmín', 'sladká i pálivá uzená paprika', 'stroužek česneku', 'čerstvá petrželka nebo koriandr', 'čerstvě mletý pepř', 'mořská sůl'],
     chefTip: 'Vejce vařte na mírném ohni pod pokličkou přesně tolik, aby bílek ztuhl, ale žloutek zůstal krásně tekutý pro namáčení chleba.',
@@ -710,7 +716,7 @@ const BASE_RECIPES: Recipe[] = [
     type: 'main',
     prepMinutes: 25,
     ingredients: [
-      { key: 'tofu', grams: 180 },
+      { key: 'uzene_tofu', grams: 180 },
       { key: 'quinoa', grams: 75 },
       { key: 'cuketa', grams: 150 },
       { key: 'paprika', grams: 100 },
@@ -718,10 +724,10 @@ const BASE_RECIPES: Recipe[] = [
       { key: 'olivovy_olej', grams: 10 },
     ],
     seasoning: ['uzená paprika', 'sušený tymián', 'stroužek česneku', 'kapka citronové šťávy', 'čerstvě mletý pepř'],
-    chefTip: 'Tofu po nakrájení naložte na 5 minut do sójovky a uzené papriky – nasákne kouřovou slanou chuť.',
+    chefTip: 'Uzené tofu po nakrájení krátce promíchejte se sójovkou a uzenou paprikou – získá ještě výraznější kůrku.',
     steps: [
       'Quinou propláchněte horkou vodou a uvařte v osolené vodě (15 minut).',
-      'Tofu nakrájejte na kostky, promíchejte se sójovou omáčkou a uzenou paprikou a zprudka opečte na oleji dokřupava.',
+      'Uzené tofu nakrájejte na kostky, promíchejte se sójovou omáčkou a uzenou paprikou a zprudka opečte na oleji dokřupava.',
       'Přidejte nakrájenou cuketu a papriku, orestujte doměkka, zakápněte citronem a podávejte s quinoou.',
     ],
   },
@@ -911,7 +917,7 @@ const BASE_RECIPES: Recipe[] = [
     steps: [
       'Brambory oloupejte, nakrájejte a uvařte doměkka v osolené vodě; poté je rozmačkejte s teplým mlékem a špetkou muškátového oříšku.',
       'Cuketu nastrouhejte nahrubo, vymačkejte přebytečnou šťávu a smíchejte ji s vejcem, strouhaným eidamem, mletými vločkami, česnekem a majoránkou.',
-      'Z těsta vytvarujte placičky a opékejte na potřené pánvi z obou stran dozlatova; servírujte s bramborovou kaší.',
+      'Z těsta vytvarujte placičky a opékejte na olivovým olejem potřené pánvi z obou stran dozlatova; servírujte s bramborovou kaší.',
     ],
   },
   {
@@ -952,7 +958,7 @@ const BASE_RECIPES: Recipe[] = [
     chefTip: 'Brambory i růžičky brokolice nejprve 6 minut předvařte – v troubě pak krásně změknou během pouhých 15 minut zapékání (~555 kcal, 31,1 g B).',
     steps: [
       'Plátky brambor předvařte 6 minut v osolené vodě, na poslední 2 minuty přidejte růžičky brokolice a poté vše sceďte.',
-      'Zeleninu naskládejte do lehce vymazané zapékací misky a přelijte vejcem rozšlehaným v mléce s česnekem, tymiánem, muškátovým oříškem, solí a pepřem.',
+      'Zeleninu naskládejte do zapékací misky vymazané olivovým olejem a přelijte vejcem rozšlehaným v mléce s česnekem, tymiánem, muškátovým oříškem, solí a pepřem.',
       'Navrch posypte strouhaným eidamem a pečte při 190 °C přibližně 15–18 minut dozlatova.',
     ],
   },

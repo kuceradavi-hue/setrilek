@@ -962,4 +962,128 @@ describe('nákupní seznam & prompt', () => {
     const veganSwapped = swapMeal(veganHighPlan, 1, 'dinner', veganHighProf, SEED_DEALS, 123);
     expect(Math.abs(veganSwapped.days[0].totals.kcal - 3400) / 3400).toBeLessThanOrEqual(0.1);
   });
+
+  it('kulinářská konzistence všech 132 receptů: žádné „na másle“ bez másla, žádný sýr ve sladkém a každá surovina je v postupu', () => {
+    const keyStemRe: Record<string, RegExp> = {
+      kureci_prsa: /kuřec|prsa|maso/i,
+      kureci_stehna: /kuřec|stehn|maso/i,
+      kruti_prsa: /krůt|maso/i,
+      hovezi_mlete: /hověz|mlet|maso/i,
+      mlete_mix: /mlet|maso/i,
+      veprova_panenka: /panenk|vepř|maso/i,
+      veprova_kyta: /vepř|kýt|maso/i,
+      veprova_krkovice: /krkovic|vepř|maso/i,
+      sunka: /šunk/i,
+      losos: /losos|ryb|filet/i,
+      treska: /tresk|ryb|filet/i,
+      krevety: /krevet/i,
+      tunak: /tuňák/i,
+      vejce: /vejc|vajíč|žlout|bílk/i,
+      tvaroh: /tvaroh/i,
+      tvaroh_light: /tvaroh/i,
+      skyr: /skyr|jogurt/i,
+      cottage: /cottage/i,
+      eidam: /eidam|sýr/i,
+      balkansky_syr: /balkán|feta|sýr/i,
+      mleko: /mlék|mléc/i,
+      maslo: /másl/i,
+      tofu: /tofu/i,
+      uzene_tofu: /tofu/i,
+      sojove_mleko: /sójov|mlék|nápoj/i,
+      chleb: /chléb|chleb|pečiv|toast|toust/i,
+      tortilla: /tortill|wrap|quesadill/i,
+      brambory: /brambor/i,
+      batata: /batát/i,
+      brokolice: /brokolic/i,
+      paprika: /paprik|zelenin/i,
+      rajcata: /rajč|zelenin/i,
+      okurka: /okurk|salát|zelenin/i,
+      spenat: /špenát/i,
+      cuketa: /cuket|zelenin/i,
+      zampiony: /žampion|houb/i,
+      cibule: /cibul/i,
+      cesnek: /česnek/i,
+      mrkev: /mrkev|mrkv|zelenin/i,
+      hrasek: /hráš/i,
+      fazolky: /fazolk|lusk/i,
+      koriandr: /koriandr|bylink/i,
+      banan: /banán|ovoc/i,
+      jablko: /jablk|jableč|ovoc/i,
+      boruvky: /borůvk|lesní.*ovoc|ovoc/i,
+      avokado: /avokád/i,
+      ryze: /rýž/i,
+      testoviny: /těstovin|špaget|penne/i,
+      celozrnne_testoviny: /těstovin|špaget|penne/i,
+      ryzove_nudle: /nudl/i,
+      vlocky: /vločk|ovesn/i,
+      kuskus: /kuskus/i,
+      quinoa: /quino/i,
+      bulgur: /bulgur/i,
+      cocka: /čočk/i,
+      cizrna: /cizrn|hummus/i,
+      fazole_cervene: /fazol/i,
+      kukurice: /kukuřic/i,
+      susena_rajcata: /sušen.*rajč|rajč/i,
+      rajcata_pasirovana: /pasírovan|rajč/i,
+      olivovy_olej: /olej|opeč|orestuj|osmah|zálivk/i,
+      arasidove_maslo: /arašídov|másl|krém/i,
+      vlasske_orechy: /ořech/i,
+      chia_seminka: /chia|semínk/i,
+      med: /med/i,
+      kokosove_mleko: /kokosov/i,
+      sojova_omacka: /sójov/i,
+      pesto: /pest/i,
+    };
+
+    const sweetRe = /kaše|lívanc|palačink|bábovk|chlebíč|pudink|šulánk|mákem|banánovo-ovesn/i;
+    const savoryBannedInSweet = new Set([
+      'eidam',
+      'balkansky_syr',
+      'sunka',
+      'cesnek',
+      'cibule',
+      'sojova_omacka',
+      'pesto',
+      'tunak',
+    ]);
+
+    for (const r of RECIPES) {
+      const keys = new Set(r.ingredients.map((i) => i.key));
+      const stepsJoined = r.steps.join(' ');
+      const seasoningJoined = (r.seasoning ?? []).join(', ');
+
+      // 1. Žádné „na másle / máslovými“ bez másla a žádné „s kokosovým mlékem“ s kravským mlékem
+      if (/(?<!arašídov[éým]\s)\b(na másle|citronovém másle|máslovými)\b/i.test(r.name)) {
+        expect(keys.has('maslo'), `${r.id}: ${r.name}`).toBe(true);
+      }
+      if (/kokosovým mlékem/i.test(r.name)) {
+        expect(keys.has('kokosove_mleko'), `${r.id}: ${r.name}`).toBe(true);
+      }
+      if (/uzené tofu/i.test(r.name)) {
+        expect(keys.has('uzene_tofu'), `${r.id}: ${r.name}`).toBe(true);
+      }
+
+      // 2. Sladké recepty nesmí obsahovat eidam/šunku/česnek ani pepř
+      if (sweetRe.test(r.name)) {
+        for (const k of keys) {
+          expect(savoryBannedInSweet.has(k), `${r.id} (${r.name}) obsahuje slanou surovinu ${k}`).toBe(false);
+        }
+        expect(seasoningJoined, `${r.id} slané koření ve sladkém`).not.toMatch(/pepř|česnek|bylinky dle chuti/i);
+      }
+
+      // 3. Postupy mají aspoň 2 smysluplné kroky bez OCR zbytků, azbuky nebo zástupného textu
+      expect(r.steps.length, `${r.id} má příliš málo kroků`).toBeGreaterThanOrEqual(2);
+      expect(stepsJoined, r.id).not.toMatch(/[\u0400-\u04FF]|orgánem|la vínace|přes nos|Připravte suroviny podle gramáží/i);
+      for (const step of r.steps) {
+        expect(step.length, `${r.id} příliš krátký krok`).toBeGreaterThanOrEqual(15);
+        expect(step.length, `${r.id} stěna textu v kroku`).toBeLessThanOrEqual(260);
+      }
+
+      // 4. Každá surovina receptu musí být reálně použita v postupu
+      for (const ing of r.ingredients) {
+        const stem = keyStemRe[ing.key];
+        expect(stem?.test(stepsJoined), `${r.id} (${r.name}) v postupu nepoužívá surovinu ${ing.key}`).toBe(true);
+      }
+    }
+  });
 });
