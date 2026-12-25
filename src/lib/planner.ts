@@ -19,6 +19,7 @@ import {
   SLOT_CONFIG,
   SLOT_LABEL,
   computeTargets,
+  normalizeMacroSplit,
   resolveCookingMode,
   resolveMealPrepDays,
   resolveMealPrepSlots,
@@ -107,10 +108,10 @@ export function buildDealIndex(deals: Deal[], stores?: string[]): Map<string, De
             unitLabel: '2 kg',
           }
         : rawDeal;
-    // Ochrana proti „falešným akcím“ (> 115 % běžné ceny) i podezřele zkreslené gramáži (< 25 % běžné ceny)
+    // Ochrana proti „falešným akcím“ (> 100 % běžné ceny, které by jídlo zdražily) i zkreslené gramáži (< 25 % běžné ceny)
     if (dbItem.pricePerKg > 0) {
       const dealPerKg = (d.price / d.packGrams) * 1000;
-      if (dealPerKg > dbItem.pricePerKg * 1.15 || dealPerKg < dbItem.pricePerKg * 0.25) {
+      if (dealPerKg > dbItem.pricePerKg || dealPerKg < dbItem.pricePerKg * 0.25) {
         continue;
       }
     }
@@ -227,6 +228,19 @@ export function getPackagedSnap(key: string, grams: number): SnapResult | null {
   return null;
 }
 
+const PACKAGED_STEPS: Record<string, { minSnap: number; steps: number[] }> = {
+  tvaroh: { minSnap: 45, steps: [125, 250, 500] },
+  tvaroh_light: { minSnap: 45, steps: [125, 250, 500] },
+  cottage: { minSnap: 40, steps: [90, 180, 360] },
+  tofu: { minSnap: 40, steps: [90, 180, 360] },
+  uzene_tofu: { minSnap: 40, steps: [90, 180, 360] },
+  tunak: { minSnap: 50, steps: [130, 260] },
+};
+
+function isPackagedSnapKey(key: string): boolean {
+  return key in PACKAGED_STEPS;
+}
+
 export function roundGrams(key: string, grams: number): number {
   const snap = getPackagedSnap(key, grams);
   if (snap) return snap.grams;
@@ -238,10 +252,11 @@ export function roundGrams(key: string, grams: number): number {
     }
     const half = ing.pieceGrams / 2;
     const halfSteps = Math.max(1, Math.round(grams / half));
-    return Math.round((halfSteps * half));
+    return Math.round(halfSteps * half);
   }
-  if (grams < 20) return Math.max(1, Math.round(grams));
-  return Math.round(grams / 5) * 5;
+  const rounded = grams < 20 ? Math.max(1, Math.round(grams)) : Math.round(grams / 5) * 5;
+  const postSnap = getPackagedSnap(key, rounded);
+  return postSnap ? postSnap.grams : rounded;
 }
 
 export function displayAmount(key: string, grams: number): string {
@@ -258,6 +273,43 @@ export function displayAmount(key: string, grams: number): string {
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+const STRICT_LUXURY_CAP_KEYS = new Set([
+  'sunka',
+  'tunak',
+  'losos',
+  'krevety',
+  'treska',
+  'eidam',
+  'spenat',
+  'boruvky',
+]);
+
+function computeCapMultiplier(mealsPerDay: number, targetKcal: number): number {
+  if (mealsPerDay === 1) return Math.max(3.6, targetKcal / 420);
+  if (mealsPerDay === 2) return Math.max(1.8, (targetKcal * 0.55) / 480);
+  const refKcal = mealsPerDay === 3 ? 2100 : mealsPerDay === 4 ? 2450 : 2700;
+  return targetKcal > refKcal ? Math.min(2.2, targetKcal / refKcal) : 1;
+}
+
+function effectiveMaxCap(key: string, rawMax: number, capMultiplier: number, keepStrictLuxury = true): number {
+  if (keepStrictLuxury && STRICT_LUXURY_CAP_KEYS.has(key)) return rawMax;
+  return Math.round(rawMax * capMultiplier);
+}
+
+function clampRespectingPackSnap(key: string, grams: number, minCap: number, maxCap: number): number {
+  const spec = PACKAGED_STEPS[key];
+  if (!spec) return clamp(grams, minCap, maxCap);
+  const clamped = clamp(grams, minCap, maxCap);
+  if (clamped < spec.minSnap) return clamped;
+  let chosen = spec.steps[0];
+  for (const step of spec.steps) {
+    if (step <= maxCap && step <= clamped) {
+      chosen = step;
+    }
+  }
+  return chosen;
+}
 
 /**
  * Striktní kulinářské stropy pro 1 osobu na 1 porci.
@@ -382,6 +434,7 @@ export function materializeMeal(
   isCookOnceChild?: boolean,
   isFavorite?: boolean,
   capMultiplier = 1,
+  keepStrictLuxury = true,
 ): PlannedMeal {
   const ingredients: PlannedIngredient[] = recipe.ingredients.map((ri) => {
     const dbItem = NUTRITION_DB[ri.key];
@@ -394,14 +447,15 @@ export function materializeMeal(
     // Zelenina, ovoce a pasírovaná rajčata drží přirozenou kulinářskou porci (škálují se jen při 1–2 jídlech denně)
     const effectiveFactor =
       role === 'veg' || ri.key === 'rajcata_pasirovana'
-        ? clamp(factor, 0.85, 1.15 * Math.min(2.2, capMultiplier))
+        ? clamp(factor, 0.85, 1.15 * Math.min(2.2, keepStrictLuxury ? 1 : capMultiplier))
         : factor;
 
     const targetGrams = ri.grams * effectiveFactor * specificScale;
     let grams = roundGrams(ri.key, targetGrams);
     const cap = PORTION_CAPS[ri.key];
     if (cap) {
-      grams = clamp(grams, cap.min, Math.round(cap.max * capMultiplier));
+      const maxCap = effectiveMaxCap(ri.key, cap.max, capMultiplier, keepStrictLuxury);
+      grams = clampRespectingPackSnap(ri.key, grams, cap.min, maxCap);
     }
     const deal = dealIndex.get(ri.key);
     const pricePerKg = dbItem?.pricePerKg ?? 100;
@@ -563,14 +617,11 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
   const dealIndex = buildDealIndex(deals, profile.stores);
   const targets = computeTargets(profile);
   const slots = SLOT_CONFIG[profile.mealsPerDay] ?? SLOT_CONFIG[4];
-  const capMultiplier =
-    profile.mealsPerDay === 1
-      ? Math.max(3.6, targets.kcal / 420)
-      : profile.mealsPerDay === 2
-        ? Math.max(1.8, (targets.kcal * 0.55) / 480)
-        : 1;
-  const maxFactor = profile.mealsPerDay === 1 ? 8 : profile.mealsPerDay === 2 ? 5 : 3.2;
-  const targetPShare = profile.macros.protein / 100;
+  const keepStrictLuxury = profile.mealsPerDay >= 3;
+  const capMultiplier = computeCapMultiplier(profile.mealsPerDay, targets.kcal);
+  const maxFactor = profile.mealsPerDay === 1 ? 8 : profile.mealsPerDay === 2 ? 5 : 3.6;
+  const normMacros = normalizeMacroSplit(profile.macros);
+  const targetPShare = normMacros.protein / 100;
   const usage = new Map<string, number>();
   const weeklyIngredients = new Set<string>(homeSet);
   const openPackageQueue: { key: string; day: number }[] = [];
@@ -865,7 +916,19 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
               cost: 0,
             };
           }
-          return materializeMeal(fallbackRecipe, 1, slot, dealIndex, 1, 1, undefined, false, false, capMultiplier);
+          return materializeMeal(
+            fallbackRecipe,
+            1,
+            slot,
+            dealIndex,
+            1,
+            1,
+            undefined,
+            false,
+            false,
+            capMultiplier,
+            keepStrictLuxury,
+          );
         }
 
         let badge: string | undefined;
@@ -897,6 +960,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
           false,
           favSet.has(recipe.id) || !!recipe.isCustom,
           capMultiplier,
+          keepStrictLuxury,
         );
 
         if (prepBatchSize) {
@@ -967,17 +1031,21 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
           if (isFixedSlot(slots[mIdx].slot)) continue;
           const m = meals[mIdx];
           const ing = m.ingredients.find((candidate) => {
+            if (isPackagedSnapKey(candidate.key)) return false;
             const dbItem = NUTRITION_DB[candidate.key];
             if (!step.matches(dbItem)) return false;
             const rawCap = PORTION_CAPS[candidate.key] ?? step.fallbackCap;
-            const max = Math.round(rawCap.max * capMultiplier);
+            const max = effectiveMaxCap(candidate.key, rawCap.max, capMultiplier, keepStrictLuxury);
             return residual > 0 ? candidate.grams < max : candidate.grams > rawCap.min;
           });
           if (!ing) continue;
 
           const dbItem = NUTRITION_DB[ing.key]!;
           const rawCap = PORTION_CAPS[ing.key] ?? step.fallbackCap;
-          const cap = { min: rawCap.min, max: Math.round(rawCap.max * capMultiplier) };
+          const cap = {
+            min: rawCap.min,
+            max: effectiveMaxCap(ing.key, rawCap.max, capMultiplier, keepStrictLuxury),
+          };
           const kcalPerGram = (dbItem.per100.kcal || 100) / 100;
           const deltaGrams = Math.round(residual / kcalPerGram / 5) * 5;
           const newGrams = clamp(ing.grams + deltaGrams, cap.min, cap.max);
@@ -1124,9 +1192,22 @@ export function swapMeal(
   const nextRecipe = scoredCandidates[0].recipe;
   const isFav = favSet.has(nextRecipe.id) || !!nextRecipe.isCustom;
 
-  // Škálování na kalorie původního jídla
+  const mealsCount = day.meals.length || profile.mealsPerDay;
+  const keepStrictLuxury = mealsCount >= 3;
+  const capMultiplier = computeCapMultiplier(mealsCount, plan.targets.kcal);
+  const maxSwapFactor = mealsCount === 1 ? 8 : mealsCount === 2 ? 5 : 3.6;
+
+  const otherMealsKcal = day.meals.reduce((s, m, idx) => (idx === mealIndex ? s : s + m.nutrition.kcal), 0);
+  const neededForTarget = Math.max(120, plan.targets.kcal - otherMealsKcal);
+  const desiredKcal = clamp(
+    neededForTarget,
+    currentMeal.nutrition.kcal * 0.7,
+    Math.max(currentMeal.nutrition.kcal * 1.35, neededForTarget),
+  );
+
+  // Škálování na cílové kalorie slotu
   const baseKcal = recipeNutrition(nextRecipe).kcal;
-  let factor = clamp(currentMeal.nutrition.kcal / (baseKcal || 1), 0.4, 3.0);
+  let factor = clamp(desiredKcal / (baseKcal || 1), 0.25, maxSwapFactor);
 
   // Vyměněný chod už není původní Cook Once porcí
   let newMeal = materializeMeal(
@@ -1139,14 +1220,16 @@ export function swapMeal(
     undefined,
     false,
     isFav,
+    capMultiplier,
+    keepStrictLuxury,
   );
 
-  // Iterativní doladění faktoru na kalorie původního jídla
-  for (let iter = 0; iter < 4; iter++) {
+  // Iterativní doladění faktoru
+  for (let iter = 0; iter < 5; iter++) {
     if (newMeal.nutrition.kcal > 0) {
-      const g = currentMeal.nutrition.kcal / newMeal.nutrition.kcal;
-      if (Math.abs(g - 1) <= 0.03) break;
-      factor = clamp(factor * g, 0.25, 3.5);
+      const g = desiredKcal / newMeal.nutrition.kcal;
+      if (Math.abs(g - 1) <= 0.025) break;
+      factor = clamp(factor * g, 0.22, maxSwapFactor);
       newMeal = materializeMeal(
         nextRecipe,
         factor,
@@ -1157,22 +1240,26 @@ export function swapMeal(
         undefined,
         false,
         isFav,
+        capMultiplier,
+        keepStrictLuxury,
       );
     }
   }
 
-  // Jemné residual doladění pro spolehlivou toleranci ≤ 15-20 %
-  const residualKcal = currentMeal.nutrition.kcal - newMeal.nutrition.kcal;
-  if (Math.abs(residualKcal) > currentMeal.nutrition.kcal * 0.08) {
+  // Jemné residual doladění flexibilní nebalené suroviny
+  const residualKcal = desiredKcal - newMeal.nutrition.kcal;
+  if (Math.abs(residualKcal) > desiredKcal * 0.04) {
     const flexIng = newMeal.ingredients.find((i) => {
+      if (isPackagedSnapKey(i.key)) return false;
       const db = NUTRITION_DB[i.key];
       return db && db.per100.kcal >= 40 && !db.pieceGrams;
     });
     if (flexIng) {
       const db = NUTRITION_DB[flexIng.key]!;
-      const cap = PORTION_CAPS[flexIng.key] ?? { min: 20, max: 280 };
+      const rawCap = PORTION_CAPS[flexIng.key] ?? { min: 20, max: 280 };
+      const maxCap = effectiveMaxCap(flexIng.key, rawCap.max + 20, capMultiplier, keepStrictLuxury);
       const delta = Math.round(residualKcal / (db.per100.kcal / 100) / 5) * 5;
-      const newG = clamp(flexIng.grams + delta, cap.min, cap.max + 30);
+      const newG = clamp(flexIng.grams + delta, rawCap.min, maxCap);
       flexIng.grams = newG;
       flexIng.displayAmount = displayAmount(flexIng.key, newG);
       const pricePerGram = flexIng.deal ? flexIng.deal.price / flexIng.deal.packGrams : db.pricePerKg / 1000;
@@ -1190,8 +1277,47 @@ export function swapMeal(
 
   const updatedDays = plan.days.map((d, dIdx) => {
     if (dIdx === dayIndex) {
-      const newMeals = cloneCleanMeals(d.meals);
+      const newMeals = cloneCleanMeals(d.meals).map((m) => ({
+        ...m,
+        ingredients: m.ingredients.map((ing) => ({ ...ing })),
+      }));
       newMeals[mealIndex] = newMeal;
+
+      // Pokud celý den po výměně uhýbá > 5 % od denního cíle, doladíme přílohy v ostatních chodech dne
+      let dayKcalNow = sumNutrition(newMeals.map((m) => m.nutrition)).kcal;
+      for (let pass = 0; pass < 4 && Math.abs(plan.targets.kcal - dayKcalNow) > plan.targets.kcal * 0.04; pass++) {
+        const dayResidual = plan.targets.kcal - dayKcalNow;
+        let tuned = false;
+        for (const m of newMeals) {
+          const cand = m.ingredients.find((ing) => {
+            if (isPackagedSnapKey(ing.key)) return false;
+            const db = NUTRITION_DB[ing.key];
+            if (!db || db.pieceGrams || db.per100.kcal < 40) return false;
+            const rawCap = PORTION_CAPS[ing.key] ?? { min: 20, max: 280 };
+            const maxCap = effectiveMaxCap(ing.key, rawCap.max, capMultiplier, keepStrictLuxury);
+            return dayResidual > 0 ? ing.grams < maxCap : ing.grams > rawCap.min;
+          });
+          if (!cand) continue;
+          const db = NUTRITION_DB[cand.key]!;
+          const rawCap = PORTION_CAPS[cand.key] ?? { min: 20, max: 280 };
+          const maxCap = effectiveMaxCap(cand.key, rawCap.max, capMultiplier, keepStrictLuxury);
+          const delta = Math.round(dayResidual / (db.per100.kcal / 100) / 5) * 5;
+          const nextG = clamp(cand.grams + delta, rawCap.min, maxCap);
+          if (nextG !== cand.grams) {
+            cand.grams = nextG;
+            cand.displayAmount = displayAmount(cand.key, nextG);
+            const ppg = cand.deal ? cand.deal.price / cand.deal.packGrams : db.pricePerKg / 1000;
+            cand.cost = Math.round(nextG * ppg * 100) / 100;
+            m.nutrition = roundNutrition(sumNutrition(m.ingredients.map((i) => nutritionFor(i.key, i.grams))));
+            m.cost = Math.round(m.ingredients.reduce((s, i) => s + i.cost, 0) * 100) / 100;
+            tuned = true;
+            break;
+          }
+        }
+        if (!tuned) break;
+        dayKcalNow = sumNutrition(newMeals.map((m) => m.nutrition)).kcal;
+      }
+
       const totals = roundNutrition(sumNutrition(newMeals.map((m) => m.nutrition)));
       const cost = Math.round(newMeals.reduce((s, m) => s + m.cost, 0) * 100) / 100;
       return { ...d, meals: newMeals, totals, cost };
@@ -1216,30 +1342,80 @@ export function swapMeal(
         ),
       };
     }
-    if (
-      currentMeal.mealPrepDayIndex === 1 &&
-      currentMeal.mealPrepBatchSize &&
-      currentMeal.mealPrepBatchSize > 1 &&
-      dIdx > dayIndex &&
-      dIdx < dayIndex + currentMeal.mealPrepBatchSize
-    ) {
-      return {
-        ...d,
-        meals: cloneCleanMeals(d.meals).map((m) =>
-          m.slot === slot && m.mealPrepStartDayName === currentMeal.mealPrepStartDayName
-            ? {
-                ...m,
-                zeroWasteBadge: undefined,
-                mealPrepBatchSize: undefined,
-                mealPrepDayIndex: undefined,
-                mealPrepStartDayName: undefined,
-              }
-            : m,
-        ),
-      };
-    }
     return { ...d, meals: cloneCleanMeals(d.meals) };
   });
+
+  // Přepočet krabičkové várky (Meal Prep), pokud byl vyměněn 1. den NEBO některý z navazujících krabičkových dnů
+  if (
+    currentMeal.mealPrepBatchSize &&
+    currentMeal.mealPrepBatchSize > 1 &&
+    currentMeal.mealPrepStartDayName
+  ) {
+    const startName = currentMeal.mealPrepStartDayName;
+    const origBatchSize = currentMeal.mealPrepBatchSize;
+    const anchorIdx = Math.max(0, dayIndex - ((currentMeal.mealPrepDayIndex ?? 1) - 1));
+    const endIdx = Math.min(updatedDays.length - 1, anchorIdx + origBatchSize - 1);
+
+    if (dayIndex === anchorIdx) {
+      // Vyměněn den vaření (1. den várky) -> zrušíme osiřelé štítky krabiček v navazujících dnech bloku
+      for (let dIdx = anchorIdx + 1; dIdx <= endIdx; dIdx++) {
+        updatedDays[dIdx] = {
+          ...updatedDays[dIdx],
+          meals: updatedDays[dIdx].meals.map((m) =>
+            m.slot === slot && m.mealPrepStartDayName === startName
+              ? {
+                  ...m,
+                  zeroWasteBadge: undefined,
+                  mealPrepBatchSize: undefined,
+                  mealPrepDayIndex: undefined,
+                  mealPrepStartDayName: undefined,
+                }
+              : m,
+          ),
+        };
+      }
+    } else {
+      // Vyměněna některá z navazujících krabiček -> aktualizujeme počet porcí u zbývajících dnů várky
+      const survivorIndices: number[] = [];
+      for (let dIdx = anchorIdx; dIdx <= endIdx; dIdx++) {
+        if (dIdx === dayIndex) continue;
+        const m = updatedDays[dIdx].meals.find((x) => x.slot === slot);
+        if (m && m.recipeId === currentMeal.recipeId && m.mealPrepStartDayName === startName) {
+          survivorIndices.push(dIdx);
+        }
+      }
+      const newN = survivorIndices.length;
+      survivorIndices.forEach((dIdx, pos) => {
+        updatedDays[dIdx] = {
+          ...updatedDays[dIdx],
+          meals: updatedDays[dIdx].meals.map((m) => {
+            if (m.slot !== slot) return m;
+            if (newN <= 1) {
+              return {
+                ...m,
+                mealPrepBatchSize: 1,
+                mealPrepDayIndex: 1,
+                mealPrepStartDayName: undefined,
+                zeroWasteBadge: 'Čerstvé · 1 porce (samostatný den)',
+              };
+            }
+            const unit = newN < 5 ? 'porce' : 'porcí';
+            const badge =
+              pos === 0
+                ? `Příprava várky (${newN} ${unit} do krabiček)`
+                : `Krabička ${startName} (${pos + 1}/${newN})`;
+            return {
+              ...m,
+              mealPrepBatchSize: newN,
+              mealPrepDayIndex: pos + 1,
+              mealPrepStartDayName: startName,
+              zeroWasteBadge: badge,
+            };
+          }),
+        };
+      });
+    }
+  }
 
   // Znovu spočítáme křížové štítky na čerstvé kopii
   applyZeroWasteBadges(updatedDays, profile.cookOnceEatTwice);

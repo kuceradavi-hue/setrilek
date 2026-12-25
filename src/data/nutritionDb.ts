@@ -123,7 +123,7 @@ export const NUTRITION_DB_LIST: NutritionItem[] = [
   item('mleko', 'Mléko polotučné', [47, 3.4, 4.8, 1.5], 20, 'dairy', 'protein_source', 1000, ['laktóza', 'mléčné'], ['mléko', 'trvanlivé mléko']),
   item('maslo', 'Máslo', [740, 0.7, 0.6, 82], 280, 'dairy', 'fat_source', 250, ['laktóza', 'mléčné'], ['máslo', 'čerstvé máslo'], undefined, true),
   item('tofu', 'Tofu natural', [125, 13, 2, 7], 166, 'dairy', 'protein_source', 180, ['sója'], ['tofu']),
-  item('uzene_tofu', 'Tofu uzené', [145, 16, 2, 8], 175, 'dairy', 'protein_source', 180, ['sója'], ['uzené tofu', 'tofu uzené', 'tofu']),
+  item('uzene_tofu', 'Tofu uzené', [145, 16, 2, 8], 175, 'dairy', 'protein_source', 180, ['sója'], ['uzené tofu', 'tofu uzené']),
   item('sojove_mleko', 'Sójový nápoj neslazený', [33, 3.3, 1.2, 1.8], 30, 'dairy', 'protein_source', 1000, ['sója'], ['sójový nápoj', 'sójové mléko']),
 
   // ================= 🍞 PEČIVO =================
@@ -154,7 +154,7 @@ export const NUTRITION_DB_LIST: NutritionItem[] = [
   // ================= 🥫 TRVANLIVÉ POTRAVINY A SPÍŽ =================
   item('ryze', 'Rýže basmati', [350, 7.5, 78, 0.6], 70, 'pantry', 'carb_side', 1000, [], ['rýže', 'rýže jasmínová', 'rýže dlouhozrnná', 'rýže parboiled', 'basmati']),
   item('testoviny', 'Těstoviny semolinové', [355, 12, 72, 1.5], 50, 'pantry', 'carb_side', 500, ['lepek'], ['těstoviny', 'penne', 'špagety', 'fusilli']),
-  item('celozrnne_testoviny', 'Celozrnné těstoviny', [345, 13, 66, 2.5], 65, 'pantry', 'carb_side', 500, ['lepek'], ['celozrnné těstoviny', 'těstoviny']),
+  item('celozrnne_testoviny', 'Celozrnné těstoviny', [345, 13, 66, 2.5], 65, 'pantry', 'carb_side', 500, ['lepek'], ['celozrnné těstoviny', 'těstoviny celozrnné']),
   item('ryzove_nudle', 'Rýžové nudle', [355, 6, 81, 0.5], 140, 'pantry', 'carb_side', 250, [], ['rýžové nudle', 'nudle rýžové']),
   item('vlocky', 'Ovesné vločky', [370, 13, 60, 7], 56, 'pantry', 'carb_side', 500, ['lepek'], ['ovesné vločky', 'vločky ovesné', 'vločky jemné', 'vločky']),
   item('kuskus', 'Kuskus', [360, 12, 72, 1], 70, 'pantry', 'carb_side', 500, ['lepek'], ['kuskus']),

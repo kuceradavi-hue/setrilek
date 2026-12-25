@@ -8,7 +8,9 @@ import { DIET_CONFIG, QUICK_BLACKLIST, isBlacklisted, matchIngredient } from './
 import {
   buildDealIndex,
   generateMealPlan,
+  getPackagedSnap,
   isRecipeAllowed,
+  materializeMeal,
   recipeCostMetrics,
   recipeNutrition,
   recipeToPlannedMeal,
@@ -880,5 +882,84 @@ describe('nákupní seznam & prompt', () => {
         if (ing.key === 'boruvky') expect(ing.grams, r.id).toBeLessThanOrEqual(150);
       }
     }
+  });
+
+  it('diagnosing-bugs regrese: balené suroviny nelžou v gramáži, akce nezdražují nákup, makra sedí na 100 %, swapMeal drží počet krabiček a 3400 kcal vegan trefí cíl', () => {
+    // 1. Balené suroviny (tofu, tvaroh, cottage, tuňák) musí mít vždy shodné ing.grams a displayAmount (i po clampu a microTune)
+    const tofuRecipe = RECIPES.find((r) => r.id === 'b-tofu-scramble')!;
+    const scaledTofu = materializeMeal(tofuRecipe, 1.6, 'breakfast', new Map());
+    const tofuIng = scaledTofu.ingredients.find((i) => i.key === 'tofu')!;
+    expect(getPackagedSnap('tofu', tofuIng.grams)?.grams).toBe(tofuIng.grams);
+    expect(tofuIng.displayAmount).toContain(`${tofuIng.grams} g`);
+
+    const highMealPlan = generateMealPlan({ ...base, days: 2, dailyKcal: 3100, mealsPerDay: 5 }, SEED_DEALS, { seed: 85 });
+    for (const d of highMealPlan.days) {
+      for (const m of d.meals) {
+        for (const ing of m.ingredients) {
+          const snap = getPackagedSnap(ing.key, ing.grams);
+          if (snap) {
+            expect(ing.grams, `${m.recipeId} ${ing.key}: ${ing.displayAmount}`).toBe(snap.grams);
+          }
+        }
+      }
+    }
+
+    // 2. Žádná vítězná akce v buildDealIndex nesmí být dražší za kg než běžná cena v NUTRITION_DB a Znojmia/Granátové jablko se nespárují
+    expect(matchDealIngredientKey('Okurky Znojmia')).toBeUndefined();
+    expect(matchDealIngredientKey('Granátové jablko')).toBeUndefined();
+    expect(matchDealIngredientKey('Těstoviny Lasagne Billa')).toBeUndefined();
+    const liveIdx = buildDealIndex(SEED_DEALS);
+    for (const [key, deal] of liveIdx.entries()) {
+      const db = NUTRITION_DB[key];
+      const dealPerKg = (deal.price / deal.packGrams) * 1000;
+      expect(dealPerKg, `${key}: ${deal.name}`).toBeLessThanOrEqual(db.pricePerKg);
+    }
+
+    // 3. Nenormalizovaná makra (součet != 100 %) se normalizují tak, aby 4P + 4S + 9T odpovídalo dailyKcal
+    const dirtyProf = sanitizeStoredProfile({
+      ...base,
+      days: 1,
+      dailyKcal: 2000,
+      macros: { protein: 40, carbs: 50, fat: 30 },
+    });
+    expect(dirtyProf.macros.protein + dirtyProf.macros.carbs + dirtyProf.macros.fat).toBe(100);
+    const normPlan = generateMealPlan(dirtyProf, SEED_DEALS, { seed: 1 });
+    const macroKcal = normPlan.targets.protein * 4 + normPlan.targets.carbs * 4 + normPlan.targets.fat * 9;
+    expect(Math.abs(macroKcal - 2000)).toBeLessThanOrEqual(40);
+
+    // 4. Výměna 2. dne v meal-prep krabičkách přepočítá počet porcí na 1. i 3. dni (žádné falešné „3 porce“, když se jí jen 2×)
+    const mpProf: UserProfile = {
+      ...base,
+      days: 3,
+      cookingMode: 'meal-prep',
+      mealPrepDays: 3,
+      mealPrepSlots: ['lunch'],
+    };
+    const mpPlan = generateMealPlan(mpProf, SEED_DEALS, { seed: 1 });
+    const mpSwapped = swapMeal(mpPlan, 2, 'lunch', mpProf, SEED_DEALS, 99);
+    const d1Lunch = mpSwapped.days[0].meals.find((m) => m.slot === 'lunch')!;
+    const d2Lunch = mpSwapped.days[1].meals.find((m) => m.slot === 'lunch')!;
+    const d3Lunch = mpSwapped.days[2].meals.find((m) => m.slot === 'lunch')!;
+    expect(d1Lunch.mealPrepBatchSize).toBe(2);
+    expect(d1Lunch.zeroWasteBadge).toContain('2 porce');
+    expect(d2Lunch.mealPrepBatchSize).toBeUndefined();
+    expect(d3Lunch.mealPrepBatchSize).toBe(2);
+    expect(d3Lunch.mealPrepDayIndex).toBe(2);
+    expect(d3Lunch.zeroWasteBadge).toContain('(2/2)');
+
+    // 5. Vysokokalorický 3chodový vegan/vegetarián (3400 kcal) i po swapMeal drží toleranci ±10 %
+    const veganHighProf: UserProfile = {
+      ...base,
+      days: 2,
+      diet: 'vegan',
+      mealsPerDay: 3,
+      dailyKcal: 3400,
+    };
+    const veganHighPlan = generateMealPlan(veganHighProf, SEED_DEALS, { seed: 697 });
+    for (const d of veganHighPlan.days) {
+      expect(Math.abs(d.totals.kcal - 3400) / 3400).toBeLessThanOrEqual(0.1);
+    }
+    const veganSwapped = swapMeal(veganHighPlan, 1, 'dinner', veganHighProf, SEED_DEALS, 123);
+    expect(Math.abs(veganSwapped.days[0].totals.kcal - 3400) / 3400).toBeLessThanOrEqual(0.1);
   });
 });

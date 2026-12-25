@@ -97,9 +97,27 @@ export const SLOT_CONFIG: Record<MealsPerDay, { slot: MealSlot; share: number }[
   ],
 };
 
+export function normalizeMacroSplit(
+  macros: MacroSplit | undefined,
+  fallback: MacroSplit = GOAL_PRESETS.maintain.macros,
+): MacroSplit {
+  if (!macros || typeof macros !== 'object') return { ...fallback };
+  const p = Number.isFinite(macros.protein) ? Math.max(5, Math.min(80, Math.round(macros.protein))) : fallback.protein;
+  const c = Number.isFinite(macros.carbs) ? Math.max(5, Math.min(80, Math.round(macros.carbs))) : fallback.carbs;
+  const f = Number.isFinite(macros.fat) ? Math.max(5, Math.min(80, Math.round(macros.fat))) : fallback.fat;
+  const sum = p + c + f;
+  if (sum <= 0) return { ...fallback };
+  if (sum === 100) return { protein: p, carbs: c, fat: f };
+  const normP = Math.round((p / sum) * 100);
+  const normC = Math.round((c / sum) * 100);
+  const normF = 100 - normP - normC;
+  return { protein: normP, carbs: normC, fat: normF };
+}
+
 /** Denní cíle v gramech z kcal a procentuálního rozpadu. */
 export function computeTargets(profile: Pick<UserProfile, 'dailyKcal' | 'macros'>): Nutrition {
-  const { dailyKcal: kcal, macros } = profile;
+  const { dailyKcal: kcal } = profile;
+  const macros = normalizeMacroSplit(profile.macros);
   return {
     kcal,
     protein: Math.round((kcal * macros.protein) / 100 / 4),

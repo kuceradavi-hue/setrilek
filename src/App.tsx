@@ -14,7 +14,7 @@ import { cx } from './lib/format';
 import { haptic } from './lib/motion';
 import { formatDealsDateCs, getLatestDealsDate, sendDealsNotification } from './lib/notifications';
 import { generateMealPlan, swapMeal } from './lib/planner';
-import { ALL_STORES, DEFAULT_PROFILE } from './lib/presets';
+import { ALL_STORES, DEFAULT_PROFILE, normalizeMacroSplit } from './lib/presets';
 import {
   addCheckedLeftoversToStock,
   buildShoppingList,
@@ -67,12 +67,16 @@ const clampInt = (n: number, min: number, max: number, fallback: number): number
 
 /** Bezpečné oříznutí číselných mezí profilu načteného z localStorage. */
 export function sanitizeStoredProfile(p: UserProfile): UserProfile {
-  const meals = p.mealsPerDay === 3 || p.mealsPerDay === 4 || p.mealsPerDay === 5 ? p.mealsPerDay : DEFAULT_PROFILE.mealsPerDay;
+  const meals =
+    p.mealsPerDay === 1 || p.mealsPerDay === 2 || p.mealsPerDay === 3 || p.mealsPerDay === 4 || p.mealsPerDay === 5
+      ? p.mealsPerDay
+      : DEFAULT_PROFILE.mealsPerDay;
   return {
     ...p,
     days: clampInt(p.days, 1, 14, DEFAULT_PROFILE.days),
     persons: clampInt(p.persons, 1, 6, DEFAULT_PROFILE.persons),
     dailyKcal: clampInt(p.dailyKcal, 1200, 4500, DEFAULT_PROFILE.dailyKcal),
+    macros: normalizeMacroSplit(p.macros, DEFAULT_PROFILE.macros),
     mealsPerDay: meals,
     mealPrepDays:
       p.mealPrepDays !== undefined
