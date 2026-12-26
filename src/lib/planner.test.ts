@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { migrateLegacyDeals, sanitizeStoredProfile } from '../App';
+import kupiDealsRaw from '../data/kupiDeals.json';
 import { NUTRITION_DB } from '../data/nutritionDb';
 import { RECIPES } from '../data/recipes';
 import { SEED_DEALS, enrichLiveDeal, matchDealIngredientKey } from '../data/seedDeals';
@@ -1104,5 +1105,85 @@ describe('nákupní seznam & prompt', () => {
     const cheapestScore = cheapestShop.total + cheapest.days.reduce((s, d) => s + d.cost, 0) * 0.35;
     expect(cheapestScore).toBeLessThanOrEqual(singleScore + 0.01);
     expect(cheapest.issues.filter((i) => i.level === 'error')).toEqual([]);
+  });
+
+  it('swapMeal při opakované výměně uvnitř meal-prep várky správně přepočítá zbývající porce a nemutuje krabičky při dolaďování kalorií', () => {
+    const mpProfile: UserProfile = {
+      ...base,
+      days: 6,
+      cookingMode: 'meal-prep',
+      mealPrepDays: 3,
+      mealPrepSlots: ['lunch'],
+    };
+    const plan = generateMealPlan(mpProfile, SEED_DEALS, { seed: 42 });
+    const d1LunchBefore = plan.days[0].meals.find((m) => m.slot === 'lunch')!;
+    const d2LunchBefore = plan.days[1].meals.find((m) => m.slot === 'lunch')!;
+    const d3LunchBefore = plan.days[2].meals.find((m) => m.slot === 'lunch')!;
+    expect(d1LunchBefore.mealPrepBatchSize).toBe(3);
+    expect(d2LunchBefore.mealPrepBatchSize).toBe(3);
+    expect(d3LunchBefore.mealPrepBatchSize).toBe(3);
+
+    // 1. Výměna snídaně ve 2. dni nesmí přepsat gramáže krabičkového oběda
+    const afterBreakfastSwap = swapMeal(plan, 2, 'breakfast', mpProfile, SEED_DEALS, 77);
+    const d2LunchAfterBf = afterBreakfastSwap.days[1].meals.find((m) => m.slot === 'lunch')!;
+    expect(d2LunchAfterBf.ingredients.map((i) => [i.key, i.grams])).toEqual(
+      d2LunchBefore.ingredients.map((i) => [i.key, i.grams]),
+    );
+
+    // 2. První swap krabičky: vyměníme Den 2 -> zbyde Den 1 (1/2) a Den 3 (2/2)
+    const afterFirstLunchSwap = swapMeal(plan, 2, 'lunch', mpProfile, SEED_DEALS, 101);
+    expect(afterFirstLunchSwap.days[0].meals.find((m) => m.slot === 'lunch')?.mealPrepBatchSize).toBe(2);
+    expect(afterFirstLunchSwap.days[2].meals.find((m) => m.slot === 'lunch')?.mealPrepBatchSize).toBe(2);
+    expect(afterFirstLunchSwap.days[2].meals.find((m) => m.slot === 'lunch')?.mealPrepDayIndex).toBe(2);
+
+    // 3. Druhý navazující swap: vyměníme i Den 3 -> Den 1 musí spadnout na samostatnou 1 porci (ne zůstat na 2 porcích!)
+    const afterSecondLunchSwap = swapMeal(afterFirstLunchSwap, 3, 'lunch', mpProfile, SEED_DEALS, 202);
+    const d1LunchFinal = afterSecondLunchSwap.days[0].meals.find((m) => m.slot === 'lunch')!;
+    expect(d1LunchFinal.mealPrepBatchSize).toBe(1);
+    expect(d1LunchFinal.mealPrepDayIndex).toBe(1);
+    expect(d1LunchFinal.mealPrepStartDayName).toBeUndefined();
+  });
+
+  it('kupiDeals.json je v souladu s matchIngredient, česnek má 50 g/ks, bageta/jahody se nepárují a migrace v8+v9 deduplikuje', () => {
+    // 1. Zpřesněná synonyma: francouzská bageta != žitný chléb, jahody != mražené borůvky
+    expect(matchDealIngredientKey('Bageta francouzská')).toBeUndefined();
+    expect(matchDealIngredientKey('Jahody')).toBeUndefined();
+
+    // 2. Uložený kupiDeals.json nemá zastaralé ingredientKey ani 150 g pro 1 ks česneku
+    for (const d of kupiDealsRaw as Deal[]) {
+      expect(d.ingredientKey, `Nesoulad ingredientKey v kupiDeals.json pro ${d.store} ${d.name}`).toBe(
+        matchIngredient(d.name)?.key,
+      );
+      if (/česnek|cesnek/i.test(d.name) && /^1\s*ks$/i.test(d.unitLabel)) {
+        expect(d.packGrams, `${d.store} ${d.name}`).toBe(50);
+      }
+    }
+
+    // 3. migrateLegacyDeals přenese vlastní letáky z v8 i v9, deduplikuje stejné ID a oba staré klíče smaže
+    const store = new Map<string, string>();
+    const d1: Deal = {
+      id: 'up-shared',
+      store: 'Lidl',
+      name: 'Vlastní akce 1',
+      price: 49,
+      packGrams: 500,
+      unitLabel: '500 g',
+      nutritionCategory: 'bílkoviny',
+      source: 'upload',
+    };
+    const d2: Deal = { ...d1, id: 'up-v9-only', name: 'Vlastní akce 2' };
+    store.set('setrilek:deals:v8', JSON.stringify([d1]));
+    store.set('setrilek:deals:v9', JSON.stringify([d1, d2]));
+    const fakeStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    };
+    const migrated = migrateLegacyDeals(fakeStorage);
+    expect(migrated.filter((d) => d.id === 'up-shared')).toHaveLength(1);
+    expect(migrated.filter((d) => d.id === 'up-v9-only')).toHaveLength(1);
+    expect(store.has('setrilek:deals:v8')).toBe(false);
+    expect(store.has('setrilek:deals:v9')).toBe(false);
   });
 });

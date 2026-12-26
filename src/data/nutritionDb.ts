@@ -127,7 +127,7 @@ export const NUTRITION_DB_LIST: NutritionItem[] = [
   item('sojove_mleko', 'Sójový nápoj neslazený', [33, 3.3, 1.2, 1.8], 30, 'dairy', 'protein_source', 1000, ['sója'], ['sójový nápoj', 'sójové mléko']),
 
   // ================= 🍞 PEČIVO =================
-  item('chleb', 'Žitný chléb', [240, 8, 45, 2], 70, 'bakery', 'carb_side', 500, ['lepek'], ['chléb', 'žitný chléb', 'kváskový chléb', 'toustový chléb', 'celozrnný chléb', 'kaiserka cereální', 'kaiserka', 'bageta']),
+  item('chleb', 'Žitný chléb', [240, 8, 45, 2], 70, 'bakery', 'carb_side', 500, ['lepek'], ['chléb', 'žitný chléb', 'kváskový chléb', 'toustový chléb', 'celozrnný chléb', 'kaiserka cereální', 'kaiserka']),
   item('tortilla', 'Pšeničná tortilla', [310, 8, 52, 7.5], 120, 'bakery', 'carb_side', 350, ['lepek'], ['tortilla', 'tortilly', 'wrap'], 60),
 
   // ================= 🍏 OVOCE A ZELENINA =================
@@ -148,7 +148,7 @@ export const NUTRITION_DB_LIST: NutritionItem[] = [
   item('koriandr', 'Koriandr čerstvý', [23, 2.1, 3.7, 0.5], 600, 'veg', 'veg', 30, ['koriandr', 'bylinky'], ['koriandr']),
   item('banan', 'Banán', [89, 1.1, 23, 0.3], 32, 'veg', 'veg', 1000, [], ['banány', 'banán'], 120),
   item('jablko', 'Jablko', [52, 0.3, 14, 0.2], 35, 'veg', 'veg', 1000, [], ['jablka', 'jablko'], 150),
-  item('boruvky', 'Borůvky (mražené)', [57, 0.7, 14, 0.3], 230, 'veg', 'veg', 300, [], ['borůvky', 'lesní ovoce', 'jahody', 'maliny']),
+  item('boruvky', 'Borůvky (mražené)', [57, 0.7, 14, 0.3], 230, 'veg', 'veg', 300, [], ['borůvky', 'lesní ovoce']),
   item('avokado', 'Avokádo', [160, 2, 9, 15], 180, 'veg', 'fat_source', 170, [], ['avokádo'], 150),
 
   // ================= 🥫 TRVANLIVÉ POTRAVINY A SPÍŽ =================

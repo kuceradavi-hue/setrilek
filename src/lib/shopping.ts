@@ -67,7 +67,7 @@ export const CATEGORY_LABEL: Record<ShopCategory, string> = {
 };
 export const CATEGORY_ORDER: ShopCategory[] = ['maso', 'ryby', 'vejce', 'mlecne', 'lusteniny', 'prilohy', 'pecivo', 'zelenina', 'ovoce', 'tuky', 'ostatni'];
 
-const LIQUID_KEYS = new Set([
+export const LIQUID_KEYS = new Set([
   'mleko',
   'sojove_mleko',
   'olivovy_olej',

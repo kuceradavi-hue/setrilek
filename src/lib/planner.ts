@@ -588,6 +588,8 @@ export interface GenerateOptions {
   recipes?: Recipe[];
 }
 
+const DAY_GENITIVE = ['z pondělí', 'z úterý', 'ze středy', 'ze čtvrtka', 'z pátku', 'ze soboty', 'z neděle'];
+
 /**
  * Lokální (deterministický) generátor jídelníčku implementující 4 pilíře:
  *  1. Deterministická nutriční matematika & proporcionální škálování příloh a bílkovin (tolerance <= 5 %)
@@ -724,7 +726,6 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
     );
   };
 
-  const DAY_GENITIVE = ['z pondělí', 'z úterý', 'ze středy', 'ze čtvrtka', 'z pátku', 'ze soboty', 'z neděle'];
   const cookingMode = resolveCookingMode(profile);
   const mealPrepDays = resolveMealPrepDays(profile);
   const mealPrepSlotsSet = new Set<MealPrepSlot>(resolveMealPrepSlots(profile));
@@ -1295,12 +1296,25 @@ export function swapMeal(
       }));
       newMeals[mealIndex] = newMeal;
 
-      // Pokud celý den po výměně uhýbá > 5 % od denního cíle, doladíme přílohy v ostatních chodech dne
+      // Pokud celý den po výměně uhýbá > 4 % od denního cíle, doladíme přílohy v nefixovaných chodech dne
       let dayKcalNow = sumNutrition(newMeals.map((m) => m.nutrition)).kcal;
       for (let pass = 0; pass < 4 && Math.abs(plan.targets.kcal - dayKcalNow) > plan.targets.kcal * 0.04; pass++) {
         const dayResidual = plan.targets.kcal - dayKcalNow;
         let tuned = false;
-        for (const m of newMeals) {
+        // Preferujeme dolaďování právě vyměněného chodu, poté ostatních nesdílených chodů dne
+        const orderedMeals = [
+          newMeals[mealIndex],
+          ...newMeals.filter((_, idx) => idx !== mealIndex),
+        ];
+        for (const m of orderedMeals) {
+          // Nikdy neměň gramáž krabiček (Meal Prep) ani sdíleného Cook Once oběda, aby se nerozešly s ostatními dny
+          if (
+            m.isCookOnceChild ||
+            (m.mealPrepBatchSize && m.mealPrepBatchSize > 1) ||
+            m.zeroWasteBadge?.includes('Cook Once')
+          ) {
+            continue;
+          }
           const cand = m.ingredients.find((ing) => {
             if (isPackagedSnapKey(ing.key)) return false;
             const db = NUTRITION_DB[ing.key];
@@ -1364,9 +1378,16 @@ export function swapMeal(
     currentMeal.mealPrepStartDayName
   ) {
     const startName = currentMeal.mealPrepStartDayName;
-    const origBatchSize = currentMeal.mealPrepBatchSize;
-    const anchorIdx = Math.max(0, dayIndex - ((currentMeal.mealPrepDayIndex ?? 1) - 1));
-    const endIdx = Math.min(updatedDays.length - 1, anchorIdx + origBatchSize - 1);
+    // Najdeme skutečný původní den vaření (anchor) — nejbližší den <= dayIndex (max 4 dny zpět, protože mealPrepDays <= 5 < 7)
+    // se stejným jménem dne v genitivu. Funguje spolehlivě i po opakovaných výměnách uvnitř jedné várky.
+    let anchorIdx = Math.max(0, dayIndex - ((currentMeal.mealPrepDayIndex ?? 1) - 1));
+    for (let dIdx = dayIndex; dIdx >= Math.max(0, dayIndex - 4); dIdx--) {
+      if (DAY_GENITIVE[dIdx % 7] === startName) {
+        anchorIdx = dIdx;
+        break;
+      }
+    }
+    const endIdx = Math.min(updatedDays.length - 1, anchorIdx + 4);
 
     if (dayIndex === anchorIdx) {
       // Vyměněn den vaření (1. den várky) -> zrušíme osiřelé štítky krabiček v navazujících dnech bloku
@@ -1374,7 +1395,7 @@ export function swapMeal(
         updatedDays[dIdx] = {
           ...updatedDays[dIdx],
           meals: updatedDays[dIdx].meals.map((m) =>
-            m.slot === slot && m.mealPrepStartDayName === startName
+            m.slot === slot && m.recipeId === currentMeal.recipeId && m.mealPrepStartDayName === startName
               ? {
                   ...m,
                   zeroWasteBadge: undefined,

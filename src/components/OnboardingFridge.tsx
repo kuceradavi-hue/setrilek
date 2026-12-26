@@ -3,9 +3,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { NUTRITION_DB, NUTRITION_DB_LIST } from '../data/nutritionDb';
 import type { UserProfile } from '../types';
-import { normalize } from '../lib/blacklist';
+import { getEffectiveBlacklist, isBlacklisted, normalize } from '../lib/blacklist';
 import { cx } from '../lib/format';
 import { haptic } from '../lib/motion';
+import { LIQUID_KEYS } from '../lib/shopping';
 
 interface OnboardingFridgeProps {
   profile: UserProfile;
@@ -23,6 +24,11 @@ const FRIDGE_SHELF_KEYS = [
   'mlete_mix',
   'sunka',
   'cottage',
+  'tofu',
+  'uzene_tofu',
+  'sojove_mleko',
+  'spenat',
+  'avokado',
 ] as const;
 
 const PANTRY_SHELF_KEYS = [
@@ -34,6 +40,8 @@ const PANTRY_SHELF_KEYS = [
   'cesnek',
   'mrkev',
   'tunak',
+  'cizrna',
+  'cocka',
 ] as const;
 
 const ITEM_META: Record<string, { label: string; emoji: string }> = {
@@ -46,6 +54,11 @@ const ITEM_META: Record<string, { label: string; emoji: string }> = {
   mleko: { label: 'Mléko', emoji: '🥛' },
   eidam: { label: 'Eidam', emoji: '🧀' },
   cottage: { label: 'Cottage', emoji: '🫙' },
+  tofu: { label: 'Tofu', emoji: '🧊' },
+  uzene_tofu: { label: 'Uzené tofu', emoji: '🧈' },
+  sojove_mleko: { label: 'Sójový nápoj', emoji: '🥛' },
+  spenat: { label: 'Špenát', emoji: '🥬' },
+  avokado: { label: 'Avokádo', emoji: '🥑' },
   ryze: { label: 'Rýže', emoji: '🍚' },
   brambory: { label: 'Brambory', emoji: '🥔' },
   testoviny: { label: 'Těstoviny', emoji: '🍝' },
@@ -54,6 +67,8 @@ const ITEM_META: Record<string, { label: string; emoji: string }> = {
   cesnek: { label: 'Česnek', emoji: '🧄' },
   mrkev: { label: 'Mrkev', emoji: '🥕' },
   tunak: { label: 'Tuňák', emoji: '🐟' },
+  cizrna: { label: 'Cizrna', emoji: '🫘' },
+  cocka: { label: 'Čočka', emoji: '🥣' },
 };
 
 function getDefaultFridgeGrams(key: string): number {
@@ -75,7 +90,7 @@ function formatCompactStock(key: string, grams: number): string {
     const pcs = Math.max(1, Math.round(grams / db.pieceGrams));
     return `${pcs} ks`;
   }
-  if (key === 'mleko' || key === 'sojove_mleko' || key === 'olivovy_olej') {
+  if (LIQUID_KEYS.has(key)) {
     return grams >= 1000 ? `${(grams / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} l` : `${grams} ml`;
   }
   return grams >= 1000 ? `${(grams / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} kg` : `${grams} g`;
@@ -319,15 +334,37 @@ export function OnboardingFridge({ profile, onProfile, reduced }: OnboardingFrid
     setItemGrams(key, next <= 0 ? 0 : next);
   };
 
+  const effectiveBlacklist = useMemo(
+    () => getEffectiveBlacklist(profile.diet, profile.blacklist),
+    [profile.diet, profile.blacklist],
+  );
+
+  const visibleFridgeKeys = useMemo(() => {
+    const allowed = FRIDGE_SHELF_KEYS.filter((k) => {
+      const db = NUTRITION_DB[k];
+      return db && (homeKeys.includes(k) || !isBlacklisted(db, effectiveBlacklist));
+    });
+    return allowed.slice(0, 9);
+  }, [effectiveBlacklist, homeKeys]);
+
+  const visiblePantryKeys = useMemo(() => {
+    const allowed = PANTRY_SHELF_KEYS.filter((k) => {
+      const db = NUTRITION_DB[k];
+      return db && (homeKeys.includes(k) || !isBlacklisted(db, effectiveBlacklist));
+    });
+    return allowed.slice(0, 8);
+  }, [effectiveBlacklist, homeKeys]);
+
   const searchMatches = useMemo(() => {
     const q = normalize(query);
     if (!q) return [];
     return NUTRITION_DB_LIST.filter(
       (item) =>
         !homeKeys.includes(item.key) &&
+        !isBlacklisted(item, effectiveBlacklist) &&
         (normalize(item.name).includes(q) || item.synonyms.some((s) => normalize(s).includes(q))),
     ).slice(0, 6);
-  }, [query, homeKeys]);
+  }, [query, homeKeys, effectiveBlacklist]);
 
   const handleOpenFridge = () => {
     haptic(12);
@@ -391,6 +428,7 @@ export function OnboardingFridge({ profile, onProfile, reduced }: OnboardingFrid
               animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
               exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
               transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+              onPointerDown={(e) => e.stopPropagation()}
               className="relative overflow-hidden rounded-[28px] bg-gradient-to-b from-[#28543b] to-[#1b3b29] p-[6px] shadow-[0_18px_38px_-14px_rgba(20,42,30,0.32)]"
             >
               {/* Osvětlený vnitřek otevřené lednice */}
@@ -446,13 +484,14 @@ export function OnboardingFridge({ profile, onProfile, reduced }: OnboardingFrid
                       Horní police · Chlazené
                     </p>
                     <div className="flex flex-wrap gap-1.5">
-                      {FRIDGE_SHELF_KEYS.map((key) => {
+                      {visibleFridgeKeys.map((key) => {
                         const active = homeKeys.includes(key);
                         const meta = ITEM_META[key];
                         return (
                           <motion.button
                             key={key}
                             type="button"
+                            aria-pressed={active}
                             whileTap={reduced ? undefined : { scale: 0.92 }}
                             onClick={() => toggleItem(key)}
                             className={cx(
@@ -478,13 +517,14 @@ export function OnboardingFridge({ profile, onProfile, reduced }: OnboardingFrid
                       Šuplík · Zelenina a spíž
                     </p>
                     <div className="flex flex-wrap gap-1.5">
-                      {PANTRY_SHELF_KEYS.map((key) => {
+                      {visiblePantryKeys.map((key) => {
                         const active = homeKeys.includes(key);
                         const meta = ITEM_META[key];
                         return (
                           <motion.button
                             key={key}
                             type="button"
+                            aria-pressed={active}
                             whileTap={reduced ? undefined : { scale: 0.92 }}
                             onClick={() => toggleItem(key)}
                             className={cx(
@@ -514,6 +554,7 @@ export function OnboardingFridge({ profile, onProfile, reduced }: OnboardingFrid
                       type="text"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
+                      aria-label="Hledat surovinu do lednice"
                       placeholder="Přidat další (např. losos, tofu, špenát)…"
                       className="min-h-[38px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] py-1.5 pr-8 pl-8 text-xs text-[var(--text-main)] placeholder:text-[var(--text-faint)] outline-none focus:border-[var(--brand-500)]"
                     />
@@ -571,17 +612,17 @@ export function OnboardingFridge({ profile, onProfile, reduced }: OnboardingFrid
                                 type="button"
                                 onClick={() => stepAmount(key, -1)}
                                 aria-label={`Ubrat ${NUTRITION_DB[key]?.name}`}
-                                className="grid h-5 w-5 cursor-pointer place-items-center rounded-full bg-white/75 text-[var(--brand-700)] transition hover:bg-white"
+                                className="grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-[var(--bg-card)] text-[var(--brand-700)] ring-1 ring-[var(--border-hairline)] transition hover:bg-[var(--bg-elevated)] active:scale-95"
                               >
-                                <Minus className="h-2.5 w-2.5" />
+                                <Minus className="h-3 w-3" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => stepAmount(key, 1)}
                                 aria-label={`Přidat ${NUTRITION_DB[key]?.name}`}
-                                className="grid h-5 w-5 cursor-pointer place-items-center rounded-full bg-white/75 text-[var(--brand-700)] transition hover:bg-white"
+                                className="grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-[var(--bg-card)] text-[var(--brand-700)] ring-1 ring-[var(--border-hairline)] transition hover:bg-[var(--bg-elevated)] active:scale-95"
                               >
-                                <Plus className="h-2.5 w-2.5" />
+                                <Plus className="h-3 w-3" />
                               </button>
                             </div>
                           );

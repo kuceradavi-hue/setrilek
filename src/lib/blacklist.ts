@@ -129,11 +129,11 @@ function escapeRegExp(s: string): string {
 }
 
 /** Produkty z letáků, které nejsou základní suroviny (pečivo/sladkosti/uzeniny/hotovky). */
-const GLOBAL_DEAL_EXCLUSIONS =
+export const GLOBAL_DEAL_EXCLUSIONS =
   /(^|[^a-z0-9])(vanock\w*|mazanec|croissant|kolac\w*|susenk\w*|oplatk\w*|cokolad\w*|zmrzlin\w*|pudink\w*|dezert\w*|dort\w*|bucht\w*|tycink\w*|chips\w*|krupk\w*|pomazank\w*|bujon\w*|masox|dresink\w*|tatarsk\w*|majonez\w*|kecup\w*|horcic\w*|polevk\w*|pastik\w*|parek|parky|klobas\w*|salam\w*|vysocin\w*|polican|slanin\w*|skvark\w*|sadl\w*|margarin\w*|flora|rama|hera|perla|praci|avivaz|sampon)(?=$|[^a-z0-9])/;
 
 /** Specifická vyloučení pro konkrétní suroviny (např. kondenzované mléko ≠ mléko, čtvrtky s kostí ≠ vykostěná stehna). */
-const PER_KEY_DEAL_EXCLUSIONS: Record<string, RegExp> = {
+export const PER_KEY_DEAL_EXCLUSIONS: Record<string, RegExp> = {
   mleko: /(^|[^a-z0-9])(kondenzovan\w*|salko|pikao|piknik|susen\w*|kokosov\w*|sojov\w*|ovesn\w*|mandlov\w*|ryzov\w*|kakaov\w*|ochucen\w*|acidofiln\w*|kefir\w*)(?=$|[^a-z0-9])/,
   maslo: /(^|[^a-z0-9])(arasidov\w*|mandlov\w*|kakaov\w*|bambuck\w*|pomazankov\w*|peciv\w*|rohlik\w*|chleb\w*|baget\w*|toust\w*)(?=$|[^a-z0-9])/,
   kureci_stehna: /(^|[^a-z0-9])(ctvrtk\w*|s kosti)(?=$|[^a-z0-9])/,

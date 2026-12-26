@@ -30,7 +30,6 @@ export function PlanView({
   seed: _seed,
   isActive: _isActive = true,
   hidePantryStaples: _hidePantryStaples = false,
-  onRegenerate: _onRegenerate,
   onSwapMeal,
   onToggleFavorite,
   onTogglePin,
@@ -48,7 +47,6 @@ export function PlanView({
   seed: number;
   isActive?: boolean;
   hidePantryStaples?: boolean;
-  onRegenerate: () => void;
   onSwapMeal?: (dayNum: number, slot: MealSlot) => void;
   onToggleFavorite?: (recipeId: string) => void;
   onTogglePin?: (slot: MealSlot, recipeId: string) => void;
@@ -191,7 +189,7 @@ export function PlanView({
           </motion.div>
         )}
       </AnimatePresence>
-      {/* Čistá souhrnná týdenní karta s přímými akcemi PDF / Jiná varianta (bez nadpisu Jídelníček ze slev a bez Nejlepší 1 obchod) */}
+      {/* Čistá souhrnná týdenní karta s přechodem do profilu a nákupního seznamu */}
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3.5 py-2 sm:px-4">
           <button

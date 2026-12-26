@@ -1,6 +1,8 @@
 import { Bell, RotateCcw, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { Suspense, lazy, memo, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { NUTRITION_DB } from './data/nutritionDb';
+import { RECIPES } from './data/recipes';
 import { SEED_DEALS } from './data/seedDeals';
 import type { Deal, MealPlan, MealSlot, Recipe, UserProfile } from './types';
 import { BrandMark } from './components/DishMedallion';
@@ -10,6 +12,7 @@ import { PlanView } from './components/views/PlanView';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useTheme } from './hooks/useTheme';
 import { trackAppVisitOnce, trackEvent } from './lib/analytics';
+import { getEffectiveBlacklist, isBlacklisted } from './lib/blacklist';
 import { cx } from './lib/format';
 import { haptic } from './lib/motion';
 import { formatDealsDateCs, getLatestDealsDate, sendDealsNotification } from './lib/notifications';
@@ -139,8 +142,25 @@ export default function App() {
   const [dealsNotifyEnabled, setDealsNotifyEnabled] = useLocalStorage<boolean>('setrilek:deals_notify:v1', false);
   const [seenDealsDate, setSeenDealsDate] = useLocalStorage<string>('setrilek:seen_deals_date:v1', latestSeedDate);
   const [dealsUpdateBanner, setDealsUpdateBanner] = useState<{ date: string; count: number } | null>(null);
+  const [statusToast, setStatusToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [onboardingSeen, setOnboardingSeen] = useLocalStorage<boolean>('setrilek:onboarding_seen:v1', false);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => !onboardingSeen);
+
+  const showNotice = (msg: string) => {
+    setStatusToast(msg);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setStatusToast(null);
+    }, 3400);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!latestSeedDate) return;
@@ -288,48 +308,116 @@ export default function App() {
   );
   const prevStructureKeyRef = useRef(planStructureKey);
   const skipNextStructureEffectRef = useRef(false);
+  const pendingRegenAfterOnboardingRef = useRef(false);
   const generatingRef = useRef(false);
 
+  const profileRef = useRef(profile);
+  const planRef = useRef(plan);
+  const dealsRef = useRef(deals);
+  const seedRef = useRef(seed);
+  const hidePantryRef = useRef(hidePantryStaples);
+  const checkedKeysRef = useRef(checkedKeys);
+  profileRef.current = profile;
+  planRef.current = plan;
+  dealsRef.current = deals;
+  seedRef.current = seed;
+  hidePantryRef.current = hidePantryStaples;
+  checkedKeysRef.current = checkedKeys;
+
   useEffect(() => {
-    if (prevStructureKeyRef.current === planStructureKey) {
+    const structureChanged = prevStructureKeyRef.current !== planStructureKey;
+    if (structureChanged) {
+      prevStructureKeyRef.current = planStructureKey;
+      if (skipNextStructureEffectRef.current) {
+        skipNextStructureEffectRef.current = false;
+        return;
+      }
+      if (showOnboarding) {
+        // Během průvodce (klikání na lednici, obchody, cíl) odkládáme 8× přepočet až na zavření onboardingu
+        pendingRegenAfterOnboardingRef.current = true;
+        return;
+      }
+    } else if (!showOnboarding && pendingRegenAfterOnboardingRef.current) {
+      pendingRegenAfterOnboardingRef.current = false;
+      setCheckedKeys([]);
+      setAppliedLeftoverKeys([]);
+      setBoughtOverrides({});
+      startTransition(() => {
+        setPlan(
+          generateCheapestMealPlan(profileRef.current, dealsRef.current, {
+            baseSeed: seedRef.current,
+            hidePantryStaples: hidePantryRef.current,
+          }),
+        );
+      });
+      return;
+    } else {
       return;
     }
-    prevStructureKeyRef.current = planStructureKey;
-    if (skipNextStructureEffectRef.current) {
-      skipNextStructureEffectRef.current = false;
-      return;
-    }
-    setCheckedKeys([]);
-    setAppliedLeftoverKeys([]);
-    setBoughtOverrides({});
-    startTransition(() => {
-      setPlan(generateCheapestMealPlan(profile, deals, { baseSeed: seed, hidePantryStaples }));
-    });
-  }, [planStructureKey]);
+
+    // Krátký debounce sloučí rychlé po sobě jdoucí kliky (např. lednice nebo obchody) do jednoho výpočtu
+    const timer = window.setTimeout(() => {
+      setCheckedKeys([]);
+      setAppliedLeftoverKeys([]);
+      setBoughtOverrides({});
+      startTransition(() => {
+        setPlan(
+          generateCheapestMealPlan(profileRef.current, dealsRef.current, {
+            baseSeed: seedRef.current,
+            hidePantryStaples: hidePantryRef.current,
+          }),
+        );
+      });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [planStructureKey, showOnboarding]);
 
   const updateProfile = (patch: Partial<UserProfile>) => {
     setProfile((prev) => ({ ...prev, ...patch }));
   };
 
   const handleToggleFavorite = (recipeId: string) => {
-    const curFavs = profile.favoriteRecipeIds ?? [];
+    const curProfile = profileRef.current;
+    const curFavs = curProfile.favoriteRecipeIds ?? [];
     const adding = !curFavs.includes(recipeId);
     const nextFavs = adding ? [...curFavs, recipeId] : curFavs.filter((id) => id !== recipeId);
-    const nextProfile: UserProfile = { ...profile, favoriteRecipeIds: nextFavs };
+    const nextProfile: UserProfile = { ...curProfile, favoriteRecipeIds: nextFavs };
+    profileRef.current = nextProfile;
     setProfile(nextProfile);
 
-    // Pokud uživatel přidal nové oblíbené jídlo (např. ze záložky Recepty), které ještě není v aktuálním plánu, rovnou ho zapracujeme
-    if (adding) {
-      const alreadyInPlan = plan.days.some((d) => d.meals.some((m) => m.recipeId === recipeId));
-      if (!alreadyInPlan) {
-        setCheckedKeys([]);
-        setAppliedLeftoverKeys([]);
-        setBoughtOverrides({});
-        startTransition(() => {
-          setPlan(generateCheapestMealPlan(nextProfile, deals, { baseSeed: seed, hidePantryStaples }));
-        });
-      }
+    if (!adding || showOnboarding) return;
+
+    const alreadyInPlan = planRef.current.days.some((d) => d.meals.some((m) => m.recipeId === recipeId));
+    if (alreadyInPlan) return;
+
+    // Pokud je recept skrytý nebo zablokovaný dietou/blacklistem, nemá smysl přegenerovávat plán
+    const hiddenSet = new Set(nextProfile.hiddenRecipeIds ?? []);
+    if (hiddenSet.has(recipeId)) return;
+    const recipe = [...(nextProfile.customRecipes ?? []), ...RECIPES].find((r) => r.id === recipeId);
+    if (!recipe) return;
+    const effBlacklist = getEffectiveBlacklist(nextProfile.diet, nextProfile.blacklist);
+    const blocked = recipe.ingredients.some((ri) => {
+      const ing = NUTRITION_DB[ri.key];
+      return ing ? isBlacklisted(ing, effBlacklist) : false;
+    });
+    if (blocked) return;
+
+    // Pokud už má uživatel rozklikaný nákupní seznam, potichu ho nemažeme – oblíbené se projeví při dalším plánu
+    if (checkedKeysRef.current.length > 0) {
+      showNotice('Uloženo do oblíbených – zařadíme do dalšího plánu, ať nesmažeme tvůj rozkliknutý nákup.');
+      return;
     }
+
+    setAppliedLeftoverKeys([]);
+    setBoughtOverrides({});
+    startTransition(() => {
+      setPlan(
+        generateCheapestMealPlan(nextProfile, dealsRef.current, {
+          baseSeed: seedRef.current,
+          hidePantryStaples: hidePantryRef.current,
+        }),
+      );
+    });
   };
 
   const handleToggleHideRecipe = (recipeId: string) => {
@@ -627,7 +715,6 @@ export default function App() {
                 seed={seed}
                 isActive={page === 'plan'}
                 hidePantryStaples={hidePantryStaples}
-                onRegenerate={() => handleGenerate()}
                 onSwapMeal={handleSwapMeal}
                 onToggleFavorite={handleToggleFavorite}
                 onTogglePin={handleTogglePinRecipe}
@@ -738,6 +825,24 @@ export default function App() {
             )}
           </AnimatePresence>
         </Suspense>
+
+        {statusToast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-center justify-between gap-2 rounded-2xl border border-[var(--brand-200)] bg-[var(--bg-card)] px-3.5 py-2.5 text-xs font-medium text-[var(--text-main)] shadow-lg md:bottom-6"
+          >
+            <span>{statusToast}</span>
+            <button
+              type="button"
+              onClick={() => setStatusToast(null)}
+              aria-label="Zavřít oznámení"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         {/* Mobilní spodní navigace: při scrollu dolů se kompaktně zmenší, při scrollu nahoru vrátí popisky */}
         <nav
