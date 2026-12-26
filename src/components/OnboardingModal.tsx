@@ -8,6 +8,7 @@ import {
   Flame,
   Minus,
   Plus,
+  Refrigerator,
   Sparkles,
   Store,
   Users,
@@ -27,6 +28,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { CookingMode, DietType, GoalPreset, MealsPerDay, UserProfile } from '../types';
 import type { Page } from './Sidebar';
 import { BrandMark } from './DishMedallion';
+import { OnboardingFridge } from './OnboardingFridge';
 import { DIET_CONFIG, QUICK_BLACKLIST } from '../lib/blacklist';
 import { cx, num } from '../lib/format';
 import { haptic, useAppReducedMotion } from '../lib/motion';
@@ -45,38 +47,44 @@ interface OnboardingModalProps {
   onFinish: (targetPage?: Page) => void;
 }
 
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 6;
 
 const STEP_META = [
   {
-    kicker: 'Krok 1 z 5',
+    kicker: 'Krok 1 z 6',
     title: 'Denní příjem a způsob stravování',
     subtitle: 'Podle cíle nastavíme kalorie i vyvážené makra.',
     Icon: Flame,
   },
   {
-    kicker: 'Krok 2 z 5',
+    kicker: 'Krok 2 z 6',
     title: 'Pro kolik osob a na jak dlouho',
     subtitle: 'Přesné gramáže porcí a délka nákupního seznamu.',
     Icon: Users,
   },
   {
-    kicker: 'Krok 3 z 5',
+    kicker: 'Krok 3 z 6',
     title: 'Jak nejraději vaříš',
     subtitle: 'Každý den čerstvě, nebo chytře do krabiček?',
     Icon: ChefHat,
   },
   {
-    kicker: 'Krok 4 z 5',
+    kicker: 'Krok 4 z 6',
     title: 'Ve kterých obchodech nakupuješ',
     subtitle: 'Vyber řetězce, ze kterých chceš hlídat akční letáky.',
     Icon: Store,
   },
   {
-    kicker: 'Krok 5 z 5',
+    kicker: 'Krok 5 z 6',
     title: 'Co nejíš nebo nesmíš',
     subtitle: 'Označené suroviny se v jídelníčku nikdy neobjeví.',
     Icon: Ban,
+  },
+  {
+    kicker: 'Krok 6 z 6',
+    title: 'Co už máš doma v lednici',
+    subtitle: 'Otevři lednici, přidej zásoby a odečteme je z nákupu.',
+    Icon: Refrigerator,
   },
 ] as const;
 
@@ -320,9 +328,9 @@ export function OnboardingModal({ profile, onProfile, onFinish }: OnboardingModa
         }}
       />
 
-      {/* Horní celoobrazovková lišta s logem a animovaným 5-dílným progress barem */}
+      {/* Horní celoobrazovková lišta s logem a animovaným 6-dílným progress barem */}
       <header className="relative z-10 mx-auto w-full max-w-lg shrink-0 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
-        <div className="mb-3.5 grid grid-cols-5 gap-2" role="tablist" aria-label="Kroky nastavení">
+        <div className="mb-3.5 grid grid-cols-6 gap-1.5" role="tablist" aria-label="Kroky nastavení">
           {STEP_META.map((s, idx) => {
             const done = idx < step;
             const current = idx === step;
@@ -891,6 +899,7 @@ export function OnboardingModal({ profile, onProfile, onFinish }: OnboardingModa
                       e.preventDefault();
                       addCustomBlacklist();
                     }}
+                    onPointerDown={(e) => e.stopPropagation()}
                     className="flex gap-2"
                   >
                     <input
@@ -911,6 +920,15 @@ export function OnboardingModal({ profile, onProfile, onFinish }: OnboardingModa
                     </motion.button>
                   </form>
                 </motion.div>
+              )}
+
+              {/* KARTA 6: Interaktivní lednice — Co už máš doma */}
+              {step === 5 && (
+                <OnboardingFridge
+                  profile={profile}
+                  onProfile={onProfile}
+                  reduced={reduced}
+                />
               )}
             </SwipeCard>
           </AnimatePresence>
