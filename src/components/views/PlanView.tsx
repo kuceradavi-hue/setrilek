@@ -3,30 +3,22 @@ import {
   ArrowUp,
   CalendarDays,
   ChevronRight,
-  FileDown,
   RotateCcw,
   ShoppingCart,
-  Shuffle,
   UserRound,
   Utensils,
 } from 'lucide-react';
 import { AnimatePresence, motion, type PanInfo } from 'motion/react';
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Deal, MealPlan, MealSlot, UserProfile } from '../../types';
-import { trackEvent } from '../../lib/analytics';
 import { cx, czk, num } from '../../lib/format';
 import { springInterruptible, springSnappy, useAppReducedMotion } from '../../lib/motion';
-import { buildPlanPdfHtml } from '../../lib/pdfExport';
 import { resolveCookingMode, resolveMealPrepDays } from '../../lib/presets';
 import type { ShoppingSummary } from '../../lib/shopping';
 import { AnimatedNumber } from '../AnimatedNumber';
 import { DaySummary } from '../DaySummary';
 import { SetrilekMascot } from '../DishMedallion';
 import { MealCard } from '../MealCard';
-
-const PdfPreviewModal = lazy(() =>
-  import('../PdfPreviewModal').then((m) => ({ default: m.PdfPreviewModal })),
-);
 
 const CZECH_DAYS = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle'];
 const CZECH_DAYS_SHORT = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
@@ -38,7 +30,7 @@ export function PlanView({
   seed: _seed,
   isActive: _isActive = true,
   hidePantryStaples: _hidePantryStaples = false,
-  onRegenerate,
+  onRegenerate: _onRegenerate,
   onSwapMeal,
   onToggleFavorite,
   onTogglePin,
@@ -72,7 +64,6 @@ export function PlanView({
   const [direction, setDirection] = useState(1);
   const [edgeBounce, setEdgeBounce] = useState(0);
   const [compactSummary, setCompactSummary] = useState(false);
-  const [pdfHtml, setPdfHtml] = useState<string | null>(null);
   const summaryAnchorRef = useRef<HTMLDivElement | null>(null);
   const edgeBounceTimerRef = useRef<number | null>(null);
   const prefersReducedMotion = useAppReducedMotion();
@@ -242,39 +233,18 @@ export function PlanView({
             )}
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            {onNavigateShopping && (
+          {onNavigateShopping && (
+            <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
               <button
                 type="button"
                 onClick={onNavigateShopping}
-                className="hidden min-h-[32px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)] transition hover:opacity-85 active:scale-95 sm:inline-flex"
+                className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-main)] transition hover:opacity-85 active:scale-95"
               >
                 <ShoppingCart className="h-3.5 w-3.5 text-[var(--brand-700)]" aria-hidden="true" />
                 <span>Seznam ({shopPreview.items.length})</span>
               </button>
-            )}
-            <button
-              type="button"
-              className="grid h-8 w-8 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--brand-700)] transition hover:opacity-85 active:scale-95"
-              onClick={() => {
-                trackEvent('pdf_exported', 'plan');
-                setPdfHtml(buildPlanPdfHtml(plan, profile, { shopSummary }));
-              }}
-              aria-label="Náhled a export receptů do PDF"
-              title="Exportovat do PDF"
-            >
-              <FileDown className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--brand-600)] px-3 text-[11.5px] font-semibold text-white transition hover:opacity-90 active:scale-95 disabled:opacity-60"
-              onClick={onRegenerate}
-              disabled={generating}
-            >
-              <Shuffle className={cx('h-3.5 w-3.5 transition-opacity', generating && 'animate-pulse opacity-65')} aria-hidden="true" />
-              <span>Jiná varianta</span>
-            </button>
-          </div>
+            </div>
+          )}
         </div>
 
         <button
@@ -495,18 +465,6 @@ export function PlanView({
           </motion.div>
         </motion.div>
       )}
-
-      <Suspense fallback={null}>
-        <AnimatePresence>
-          {pdfHtml && (
-            <PdfPreviewModal
-              title="Jídelníček a recepty (PDF)"
-              html={pdfHtml}
-              onClose={() => setPdfHtml(null)}
-            />
-          )}
-        </AnimatePresence>
-      </Suspense>
     </div>
   );
 }

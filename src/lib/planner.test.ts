@@ -25,6 +25,7 @@ import {
   computeRolloverHomeStock,
   formatGramsHuman,
   formatUnitLabelCs,
+  generateCheapestMealPlan,
   groupShoppingByStoreAndDepartment,
 } from './shopping';
 import { buildPlanPdfHtml, buildShoppingPdfHtml } from './pdfExport';
@@ -1085,5 +1086,23 @@ describe('nákupní seznam & prompt', () => {
         expect(stem?.test(stepsJoined), `${r.id} (${r.name}) v postupu nepoužívá surovinu ${ing.key}`).toBe(true);
       }
     }
+  });
+
+  it('generateCheapestMealPlan vybere nejlevnější týdenní nákup a domácí zásoby mají cenu 0 Kč', () => {
+    const dealIndex = buildDealIndex(SEED_DEALS, base.stores);
+    const salmon = RECIPES.find((r) => r.id === 'm-salmon-potatoes')!;
+    const withoutHome = recipeCostMetrics(salmon, dealIndex);
+    const withHomeSalmon = recipeCostMetrics(salmon, dealIndex, new Set(['losos']));
+    expect(withHomeSalmon.baseCost).toBeLessThan(withoutHome.baseCost);
+    expect(withHomeSalmon.luxuryNonSalePenalty).toBe(0);
+
+    const single = generateMealPlan(base, SEED_DEALS, { seed: 101 });
+    const cheapest = generateCheapestMealPlan(base, SEED_DEALS, { baseSeed: 101, candidates: 8 });
+    const singleShop = buildShoppingList(single, base.persons);
+    const cheapestShop = buildShoppingList(cheapest, base.persons);
+    const singleScore = singleShop.total + single.days.reduce((s, d) => s + d.cost, 0) * 0.35;
+    const cheapestScore = cheapestShop.total + cheapest.days.reduce((s, d) => s + d.cost, 0) * 0.35;
+    expect(cheapestScore).toBeLessThanOrEqual(singleScore + 0.01);
+    expect(cheapest.issues.filter((i) => i.level === 'error')).toEqual([]);
   });
 });

@@ -155,11 +155,17 @@ export interface RecipeCostMetrics {
   luxuryNonSalePenalty: number;
 }
 
-/** Spočítá reálnou cenu receptu (po započtení akcí), cenu na 500 kcal a penalizaci za drahé neakční suroviny. */
-export function recipeCostMetrics(recipe: Recipe, dealIndex: Map<string, Deal>): RecipeCostMetrics {
+/** Spočítá reálnou cenu receptu (po započtení akcí a domácích zásob zdarma), cenu na 500 kcal a penalizaci za drahé neakční suroviny. */
+export function recipeCostMetrics(
+  recipe: Recipe,
+  dealIndex: Map<string, Deal>,
+  homeSet?: Set<string>,
+): RecipeCostMetrics {
   let baseCost = 0;
   let luxuryPenalty = 0;
   for (const ri of recipe.ingredients) {
+    // Surovinu, kterou už má uživatel doma v lednici, nepočítáme do ceny nákupu ani do penalizace
+    if (homeSet?.has(ri.key)) continue;
     const ing = NUTRITION_DB[ri.key];
     const regPricePerKg = ing?.pricePerKg ?? 100;
     const deal = dealIndex.get(ri.key);
@@ -629,7 +635,7 @@ export function generateMealPlan(profile: UserProfile, deals: Deal[], opts: Gene
   const days: DayPlan[] = [];
 
   const coverage = new Map(recipes.map((r) => [r.id, saleCoverage(r, dealIndex)]));
-  const costMetrics = new Map(recipes.map((r) => [r.id, recipeCostMetrics(r, dealIndex)]));
+  const costMetrics = new Map(recipes.map((r) => [r.id, recipeCostMetrics(r, dealIndex, homeSet)]));
   const pshare = new Map(recipes.map((r) => [r.id, proteinShare(recipeNutrition(r))]));
 
   const score = (r: Recipe, dayNum: number): number => {
@@ -1175,11 +1181,17 @@ export function swapMeal(
 
   if (candidates.length === 0) return plan;
 
-  // Vybereme nejvhodnější alternativu (skutečná cena porce + akce + oblíbené + náhoda)
+  // Vybereme nejvhodnější alternativu (skutečná cena porce + akce + domácí zásoby + oblíbené + náhoda)
+  const homeSet = new Set([
+    ...(profile.homeIngredients ?? []),
+    ...Object.entries(profile.homeStock ?? {})
+      .filter(([, g]) => g > 0)
+      .map(([k]) => k),
+  ]);
   const rng = createRng(seed);
   const scoredCandidates = candidates.map((r) => {
     const isFavCand = favSet.has(r.id) || !!r.isCustom;
-    const cm = recipeCostMetrics(r, dealIndex);
+    const cm = recipeCostMetrics(r, dealIndex, homeSet);
     const val =
       saleCoverage(r, dealIndex) * 0.4 +
       cm.priceScore * 0.55 +

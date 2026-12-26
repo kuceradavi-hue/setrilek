@@ -1,5 +1,6 @@
 import { NUTRITION_DB, type ShopDepartment } from '../data/nutritionDb';
-import type { MealPlan, PlannedIngredient, ShopCategory, UserProfile } from '../types';
+import type { Deal, MealPlan, PlannedIngredient, ShopCategory, UserProfile } from '../types';
+import { generateMealPlan } from './planner';
 
 export interface ShoppingItem {
   key: string;
@@ -667,4 +668,41 @@ export function shoppingListToText(s: ShoppingSummary): string {
 
   lines.push('Vygenerováno chytrou aplikací Šetřílek ze slev');
   return lines.join('\n');
+}
+
+/**
+ * Vygeneruje několik deterministických kandidátů jídelníčku a automaticky vybere
+ * validní variantu s nejnižší reálnou cenou nákupu u pokladny (včetně započtení
+ * domácích zásob, celých balení a spotřeby).
+ */
+export function generateCheapestMealPlan(
+  profile: UserProfile,
+  deals: Deal[],
+  opts: { baseSeed?: number; candidates?: number; hidePantryStaples?: boolean } = {},
+): MealPlan {
+  const baseSeed = opts.baseSeed ?? 101;
+  const count = Math.max(1, Math.min(16, opts.candidates ?? 8));
+  let bestPlan: MealPlan | null = null;
+  let bestErrors = Infinity;
+  let bestScore = Infinity;
+
+  for (let i = 0; i < count; i++) {
+    const candidate = generateMealPlan(profile, deals, { seed: baseSeed + i * 17 });
+    const errors = candidate.issues.filter((iss) => iss.level === 'error').length;
+    const shop = buildShoppingList(candidate, profile.persons, {
+      hidePantryStaples: opts.hidePantryStaples,
+      homeIngredients: profile.homeIngredients,
+      homeStock: profile.homeStock,
+    });
+    const consumption = candidate.days.reduce((s, d) => s + d.cost, 0) * profile.persons;
+    const compositeCost = shop.total + consumption * 0.35;
+
+    if (errors < bestErrors || (errors === bestErrors && compositeCost < bestScore)) {
+      bestPlan = candidate;
+      bestErrors = errors;
+      bestScore = compositeCost;
+    }
+  }
+
+  return bestPlan ?? generateMealPlan(profile, deals, { seed: baseSeed });
 }

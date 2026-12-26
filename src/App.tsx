@@ -13,12 +13,13 @@ import { trackAppVisitOnce, trackEvent } from './lib/analytics';
 import { cx } from './lib/format';
 import { haptic } from './lib/motion';
 import { formatDealsDateCs, getLatestDealsDate, sendDealsNotification } from './lib/notifications';
-import { generateMealPlan, swapMeal } from './lib/planner';
+import { swapMeal } from './lib/planner';
 import { ALL_STORES, DEFAULT_PROFILE, normalizeMacroSplit } from './lib/presets';
 import {
   addCheckedLeftoversToStock,
   buildShoppingList,
   computeRolloverHomeStock,
+  generateCheapestMealPlan,
   getCheckedLeftovers,
 } from './lib/shopping';
 
@@ -42,22 +43,28 @@ export function migrateLegacyDeals(
   storage: Pick<Storage, 'getItem' | 'removeItem'> | undefined = typeof window !== 'undefined' ? window.localStorage : undefined,
 ): Deal[] {
   if (!storage) return SEED_DEALS;
-  try {
-    const legacy = storage.getItem('setrilek:deals:v8');
-    if (legacy !== null) {
-      storage.removeItem('setrilek:deals:v8');
-      const parsed: unknown = JSON.parse(legacy);
-      if (Array.isArray(parsed)) {
-        const uploaded = parsed.filter(
-          (d): d is Deal => Boolean(d) && typeof d === 'object' && (d as Deal).source === 'upload',
-        );
-        if (uploaded.length > 0) return [...SEED_DEALS, ...uploaded];
+  const uploaded: Deal[] = [];
+  const seenUploadIds = new Set<string>();
+  for (const legacyKey of ['setrilek:deals:v8', 'setrilek:deals:v9']) {
+    try {
+      const legacy = storage.getItem(legacyKey);
+      if (legacy !== null) {
+        storage.removeItem(legacyKey);
+        const parsed: unknown = JSON.parse(legacy);
+        if (Array.isArray(parsed)) {
+          for (const d of parsed) {
+            if (Boolean(d) && typeof d === 'object' && (d as Deal).source === 'upload' && !seenUploadIds.has((d as Deal).id)) {
+              seenUploadIds.add((d as Deal).id);
+              uploaded.push(d as Deal);
+            }
+          }
+        }
       }
+    } catch {
+      /* ignore legacy read errors */
     }
-  } catch {
-    /* ignore legacy read errors */
   }
-  return SEED_DEALS;
+  return uploaded.length > 0 ? [...SEED_DEALS, ...uploaded] : SEED_DEALS;
 }
 
 const isDealArray = (v: unknown): v is Deal[] => Array.isArray(v);
@@ -122,7 +129,7 @@ export default function App() {
     undefined,
     sanitizeStoredProfile,
   );
-  const [deals, setDeals] = useLocalStorage<Deal[]>('setrilek:deals:v9', () => migrateLegacyDeals(), isDealArray);
+  const [deals, setDeals] = useLocalStorage<Deal[]>('setrilek:deals:v10', () => migrateLegacyDeals(), isDealArray);
   const [checkedKeys, setCheckedKeys] = useLocalStorage<string[]>('setrilek:checked_shopping:v8', []);
   const [appliedLeftoverKeys, setAppliedLeftoverKeys] = useLocalStorage<string[]>('setrilek:applied_leftovers:v1', []);
   const [boughtOverrides, setBoughtOverrides] = useLocalStorage<Record<string, number>>('setrilek:bought_overrides:v1', {});
@@ -212,8 +219,8 @@ export default function App() {
 
   const [seed, setSeed] = useState<number>(() => 101);
   const [plan, setPlan] = useLocalStorage<MealPlan>(
-    'setrilek:plan:v9',
-    () => generateMealPlan(profile, deals, { seed: 101 }),
+    'setrilek:plan:v10',
+    () => generateCheapestMealPlan(profile, deals, { baseSeed: 101, hidePantryStaples }),
     (v): v is MealPlan =>
       typeof v === 'object' &&
       v !== null &&
@@ -225,6 +232,15 @@ export default function App() {
       Array.isArray((v as MealPlan).issues),
   );
   const [generating, setGenerating] = useState(false);
+
+  // Vyčistíme starou v9 cache plánu (obsahovala staré recepty před kulinářskou revizí)
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem('setrilek:plan:v9');
+    } catch {
+      /* ignore storage errors */
+    }
+  }, []);
 
   // Změna oblíbených (srdíčko) ani lokality nesmí přegenerovat stávající jídelníček
   const planStructureKey = useMemo(
@@ -287,7 +303,7 @@ export default function App() {
     setAppliedLeftoverKeys([]);
     setBoughtOverrides({});
     startTransition(() => {
-      setPlan(generateMealPlan(profile, deals, { seed }));
+      setPlan(generateCheapestMealPlan(profile, deals, { baseSeed: seed, hidePantryStaples }));
     });
   }, [planStructureKey]);
 
@@ -296,11 +312,24 @@ export default function App() {
   };
 
   const handleToggleFavorite = (recipeId: string) => {
-    setProfile((prev) => {
-      const cur = prev.favoriteRecipeIds ?? [];
-      const next = cur.includes(recipeId) ? cur.filter((id) => id !== recipeId) : [...cur, recipeId];
-      return { ...prev, favoriteRecipeIds: next };
-    });
+    const curFavs = profile.favoriteRecipeIds ?? [];
+    const adding = !curFavs.includes(recipeId);
+    const nextFavs = adding ? [...curFavs, recipeId] : curFavs.filter((id) => id !== recipeId);
+    const nextProfile: UserProfile = { ...profile, favoriteRecipeIds: nextFavs };
+    setProfile(nextProfile);
+
+    // Pokud uživatel přidal nové oblíbené jídlo (např. ze záložky Recepty), které ještě není v aktuálním plánu, rovnou ho zapracujeme
+    if (adding) {
+      const alreadyInPlan = plan.days.some((d) => d.meals.some((m) => m.recipeId === recipeId));
+      if (!alreadyInPlan) {
+        setCheckedKeys([]);
+        setAppliedLeftoverKeys([]);
+        setBoughtOverrides({});
+        startTransition(() => {
+          setPlan(generateCheapestMealPlan(nextProfile, deals, { baseSeed: seed, hidePantryStaples }));
+        });
+      }
+    }
   };
 
   const handleToggleHideRecipe = (recipeId: string) => {
@@ -419,7 +448,7 @@ export default function App() {
     }
 
     try {
-      const nextPlan = generateMealPlan(effectiveProfile, deals, { seed: nextSeed });
+      const nextPlan = generateCheapestMealPlan(effectiveProfile, deals, { baseSeed: nextSeed, hidePantryStaples });
       if (!options?.rollover) {
         setCheckedKeys([]);
         setAppliedLeftoverKeys([]);
