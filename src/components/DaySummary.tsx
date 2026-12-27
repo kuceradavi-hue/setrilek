@@ -122,27 +122,75 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
         {expanded && (
           <motion.div
             key="macros-detail"
-            style={{ transformOrigin: 'top center' }}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -6, scaleY: 0.96 }}
-            animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scaleY: 1 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6, scaleY: 0.96 }}
-            transition={reduced ? { duration: 0.1 } : springInterruptible}
-            className="relative z-10 bg-[var(--bg-card)] text-[var(--text-main)]"
+            initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            animate={reduced ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
+            exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            transition={
+              reduced
+                ? { duration: 0.1 }
+                : {
+                    height: { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
+                    opacity: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                  }
+            }
+            className="relative z-10 overflow-hidden bg-[var(--bg-card)] text-[var(--text-main)]"
           >
-            <div className="space-y-3 border-t border-[var(--border-hairline)] px-4 py-4 sm:px-6">
+            <motion.div
+              initial={reduced ? false : { y: -8, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={reduced ? { opacity: 0 } : { y: -6, opacity: 0 }}
+              transition={reduced ? { duration: 0.08 } : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-3 border-t border-[var(--border-hairline)] px-4 py-4 sm:px-6"
+            >
               <MacrosSplitChart totals={t} targets={targets} />
-              <ProgressBar label="Energie celkem" value={t.kcal} target={targets.kcal} unit="kcal" large barColor="var(--text-main)" />
+              <ProgressBar
+                label="Energie celkem"
+                value={t.kcal}
+                target={targets.kcal}
+                unit="kcal"
+                large
+                barColor="var(--text-main)"
+                animateOnMount
+                delay={0.08}
+              />
               <motion.div
-                initial={reduced ? false : { opacity: 0, y: 5 }}
+                initial={reduced ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={reduced ? { duration: 0 } : { ...springInterruptible, delay: 0.04 }}
+                transition={reduced ? { duration: 0 } : { ...springInterruptible, delay: 0.1 }}
                 className="grid gap-3 pt-1 sm:grid-cols-3"
               >
-                <ProgressBar label="Bílkoviny" value={t.protein} target={targets.protein} unit="g" mode="min" barColor="var(--accent-rose-fg)" />
-                <ProgressBar label="Sacharidy" value={t.carbs} target={targets.carbs} unit="g" mode="soft" barColor="var(--brand-600)" />
-                <ProgressBar label="Tuky" value={t.fat} target={targets.fat} unit="g" mode="soft" barColor="var(--accent-amber-fg)" />
+                <ProgressBar
+                  label="Bílkoviny"
+                  value={t.protein}
+                  target={targets.protein}
+                  unit="g"
+                  mode="min"
+                  barColor="var(--accent-rose-fg)"
+                  animateOnMount
+                  delay={0.14}
+                />
+                <ProgressBar
+                  label="Sacharidy"
+                  value={t.carbs}
+                  target={targets.carbs}
+                  unit="g"
+                  mode="soft"
+                  barColor="var(--brand-600)"
+                  animateOnMount
+                  delay={0.19}
+                />
+                <ProgressBar
+                  label="Tuky"
+                  value={t.fat}
+                  target={targets.fat}
+                  unit="g"
+                  mode="soft"
+                  barColor="var(--accent-amber-fg)"
+                  animateOnMount
+                  delay={0.24}
+                />
               </motion.div>
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

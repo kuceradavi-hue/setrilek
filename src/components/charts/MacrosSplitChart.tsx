@@ -1,5 +1,7 @@
+import { motion } from 'motion/react';
 import type { Nutrition } from '../../types';
 import { num } from '../../lib/format';
+import { useAppReducedMotion } from '../../lib/motion';
 
 interface MacroSlice {
   name: string;
@@ -19,6 +21,7 @@ export function MacrosSplitChart({
   totals: Nutrition;
   targets: Nutrition;
 }) {
+  const reduced = useAppReducedMotion();
   const proteinKcal = Math.max(0, totals.protein * 4);
   const carbsKcal = Math.max(0, totals.carbs * 4);
   const fatKcal = Math.max(0, totals.fat * 9);
@@ -44,13 +47,13 @@ export function MacrosSplitChart({
       <div className="relative h-[112px] w-[112px] shrink-0">
         <svg viewBox="0 0 112 112" className="h-full w-full -rotate-90" role="img" aria-label={`Podíl energie: bílkoviny ${pPct} %, sacharidy ${cPct} %, tuky ${fPct} %`}>
           <circle cx="56" cy="56" r={RADIUS} fill="none" stroke="var(--bg-subtle)" strokeWidth="14" />
-          {data.map((slice) => {
+          {data.map((slice, idx) => {
             const rawLen = (slice.kcal / macroKcalSum) * CIRCUMFERENCE;
             const visibleLen = Math.max(0, rawLen - 3);
             const dashOffset = -offset;
             offset += rawLen;
             return (
-              <circle
+              <motion.circle
                 key={slice.name}
                 cx="56"
                 cy="56"
@@ -59,8 +62,14 @@ export function MacrosSplitChart({
                 stroke={slice.color}
                 strokeWidth="14"
                 strokeLinecap="round"
-                strokeDasharray={`${visibleLen} ${CIRCUMFERENCE}`}
                 strokeDashoffset={dashOffset}
+                initial={reduced ? false : { strokeDasharray: `0 ${CIRCUMFERENCE}` }}
+                animate={{ strokeDasharray: `${visibleLen} ${CIRCUMFERENCE}` }}
+                transition={
+                  reduced
+                    ? { duration: 0 }
+                    : { type: 'spring', stiffness: 190, damping: 24, delay: 0.06 + idx * 0.07 }
+                }
               />
             );
           })}
@@ -81,9 +90,16 @@ export function MacrosSplitChart({
           </span>
         </div>
         <div className="grid grid-cols-3 gap-2">
-          {data.map((slice) => (
-            <div
+          {data.map((slice, idx) => (
+            <motion.div
               key={slice.name}
+              initial={reduced ? false : { opacity: 0, y: 8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={
+                reduced
+                  ? { duration: 0 }
+                  : { type: 'spring', stiffness: 360, damping: 26, delay: 0.05 + idx * 0.05 }
+              }
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2 tabular-nums"
             >
               <div className="flex items-center gap-1.5">
@@ -100,7 +116,7 @@ export function MacrosSplitChart({
                 {slice.pct} %
               </div>
               <div className="text-[10px] text-[var(--text-faint)]">{slice.grams} g</div>
-            </div>
+            </motion.div>
           ))}
         </div>
       </div>

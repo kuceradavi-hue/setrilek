@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { cx, num } from '../lib/format';
+import { useAppReducedMotion } from '../lib/motion';
 
 interface Props {
   label: string;
@@ -10,6 +11,8 @@ interface Props {
   mode?: 'kcal' | 'min' | 'soft';
   barColor?: string;
   large?: boolean;
+  animateOnMount?: boolean;
+  delay?: number;
 }
 
 function status(ratio: number, mode: Props['mode']): 'ok' | 'warn' | 'bad' {
@@ -33,7 +36,10 @@ export function ProgressBar({
   mode = 'kcal',
   barColor = 'var(--brand-600)',
   large,
+  animateOnMount = false,
+  delay = 0,
 }: Props) {
+  const reduced = useAppReducedMotion();
   const ratio = target > 0 ? value / target : 0;
   const st = status(ratio, mode);
   const widthPct = Math.min(100, Math.max(0, ratio * 100));
@@ -67,9 +73,9 @@ export function ProgressBar({
         <motion.div
           className="h-full w-full origin-left rounded-full"
           style={{ backgroundColor: resolvedColor }}
-          initial={false}
+          initial={animateOnMount && !reduced ? { scaleX: 0 } : false}
           animate={{ scaleX: widthPct / 100 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          transition={reduced ? { duration: 0 } : { duration: 0.45, delay, ease: [0.22, 1, 0.36, 1] }}
         />
         {mode === 'kcal' && (
           <div
