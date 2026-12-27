@@ -26,30 +26,28 @@ const RING_DURATION = 1.45;
 const RING_DELAY = 0.25;
 const RING_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-interface MacroArcProps {
-  color: string;
-  startFrac: number;
-  endFrac: number;
-  targetLength: number;
-  rotateDeg: number;
-  progress: MotionValue<number>;
-}
-
 function MacroArc({
   color,
   startFrac,
   endFrac,
-  targetLength,
+  visibleLen,
   rotateDeg,
   progress,
-}: MacroArcProps) {
-  const pathLength = useTransform(
+}: {
+  color: string;
+  startFrac: number;
+  endFrac: number;
+  visibleLen: number;
+  rotateDeg: number;
+  progress: MotionValue<number>;
+}) {
+  const strokeDashoffset = useTransform(
     progress,
     [startFrac, endFrac],
-    [0, targetLength],
+    [CIRCUMFERENCE, CIRCUMFERENCE - visibleLen],
     { clamp: true },
   );
-  const opacity = useTransform(progress, (v) => (v > startFrac + 0.002 ? 1 : 0));
+  const opacity = useTransform(progress, (v) => (v > startFrac + 0.001 ? 1 : 0));
 
   return (
     <motion.circle
@@ -60,8 +58,9 @@ function MacroArc({
       stroke={color}
       strokeWidth="14"
       strokeLinecap="round"
+      strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
       transform={`rotate(${rotateDeg} 56 56)`}
-      style={{ pathLength, opacity }}
+      style={{ strokeDashoffset, opacity }}
     />
   );
 }
@@ -123,14 +122,14 @@ export function MacrosSplitChart({
 
     const rawLen = share * CIRCUMFERENCE;
     const visibleLen = Math.max(0, rawLen - 3);
-    const targetLength = visibleLen / CIRCUMFERENCE;
-    const rotateDeg = -startFrac * 360;
+    // Kladný úhel = po směru hodinových ručiček (navazuje přesně na konec předchozího úseku)
+    const rotateDeg = startFrac * 360;
 
     return {
       ...slice,
       startFrac,
       endFrac,
-      targetLength,
+      visibleLen,
       rotateDeg,
     };
   });
@@ -146,7 +145,7 @@ export function MacrosSplitChart({
               color={slice.color}
               startFrac={slice.startFrac}
               endFrac={slice.endFrac}
-              targetLength={slice.targetLength}
+              visibleLen={slice.visibleLen}
               rotateDeg={slice.rotateDeg}
               progress={progress}
             />
