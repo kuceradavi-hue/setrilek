@@ -219,7 +219,7 @@ export function RecipeModal({
     <Sheet
       onClose={onClose}
       labelledBy="recipe-dialog-title"
-      sheetClassName="recipe-sheet-surface"
+      sheetClassName="recipe-sheet-surface md:border-0"
       backdropSlot={backdrop}
       header={header}
       footer={footer}

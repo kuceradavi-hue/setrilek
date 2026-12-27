@@ -19,10 +19,47 @@ function getSystemIsDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-function syncMeta(mode: ThemeMode) {
+const LIGHT_THEME_COLOR = '#f9f7f2';
+const DARK_THEME_COLOR = '#101411';
+const LIGHT_DIMMED_THEME_COLOR = '#706f6d'; // #f9f7f2 ztmavená vrstvou rgba(0, 0, 0, 0.55)
+const DARK_DIMMED_THEME_COLOR = '#070908'; // #101411 ztmavená vrstvou rgba(0, 0, 0, 0.55)
+
+let dimmedModalCount = 0;
+
+function applyThemeColorMeta(resolved: 'light' | 'dark') {
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (!themeColor) return;
+  const dimmed = dimmedModalCount > 0;
+  themeColor.setAttribute(
+    'content',
+    resolved === 'dark'
+      ? dimmed
+        ? DARK_DIMMED_THEME_COLOR
+        : DARK_THEME_COLOR
+      : dimmed
+        ? LIGHT_DIMMED_THEME_COLOR
+        : LIGHT_THEME_COLOR,
+  );
+}
+
+/** Ztmaví horní systémovou lištu (kolem foťáku/výřezu na mobilu), když je otevřený ztmavený modal. */
+export function setModalBackdropDimmed(active: boolean) {
+  if (typeof document === 'undefined') return;
+  dimmedModalCount = Math.max(0, dimmedModalCount + (active ? 1 : -1));
+  const resolved: 'light' | 'dark' = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  applyThemeColorMeta(resolved);
+}
+
+function syncThemeDom(mode: ThemeMode, systemDark: boolean) {
+  const resolved: 'light' | 'dark' = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;
+
   const meta = document.querySelector('meta[name="color-scheme"]');
-  if (!meta) return;
-  meta.setAttribute('content', mode === 'system' ? 'light dark' : mode);
+  if (meta) {
+    meta.setAttribute('content', mode === 'system' ? 'light dark' : mode);
+  }
+
+  document.documentElement.dataset.theme = resolved;
+  applyThemeColorMeta(resolved);
 }
 
 export function useTheme() {
@@ -30,8 +67,8 @@ export function useTheme() {
   const [systemDark, setSystemDark] = useState<boolean>(getSystemIsDark);
 
   useEffect(() => {
-    syncMeta(mode);
-  }, [mode]);
+    syncThemeDom(mode, systemDark);
+  }, [mode, systemDark]);
 
   useEffect(() => {
     const mql = window.matchMedia('(prefers-color-scheme: dark)');
@@ -44,7 +81,7 @@ export function useTheme() {
       if (e.key === STORAGE_KEY) {
         const next = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'system';
         setModeState(next);
-        syncMeta(next);
+        syncThemeDom(next, getSystemIsDark());
       }
     };
     window.addEventListener('storage', onStorage);
@@ -66,7 +103,7 @@ export function useTheme() {
     } catch {
       // ignore storage errors
     }
-    syncMeta(next);
+    syncThemeDom(next, getSystemIsDark());
   }, []);
 
   const resolvedTheme: 'light' | 'dark' = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;

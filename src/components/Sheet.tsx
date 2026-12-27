@@ -1,5 +1,6 @@
 import { motion, useDragControls, type PanInfo } from 'motion/react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { setModalBackdropDimmed } from '../hooks/useTheme';
 import { cx } from '../lib/format';
 
 interface SheetProps {
@@ -39,6 +40,11 @@ export function Sheet({
   const fallbackId = useId();
   const sheetRef = useRef<HTMLDivElement>(null);
   const pressedOutsideRef = useRef(false);
+
+  useEffect(() => {
+    setModalBackdropDimmed(true);
+    return () => setModalBackdropDimmed(false);
+  }, []);
 
   useEffect(() => {
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -132,8 +138,8 @@ export function Sheet({
         exit={{ opacity: 0, y: 36, scale: 0.985 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         className={cx(
-          'relative w-full max-h-[91dvh] flex flex-col overflow-hidden rounded-t-[30px] md:rounded-[28px] shadow-2xl',
-          'bg-[var(--bg-card)] text-[var(--text-main)] border border-[var(--border-hairline)]',
+          'relative w-full max-h-[91dvh] flex flex-col overflow-hidden rounded-t-[30px] md:rounded-[28px] shadow-2xl outline-none',
+          'bg-[var(--sheet-bg,var(--bg-card))] bg-clip-padding text-[var(--text-main)] border-0 md:border md:border-[var(--border-hairline)]',
           maxWidthClass,
           sheetClassName,
         )}

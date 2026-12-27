@@ -596,7 +596,7 @@ export default function App() {
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
       <div className="min-h-dvh w-full max-w-full overflow-x-clip text-[var(--text-main)] md:grid md:grid-cols-[248px_1fr]">
         {/* Mobilní kompaktní hlavička se skládáním nadpisu při odscrollování */}
-        <header className="glass-bar sticky top-0 z-30 flex w-full max-w-full items-center justify-between gap-2 overflow-x-clip border-b px-3.5 py-2.5 sm:px-4 md:hidden">
+        <header className="glass-bar sticky top-0 z-30 flex w-full max-w-full items-center justify-between gap-2 overflow-x-clip border-b px-3.5 pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top,0px))] sm:px-4 md:hidden">
           <button
             type="button"
             onClick={() => {
