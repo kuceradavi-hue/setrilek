@@ -31,22 +31,21 @@ function MacroArc({
   startFrac,
   endFrac,
   visibleLen,
-  rotateDeg,
+  dashOffset,
   progress,
 }: {
   color: string;
   startFrac: number;
   endFrac: number;
   visibleLen: number;
-  rotateDeg: number;
+  dashOffset: number;
   progress: MotionValue<number>;
 }) {
-  const strokeDashoffset = useTransform(
-    progress,
-    [startFrac, endFrac],
-    [CIRCUMFERENCE, CIRCUMFERENCE - visibleLen],
-    { clamp: true },
-  );
+  const strokeDasharray = useTransform(progress, (v) => {
+    const span = Math.max(0.0001, endFrac - startFrac);
+    const t = Math.min(1, Math.max(0, (v - startFrac) / span));
+    return `${t * visibleLen} ${CIRCUMFERENCE}`;
+  });
   const opacity = useTransform(progress, (v) => (v > startFrac + 0.001 ? 1 : 0));
 
   return (
@@ -58,9 +57,8 @@ function MacroArc({
       stroke={color}
       strokeWidth="14"
       strokeLinecap="round"
-      strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
-      transform={`rotate(${rotateDeg} 56 56)`}
-      style={{ strokeDashoffset, opacity }}
+      strokeDashoffset={dashOffset}
+      style={{ strokeDasharray, opacity }}
     />
   );
 }
@@ -89,6 +87,8 @@ export function MacrosSplitChart({
       setDisplayPct(targetPct);
       return;
     }
+    progress.set(0);
+    setDisplayPct(0);
     const controls = animate(progress, 1, {
       duration: RING_DURATION,
       delay: RING_DELAY,
@@ -114,6 +114,7 @@ export function MacrosSplitChart({
   ];
 
   let cursor = 0;
+  let offset = 0;
   const slices = data.map((slice) => {
     const share = slice.kcal / macroKcalSum;
     const startFrac = cursor;
@@ -122,15 +123,15 @@ export function MacrosSplitChart({
 
     const rawLen = share * CIRCUMFERENCE;
     const visibleLen = Math.max(0, rawLen - 3);
-    // Kladný úhel = po směru hodinových ručiček (navazuje přesně na konec předchozího úseku)
-    const rotateDeg = startFrac * 360;
+    const dashOffset = -offset;
+    offset += rawLen;
 
     return {
       ...slice,
       startFrac,
       endFrac,
       visibleLen,
-      rotateDeg,
+      dashOffset,
     };
   });
 
@@ -146,7 +147,7 @@ export function MacrosSplitChart({
               startFrac={slice.startFrac}
               endFrac={slice.endFrac}
               visibleLen={slice.visibleLen}
-              rotateDeg={slice.rotateDeg}
+              dashOffset={slice.dashOffset}
               progress={progress}
             />
           ))}
