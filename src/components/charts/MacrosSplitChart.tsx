@@ -68,7 +68,7 @@ export function MacrosSplitChart({
                 transition={
                   reduced
                     ? { duration: 0 }
-                    : { type: 'spring', stiffness: 190, damping: 24, delay: 0.06 + idx * 0.07 }
+                    : { duration: 0.72, delay: 0.14 + idx * 0.11, ease: [0.22, 1, 0.36, 1] }
                 }
               />
             );
@@ -98,7 +98,7 @@ export function MacrosSplitChart({
               transition={
                 reduced
                   ? { duration: 0 }
-                  : { type: 'spring', stiffness: 360, damping: 26, delay: 0.05 + idx * 0.05 }
+                  : { duration: 0.46, delay: 0.12 + idx * 0.08, ease: [0.22, 1, 0.36, 1] }
               }
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2 tabular-nums"
             >

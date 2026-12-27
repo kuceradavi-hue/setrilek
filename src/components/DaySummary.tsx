@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import type { DayPlan, Nutrition } from '../types';
 import { czk, num } from '../lib/format';
-import { springInterruptible, useAppReducedMotion } from '../lib/motion';
+import { useAppReducedMotion } from '../lib/motion';
 import { AnimatedNumber } from './AnimatedNumber';
 import { ProgressBar } from './ProgressBar';
 
@@ -55,7 +55,7 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
             <span>{expanded ? 'Skrýt živiny' : 'Detail živin'}</span>
             <motion.span
               animate={{ rotate: expanded ? 180 : 0 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+              transition={reduced ? { duration: 0.1 } : { duration: 0.46, ease: [0.22, 1, 0.36, 1] }}
               className="grid h-7 w-7 place-items-center rounded-full bg-white/16 text-white"
               aria-hidden="true"
             >
@@ -129,17 +129,17 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
               reduced
                 ? { duration: 0.1 }
                 : {
-                    height: { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
-                    opacity: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                    height: { duration: 0.56, ease: [0.22, 1, 0.36, 1] },
+                    opacity: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
                   }
             }
             className="relative z-10 overflow-hidden bg-[var(--bg-card)] text-[var(--text-main)]"
           >
             <motion.div
-              initial={reduced ? false : { y: -8, opacity: 0 }}
+              initial={reduced ? false : { y: -12, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              exit={reduced ? { opacity: 0 } : { y: -6, opacity: 0 }}
-              transition={reduced ? { duration: 0.08 } : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              exit={reduced ? { opacity: 0 } : { y: -8, opacity: 0 }}
+              transition={reduced ? { duration: 0.08 } : { duration: 0.46, ease: [0.22, 1, 0.36, 1] }}
               className="space-y-3 border-t border-[var(--border-hairline)] px-4 py-4 sm:px-6"
             >
               <MacrosSplitChart totals={t} targets={targets} />
@@ -151,12 +151,12 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
                 large
                 barColor="var(--text-main)"
                 animateOnMount
-                delay={0.08}
+                delay={0.16}
               />
               <motion.div
-                initial={reduced ? false : { opacity: 0, y: 6 }}
+                initial={reduced ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={reduced ? { duration: 0 } : { ...springInterruptible, delay: 0.1 }}
+                transition={reduced ? { duration: 0 } : { duration: 0.44, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 className="grid gap-3 pt-1 sm:grid-cols-3"
               >
                 <ProgressBar
@@ -167,7 +167,7 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
                   mode="min"
                   barColor="var(--accent-rose-fg)"
                   animateOnMount
-                  delay={0.14}
+                  delay={0.24}
                 />
                 <ProgressBar
                   label="Sacharidy"
@@ -177,7 +177,7 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
                   mode="soft"
                   barColor="var(--brand-600)"
                   animateOnMount
-                  delay={0.19}
+                  delay={0.32}
                 />
                 <ProgressBar
                   label="Tuky"
@@ -187,7 +187,7 @@ export function DaySummary({ day, targets, persons }: { day: DayPlan; targets: N
                   mode="soft"
                   barColor="var(--accent-amber-fg)"
                   animateOnMount
-                  delay={0.24}
+                  delay={0.4}
                 />
               </motion.div>
             </motion.div>

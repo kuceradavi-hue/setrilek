@@ -75,7 +75,7 @@ export function ProgressBar({
           style={{ backgroundColor: resolvedColor }}
           initial={animateOnMount && !reduced ? { scaleX: 0 } : false}
           animate={{ scaleX: widthPct / 100 }}
-          transition={reduced ? { duration: 0 } : { duration: 0.45, delay, ease: [0.22, 1, 0.36, 1] }}
+          transition={reduced ? { duration: 0 } : { duration: 0.72, delay, ease: [0.22, 1, 0.36, 1] }}
         />
         {mode === 'kcal' && (
           <div
