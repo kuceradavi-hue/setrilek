@@ -1,4 +1,12 @@
-import { motion } from 'motion/react';
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useMotionValueEvent,
+  useTransform,
+  type MotionValue,
+} from 'motion/react';
+import { useEffect, useState } from 'react';
 import type { Nutrition } from '../../types';
 import { num } from '../../lib/format';
 import { useAppReducedMotion } from '../../lib/motion';
@@ -14,17 +22,49 @@ interface MacroSlice {
 const RADIUS = 44;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-// Sequential stroke timing — strictly one color at a time
-// Red:     0.28s -> 0.78s (0.50s)
-// Green:   0.82s -> 1.32s (0.50s)
-// Yellow:  1.36s -> 1.81s (0.45s)
-const SLICE_TIMINGS: { startDelay: number; duration: number }[] = [
-  { startDelay: 0.28, duration: 0.5 },
-  { startDelay: 0.82, duration: 0.5 },
-  { startDelay: 1.36, duration: 0.45 },
-];
+const RING_DURATION = 1.45;
+const RING_DELAY = 0.25;
+const RING_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-const CENTER_LABEL_DELAY = 1.5;
+interface MacroArcProps {
+  color: string;
+  startFrac: number;
+  endFrac: number;
+  targetLength: number;
+  rotateDeg: number;
+  progress: MotionValue<number>;
+}
+
+function MacroArc({
+  color,
+  startFrac,
+  endFrac,
+  targetLength,
+  rotateDeg,
+  progress,
+}: MacroArcProps) {
+  const pathLength = useTransform(
+    progress,
+    [startFrac, endFrac],
+    [0, targetLength],
+    { clamp: true },
+  );
+  const opacity = useTransform(progress, (v) => (v > startFrac + 0.002 ? 1 : 0));
+
+  return (
+    <motion.circle
+      cx="56"
+      cy="56"
+      r={RADIUS}
+      fill="none"
+      stroke={color}
+      strokeWidth="14"
+      strokeLinecap="round"
+      transform={`rotate(${rotateDeg} 56 56)`}
+      style={{ pathLength, opacity }}
+    />
+  );
+}
 
 export function MacrosSplitChart({
   totals,
@@ -39,6 +79,29 @@ export function MacrosSplitChart({
   const fatKcal = Math.max(0, totals.fat * 9);
   const macroKcalSum = proteinKcal + carbsKcal + fatKcal;
 
+  const targetPct = targets.kcal > 0 ? Math.round((totals.kcal / targets.kcal) * 100) : 100;
+
+  const progress = useMotionValue(reduced ? 1 : 0);
+  const [displayPct, setDisplayPct] = useState(reduced ? targetPct : 0);
+
+  useEffect(() => {
+    if (reduced) {
+      progress.set(1);
+      setDisplayPct(targetPct);
+      return;
+    }
+    const controls = animate(progress, 1, {
+      duration: RING_DURATION,
+      delay: RING_DELAY,
+      ease: RING_EASE,
+    });
+    return () => controls.stop();
+  }, [progress, reduced, targetPct]);
+
+  useMotionValueEvent(progress, 'change', (v) => {
+    setDisplayPct(Math.round(v * targetPct));
+  });
+
   if (macroKcalSum <= 0) return null;
 
   const pPct = Math.round((proteinKcal / macroKcalSum) * 100);
@@ -51,30 +114,24 @@ export function MacrosSplitChart({
     { name: 'Tuky', grams: Math.round(totals.fat), kcal: Math.round(fatKcal), pct: fPct, color: 'var(--accent-amber-fg)' },
   ];
 
-  const targetPct = targets.kcal > 0 ? Math.round((totals.kcal / targets.kcal) * 100) : 100;
+  let cursor = 0;
+  const slices = data.map((slice) => {
+    const share = slice.kcal / macroKcalSum;
+    const startFrac = cursor;
+    const endFrac = cursor + share;
+    cursor = endFrac;
 
-  // Geometry per slice: use pathLength (0..1) + static pathOffset so the arc
-  // truly animates smoothly in every browser without string-based dash hacks.
-  const rawShares = data.map((slice) => slice.kcal / macroKcalSum);
-
-  let offset = 0;
-  const slices = data.map((slice, idx) => {
-    const rawLen = rawShares[idx] * CIRCUMFERENCE;
+    const rawLen = share * CIRCUMFERENCE;
     const visibleLen = Math.max(0, rawLen - 3);
-    const dashOffset = -offset;
-    offset += rawLen;
+    const targetLength = visibleLen / CIRCUMFERENCE;
+    const rotateDeg = -startFrac * 360;
 
-    const timing = SLICE_TIMINGS[idx] ?? SLICE_TIMINGS[SLICE_TIMINGS.length - 1];
     return {
       ...slice,
-      rawLen,
-      visibleLen,
-      dashOffset,
-      startOffset: dashOffset,
-      pathOffset: dashOffset / CIRCUMFERENCE, // static number, 0..1
-      targetLength: visibleLen / CIRCUMFERENCE, // pure number 0..1
-      startDelay: timing.startDelay,
-      duration: timing.duration,
+      startFrac,
+      endFrac,
+      targetLength,
+      rotateDeg,
     };
   });
 
@@ -84,61 +141,24 @@ export function MacrosSplitChart({
         <svg viewBox="0 0 112 112" className="h-full w-full -rotate-90" role="img" aria-label={`Podíl energie: bílkoviny ${pPct} %, sacharidy ${cPct} %, tuky ${fPct} %`}>
           <circle cx="56" cy="56" r={RADIUS} fill="none" stroke="var(--bg-subtle)" strokeWidth="14" />
           {slices.map((slice) => (
-            <motion.circle
+            <MacroArc
               key={slice.name}
-              cx="56"
-              cy="56"
-              r={RADIUS}
-              fill="none"
-              stroke={slice.color}
-              strokeWidth="14"
-              strokeLinecap="round"
-              transform={`rotate(${slice.pathOffset * 360} 56 56)`}
-              initial={reduced ? false : { pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: slice.targetLength, opacity: 1 }}
-              transition={
-                reduced
-                  ? { duration: 0 }
-                  : {
-                      pathLength: {
-                        duration: slice.duration,
-                        delay: slice.startDelay,
-                        ease: [0.4, 0, 0.2, 1],
-                      },
-                      opacity: {
-                        duration: 0.01,
-                        delay: slice.startDelay,
-                      },
-                    }
-              }
+              color={slice.color}
+              startFrac={slice.startFrac}
+              endFrac={slice.endFrac}
+              targetLength={slice.targetLength}
+              rotateDeg={slice.rotateDeg}
+              progress={progress}
             />
           ))}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center tabular-nums">
-          <motion.span
-            className="font-display text-sm font-bold leading-none text-[var(--text-main)]"
-            initial={reduced ? false : { opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={
-              reduced
-                ? { duration: 0 }
-                : { duration: 0.32, delay: CENTER_LABEL_DELAY, ease: [0.22, 1, 0.36, 1] }
-            }
-          >
-            {targetPct} %
-          </motion.span>
-          <motion.span
-            className="mt-0.5 text-[10px] font-medium text-[var(--text-faint)]"
-            initial={reduced ? false : { opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={
-              reduced
-                ? { duration: 0 }
-                : { duration: 0.32, delay: CENTER_LABEL_DELAY + 0.05, ease: [0.22, 1, 0.36, 1] }
-            }
-          >
+          <span className="font-display text-sm font-bold leading-none text-[var(--text-main)]">
+            {displayPct} %
+          </span>
+          <span className="mt-0.5 text-[10px] font-medium text-[var(--text-faint)]">
             cíle
-          </motion.span>
+          </span>
         </div>
       </div>
 
@@ -158,7 +178,11 @@ export function MacrosSplitChart({
               transition={
                 reduced
                   ? { duration: 0 }
-                  : { duration: 0.46, delay: slice.startDelay, ease: [0.22, 1, 0.36, 1] }
+                  : {
+                      duration: 0.46,
+                      delay: RING_DELAY + slice.startFrac * RING_DURATION,
+                      ease: RING_EASE,
+                    }
               }
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2 tabular-nums"
             >
