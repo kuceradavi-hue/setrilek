@@ -14,6 +14,12 @@ interface MacroSlice {
 const RADIUS = 44;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
+// Sequential stroke timing budget
+const ANIMATION_START = 0.08;
+const ANIMATION_TOTAL = 0.95;
+const MIN_SLICE_DURATION = 0.16;
+const SLICE_OVERLAP = 0.02;
+
 export function MacrosSplitChart({
   totals,
   targets,
@@ -40,45 +46,113 @@ export function MacrosSplitChart({
   ];
 
   const targetPct = targets.kcal > 0 ? Math.round((totals.kcal / targets.kcal) * 100) : 100;
+
+  // First pass: compute raw geometry + shares for sequential timing
+  const rawShares = data.map((slice) => slice.kcal / macroKcalSum);
+
+  // Distribute total animation time proportionally to each slice's share,
+  // clamped to a minimum per-slice duration, then normalize so the sum
+  // (minus overlaps) lands near ANIMATION_TOTAL.
+  const rawDurations = rawShares.map((share) => Math.max(MIN_SLICE_DURATION, share * ANIMATION_TOTAL));
+  const rawSum = rawDurations.reduce((a, b) => a + b, 0);
+  const scale = rawSum > 0 ? ANIMATION_TOTAL / rawSum : 1;
+  const durations = rawDurations.map((d) => Math.max(MIN_SLICE_DURATION, d * scale));
+
+  const startDelays: number[] = [];
+  let cursor = ANIMATION_START;
+  for (let i = 0; i < durations.length; i++) {
+    startDelays.push(cursor);
+    cursor += durations[i] - SLICE_OVERLAP;
+  }
+
+  // Second pass: precompute geometry per slice
   let offset = 0;
+  const slices = data.map((slice, idx) => {
+    const rawLen = rawShares[idx] * CIRCUMFERENCE;
+    const visibleLen = Math.max(0, rawLen - 3);
+    const dashOffset = -offset;
+    offset += rawLen;
+    return {
+      ...slice,
+      rawLen,
+      visibleLen,
+      dashOffset,
+      startDelay: startDelays[idx],
+      duration: durations[idx],
+    };
+  });
+
+  // Center label animates in near the end of the arc sequence
+  const centerLabelDelay = ANIMATION_START + ANIMATION_TOTAL - 0.12;
 
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 sm:flex-row sm:gap-4 sm:px-4">
       <div className="relative h-[112px] w-[112px] shrink-0">
         <svg viewBox="0 0 112 112" className="h-full w-full -rotate-90" role="img" aria-label={`Podíl energie: bílkoviny ${pPct} %, sacharidy ${cPct} %, tuky ${fPct} %`}>
           <circle cx="56" cy="56" r={RADIUS} fill="none" stroke="var(--bg-subtle)" strokeWidth="14" />
-          {data.map((slice, idx) => {
-            const rawLen = (slice.kcal / macroKcalSum) * CIRCUMFERENCE;
-            const visibleLen = Math.max(0, rawLen - 3);
-            const dashOffset = -offset;
-            offset += rawLen;
-            return (
-              <motion.circle
-                key={slice.name}
-                cx="56"
-                cy="56"
-                r={RADIUS}
-                fill="none"
-                stroke={slice.color}
-                strokeWidth="14"
-                strokeLinecap="round"
-                strokeDashoffset={dashOffset}
-                initial={reduced ? false : { strokeDasharray: `0 ${CIRCUMFERENCE}` }}
-                animate={{ strokeDasharray: `${visibleLen} ${CIRCUMFERENCE}` }}
-                transition={
-                  reduced
-                    ? { duration: 0 }
-                    : { duration: 0.72, delay: 0.14 + idx * 0.11, ease: [0.22, 1, 0.36, 1] }
-                }
-              />
-            );
-          })}
+          {slices.map((slice) => (
+            <motion.circle
+              key={slice.name}
+              cx="56"
+              cy="56"
+              r={RADIUS}
+              fill="none"
+              stroke={slice.color}
+              strokeWidth="14"
+              strokeLinecap="round"
+              strokeDashoffset={slice.dashOffset}
+              initial={
+                reduced
+                  ? false
+                  : { strokeDasharray: `0 ${CIRCUMFERENCE}`, opacity: 0 }
+              }
+              animate={{
+                strokeDasharray: `${slice.visibleLen} ${CIRCUMFERENCE}`,
+                opacity: 1,
+              }}
+              transition={
+                reduced
+                  ? { duration: 0 }
+                  : {
+                      strokeDasharray: {
+                        duration: slice.duration,
+                        delay: slice.startDelay,
+                        ease: [0.22, 1, 0.36, 1],
+                      },
+                      opacity: {
+                        duration: 0.001,
+                        delay: slice.startDelay,
+                      },
+                    }
+              }
+            />
+          ))}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center tabular-nums">
-          <span className="font-display text-sm font-bold leading-none text-[var(--text-main)]">
+          <motion.span
+            className="font-display text-sm font-bold leading-none text-[var(--text-main)]"
+            initial={reduced ? false : { opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={
+              reduced
+                ? { duration: 0 }
+                : { duration: 0.32, delay: centerLabelDelay, ease: [0.22, 1, 0.36, 1] }
+            }
+          >
             {targetPct} %
-          </span>
-          <span className="mt-0.5 text-[10px] font-medium text-[var(--text-faint)]">cíle</span>
+          </motion.span>
+          <motion.span
+            className="mt-0.5 text-[10px] font-medium text-[var(--text-faint)]"
+            initial={reduced ? false : { opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={
+              reduced
+                ? { duration: 0 }
+                : { duration: 0.32, delay: centerLabelDelay + 0.05, ease: [0.22, 1, 0.36, 1] }
+            }
+          >
+            cíle
+          </motion.span>
         </div>
       </div>
 
@@ -90,7 +164,7 @@ export function MacrosSplitChart({
           </span>
         </div>
         <div className="grid grid-cols-3 gap-2">
-          {data.map((slice, idx) => (
+          {slices.map((slice) => (
             <motion.div
               key={slice.name}
               initial={reduced ? false : { opacity: 0, y: 8, scale: 0.96 }}
@@ -98,7 +172,7 @@ export function MacrosSplitChart({
               transition={
                 reduced
                   ? { duration: 0 }
-                  : { duration: 0.46, delay: 0.12 + idx * 0.08, ease: [0.22, 1, 0.36, 1] }
+                  : { duration: 0.46, delay: slice.startDelay, ease: [0.22, 1, 0.36, 1] }
               }
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2 tabular-nums"
             >
