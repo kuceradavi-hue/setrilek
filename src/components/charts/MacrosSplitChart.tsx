@@ -14,11 +14,17 @@ interface MacroSlice {
 const RADIUS = 44;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-// Sequential stroke timing budget
-const ANIMATION_START = 0.08;
-const ANIMATION_TOTAL = 0.95;
-const MIN_SLICE_DURATION = 0.16;
-const SLICE_OVERLAP = 0.02;
+// Sequential stroke timing — strictly one color at a time
+// Red:     0.28s -> 0.78s (0.50s)
+// Green:   0.82s -> 1.32s (0.50s)
+// Yellow:  1.36s -> 1.81s (0.45s)
+const SLICE_TIMINGS: { startDelay: number; duration: number }[] = [
+  { startDelay: 0.28, duration: 0.5 },
+  { startDelay: 0.82, duration: 0.5 },
+  { startDelay: 1.36, duration: 0.45 },
+];
+
+const CENTER_LABEL_DELAY = 1.5;
 
 export function MacrosSplitChart({
   totals,
@@ -47,43 +53,30 @@ export function MacrosSplitChart({
 
   const targetPct = targets.kcal > 0 ? Math.round((totals.kcal / targets.kcal) * 100) : 100;
 
-  // First pass: compute raw geometry + shares for sequential timing
+  // Geometry per slice: use pathLength (0..1) + static pathOffset so the arc
+  // truly animates smoothly in every browser without string-based dash hacks.
   const rawShares = data.map((slice) => slice.kcal / macroKcalSum);
 
-  // Distribute total animation time proportionally to each slice's share,
-  // clamped to a minimum per-slice duration, then normalize so the sum
-  // (minus overlaps) lands near ANIMATION_TOTAL.
-  const rawDurations = rawShares.map((share) => Math.max(MIN_SLICE_DURATION, share * ANIMATION_TOTAL));
-  const rawSum = rawDurations.reduce((a, b) => a + b, 0);
-  const scale = rawSum > 0 ? ANIMATION_TOTAL / rawSum : 1;
-  const durations = rawDurations.map((d) => Math.max(MIN_SLICE_DURATION, d * scale));
-
-  const startDelays: number[] = [];
-  let cursor = ANIMATION_START;
-  for (let i = 0; i < durations.length; i++) {
-    startDelays.push(cursor);
-    cursor += durations[i] - SLICE_OVERLAP;
-  }
-
-  // Second pass: precompute geometry per slice
   let offset = 0;
   const slices = data.map((slice, idx) => {
     const rawLen = rawShares[idx] * CIRCUMFERENCE;
     const visibleLen = Math.max(0, rawLen - 3);
     const dashOffset = -offset;
     offset += rawLen;
+
+    const timing = SLICE_TIMINGS[idx] ?? SLICE_TIMINGS[SLICE_TIMINGS.length - 1];
     return {
       ...slice,
       rawLen,
       visibleLen,
       dashOffset,
-      startDelay: startDelays[idx],
-      duration: durations[idx],
+      startOffset: dashOffset,
+      pathOffset: dashOffset / CIRCUMFERENCE, // static number, 0..1
+      targetLength: visibleLen / CIRCUMFERENCE, // pure number 0..1
+      startDelay: timing.startDelay,
+      duration: timing.duration,
     };
   });
-
-  // Center label animates in near the end of the arc sequence
-  const centerLabelDelay = ANIMATION_START + ANIMATION_TOTAL - 0.12;
 
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 sm:flex-row sm:gap-4 sm:px-4">
@@ -100,27 +93,20 @@ export function MacrosSplitChart({
               stroke={slice.color}
               strokeWidth="14"
               strokeLinecap="round"
-              strokeDashoffset={slice.dashOffset}
-              initial={
-                reduced
-                  ? false
-                  : { strokeDasharray: `0 ${CIRCUMFERENCE}`, opacity: 0 }
-              }
-              animate={{
-                strokeDasharray: `${slice.visibleLen} ${CIRCUMFERENCE}`,
-                opacity: 1,
-              }}
+              transform={`rotate(${slice.pathOffset * 360} 56 56)`}
+              initial={reduced ? false : { pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: slice.targetLength, opacity: 1 }}
               transition={
                 reduced
                   ? { duration: 0 }
                   : {
-                      strokeDasharray: {
+                      pathLength: {
                         duration: slice.duration,
                         delay: slice.startDelay,
-                        ease: [0.22, 1, 0.36, 1],
+                        ease: [0.4, 0, 0.2, 1],
                       },
                       opacity: {
-                        duration: 0.001,
+                        duration: 0.01,
                         delay: slice.startDelay,
                       },
                     }
@@ -136,7 +122,7 @@ export function MacrosSplitChart({
             transition={
               reduced
                 ? { duration: 0 }
-                : { duration: 0.32, delay: centerLabelDelay, ease: [0.22, 1, 0.36, 1] }
+                : { duration: 0.32, delay: CENTER_LABEL_DELAY, ease: [0.22, 1, 0.36, 1] }
             }
           >
             {targetPct} %
@@ -148,7 +134,7 @@ export function MacrosSplitChart({
             transition={
               reduced
                 ? { duration: 0 }
-                : { duration: 0.32, delay: centerLabelDelay + 0.05, ease: [0.22, 1, 0.36, 1] }
+                : { duration: 0.32, delay: CENTER_LABEL_DELAY + 0.05, ease: [0.22, 1, 0.36, 1] }
             }
           >
             cíle
