@@ -262,7 +262,8 @@ export function OnboardingModal({ profile, onProfile, onFinish }: OnboardingModa
         finish('plan');
         return;
       }
-      if (document.activeElement?.tagName === 'INPUT') return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'ArrowRight' && step < TOTAL_STEPS - 1) goTo(step + 1);
       if (e.key === 'ArrowLeft' && step > 0) goTo(step - 1);
     };
@@ -818,6 +819,7 @@ export function OnboardingModal({ profile, onProfile, onFinish }: OnboardingModa
                       <motion.button
                         key={store}
                         type="button"
+                        aria-pressed={selected}
                         whileTap={reduced ? undefined : { scale: 0.95 }}
                         onClick={() => toggleStore(store)}
                         className={cx(
@@ -864,6 +866,7 @@ export function OnboardingModal({ profile, onProfile, onFinish }: OnboardingModa
                         <motion.button
                           key={item}
                           type="button"
+                          aria-pressed={active}
                           whileTap={reduced ? undefined : { scale: 0.93 }}
                           onClick={() => toggleBlacklist(item)}
                           className={cx(
@@ -907,6 +910,7 @@ export function OnboardingModal({ profile, onProfile, onFinish }: OnboardingModa
                       value={customBan}
                       onChange={(e) => setCustomBan(e.target.value)}
                       placeholder="Dopsat další (např. avokádo, celer)…"
+                      aria-label="Dopsat vyloučenou surovinu"
                       className="min-h-[46px] flex-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 text-sm text-[var(--text-main)] placeholder:text-[var(--text-faint)] outline-none focus:border-[var(--brand-500)]"
                     />
                     <motion.button

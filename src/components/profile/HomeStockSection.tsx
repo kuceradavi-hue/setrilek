@@ -183,12 +183,16 @@ export function HomeStockSection({
       </div>
 
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]"
+          aria-hidden="true"
+        />
         <input
           type="text"
           value={homeSearch}
           onChange={(e) => setHomeSearch(e.target.value)}
           placeholder="Přidat další surovinu z domova…"
+          aria-label="Přidat další surovinu z domova"
           className="input pl-10"
         />
       </div>

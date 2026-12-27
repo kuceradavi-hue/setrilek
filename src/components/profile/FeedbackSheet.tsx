@@ -119,6 +119,7 @@ export function FeedbackSheet({
           <div className="flex items-center gap-1">
             <a
               href={mailtoHref}
+              aria-label="Odeslat zpětnou vazbu e-mailem (otevře e-mailového klienta)"
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[var(--brand-700)] transition hover:opacity-80"
             >
               <Mail className="h-3.5 w-3.5" aria-hidden="true" />
@@ -128,6 +129,7 @@ export function FeedbackSheet({
               href={githubHref}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label="Nahlásit přes GitHub Issues (otevře se v novém okně)"
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

@@ -447,32 +447,35 @@ export function RecipeModal({
               {activeSteps.map((step, idx) => {
                 const done = checkedSteps.has(idx);
                 return (
-                  <li
-                    key={idx}
-                    onClick={() => {
-                      haptic(done ? 6 : [6, 24, 8]);
-                      toggleStep(idx);
-                    }}
-                    className={cx(
-                      'flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-[background-color,border-color,transform] duration-150 active:scale-[0.99]',
-                      done
-                        ? 'border-transparent bg-[var(--brand-50)] text-[var(--text-faint)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-main)] hover:border-[var(--border-strong)]',
-                    )}
-                  >
-                    <span
+                  <li key={idx}>
+                    <button
+                      type="button"
+                      aria-pressed={done}
+                      onClick={() => {
+                        haptic(done ? 6 : [6, 24, 8]);
+                        toggleStep(idx);
+                      }}
                       className={cx(
-                        'grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold transition-[background-color,color,transform] duration-150',
+                        'flex w-full cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-left transition-[background-color,border-color,transform] duration-150 active:scale-[0.99]',
                         done
-                          ? 'scale-105 bg-[var(--brand-600)] text-white'
-                          : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
+                          ? 'border-transparent bg-[var(--brand-50)] text-[var(--text-faint)]'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-main)] hover:border-[var(--border-strong)]',
                       )}
                     >
-                      <span className="inline-flex transition-transform duration-150">
-                        {done ? <Check className="h-3.5 w-3.5" /> : idx + 1}
+                      <span
+                        className={cx(
+                          'grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold transition-[background-color,color,transform] duration-150',
+                          done
+                            ? 'scale-105 bg-[var(--brand-600)] text-white'
+                            : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]',
+                        )}
+                      >
+                        <span className="inline-flex transition-transform duration-150" aria-hidden="true">
+                          {done ? <Check className="h-3.5 w-3.5" /> : idx + 1}
+                        </span>
                       </span>
-                    </span>
-                    <span className={cx('text-sm leading-relaxed transition-colors duration-150', done && 'line-through')}>{step}</span>
+                      <span className={cx('text-sm leading-relaxed transition-colors duration-150', done && 'line-through')}>{step}</span>
+                    </button>
                   </li>
                 );
               })}

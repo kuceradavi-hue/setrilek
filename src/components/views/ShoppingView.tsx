@@ -84,6 +84,7 @@ function BoughtWeightEditor({
             min={Math.round(item.grams)}
             step={50}
             value={draft}
+            aria-label={`Koupené množství pro ${item.name} v gramech`}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commitDraft}
             onKeyDown={(e) => {

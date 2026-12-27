@@ -44,38 +44,56 @@ export function LegalSheet({ onClose }: { onClose: () => void }) {
       <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 space-y-1">
         <h3 className="text-xs font-bold text-[var(--text-main)] sm:text-[13px]">1. Ukládání dat v zařízení</h3>
         <p>
-          Aplikace nevyžaduje registraci. Veškerá nastavení (počet osob, typ stravy, vyloučené suroviny, jídelníček,
-          domácí zásoby i nákupní seznam) se ukládají výhradně lokálně v paměti prohlížeče (
-          <code className="text-[11px]">localStorage</code>) a neodesílají se na žádné externí servery.
+          Aplikace nevyžaduje registraci ani uživatelský účet. Veškerá nastavení (počet osob, typ stravy, vyloučené
+          suroviny, jídelníček, domácí zásoby i nákupní seznam) se ukládají výhradně lokálně v prohlížeči (
+          <code className="text-[11px]">localStorage</code>) a po dobu návštěvy se v{' '}
+          <code className="text-[11px]">sessionStorage</code> drží jen zdroj příchodu (např. parametr{' '}
+          <code className="text-[11px]">utm_source</code>). Obsah vašeho jídelníčku ani zásob se na server neodesílá.
         </p>
       </div>
 
       <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 space-y-1">
         <h3 className="text-xs font-bold text-[var(--text-main)] sm:text-[13px]">2. Anonymní měření návštěvnosti</h3>
         <p>
-          Aplikace nepoužívá reklamní ani sledovací cookies; pro základní přehled návštěvnosti využívá pouze
-          anonymizovanou agregovanou analytiku bez ukládání cookies.
+          Aplikace nepoužívá reklamní ani sledovací cookies. Pro základní přehled používání odesílá pouze anonymní
+          technické události (např. vygenerování plánu, export PDF) na vlastní server v EU (Cloudflare), kde se
+          denní návštěvnost počítá pomocí denně rotovaného hashovacího otisku bez ukládání IP adres či osobních údajů.
         </p>
       </div>
 
       <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 space-y-1">
-        <h3 className="text-xs font-bold text-[var(--text-main)] sm:text-[13px]">3. Orientační ceny a akční nabídky</h3>
+        <h3 className="text-xs font-bold text-[var(--text-main)] sm:text-[13px]">
+          3. Orientační ceny, úspory a akční nabídky
+        </h3>
         <p>
-          Zobrazené ceny a slevy vycházejí z veřejně dostupných akčních letáků a jsou orientační — dostupnost zboží a
-          konečná cena se mohou v konkrétní prodejně lišit.
+          Zobrazené ceny, slevy a odhady úspor vycházejí z veřejně dostupných akčních letáků a jsou pouze orientační —
+          dostupnost zboží a konečná cena se mohou v konkrétní prodejně lišit. Šetřílek je nezávislá aplikace a není
+          oficiálně spojen s žádným obchodním řetězcem.
         </p>
       </div>
 
       <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 space-y-1">
-        <h3 className="text-xs font-bold text-[var(--text-main)] sm:text-[13px]">4. Výživové hodnoty</h3>
+        <h3 className="text-xs font-bold text-[var(--text-main)] sm:text-[13px]">
+          4. Výživové hodnoty, diety a alergeny
+        </h3>
         <p>
-          Kalorie a makroživiny jsou vypočítány orientačně ze standardních nutričních tabulek surovin a slouží pouze
-          pro informaci.
+          Kalorie, makroživiny i filtrování diet a vyloučených surovin jsou orientační a vycházejí ze standardních
+          nutričních tabulek. Nenahrazují odborné výživové či lékařské poradenství — při alergiích a intolerancích si
+          vždy ověřte složení přímo na obalu konkrétního výrobku.
         </p>
       </div>
 
       <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 space-y-1">
-        <h3 className="text-xs font-bold text-[var(--text-main)] sm:text-[13px]">5. Kontakt na autora</h3>
+        <h3 className="text-xs font-bold text-[var(--text-main)] sm:text-[13px]">5. Služby třetích stran</h3>
+        <p>
+          Pokud z aplikace dobrovolně odešlete zpětnou vazbu přes e-mail nebo GitHub Issues, případně sdílíte nákupní
+          seznam přes WhatsApp či systémové sdílení, přecházíte do externí služby, která se řídí vlastními podmínkami
+          ochrany osobních údajů.
+        </p>
+      </div>
+
+      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3 space-y-1">
+        <h3 className="text-xs font-bold text-[var(--text-main)] sm:text-[13px]">6. Kontakt na autora</h3>
         <p>
           Máte dotaz nebo zpětnou vazbu k aplikaci? Napište nám na{' '}
           <a

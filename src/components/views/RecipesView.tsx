@@ -161,12 +161,16 @@ export function RecipesView({
       <section className="card p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
           <div className="relative hidden flex-1 max-w-md md:block">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
+            <Search
+              className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]"
+              aria-hidden="true"
+            />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Hledat recept nebo surovinu…"
+              aria-label="Hledat recept nebo surovinu"
               className="input rounded-full pl-10 pr-9 text-xs sm:text-sm"
             />
             {searchQuery && (
