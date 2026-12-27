@@ -1,9 +1,9 @@
 import { Check, ChefHat, Clock, Flame, Sparkles, Tag, Trash2, Utensils, X } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import type { PlannedMeal } from '../types';
 import { cx, czk, discountPct, num } from '../lib/format';
-import { haptic, springBouncy } from '../lib/motion';
+import { fluidEase, haptic, springBouncy, springPill, useAppReducedMotion } from '../lib/motion';
 import { cleanAndMergeSteps } from '../lib/planner';
 import { RECIPES } from '../data/recipes';
 import { DishMedallion } from './DishMedallion';
@@ -23,6 +23,7 @@ function PastelMacroCard({
   bgClass: string;
   fgColor: string;
 }) {
+  const reduced = useAppReducedMotion();
   const size = 54;
   const stroke = 5;
   const r = (size - stroke) / 2;
@@ -52,9 +53,9 @@ function PastelMacroCard({
             strokeWidth={stroke}
             strokeLinecap="round"
             strokeDasharray={c}
-            initial={{ strokeDashoffset: c }}
+            initial={reduced ? false : { strokeDashoffset: c }}
             animate={{ strokeDashoffset: dash }}
-            transition={{ type: 'spring', stiffness: 200, damping: 26 }}
+            transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 200, damping: 26 }}
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
@@ -88,6 +89,7 @@ export function RecipeModal({
   onToggleHide,
   onClose,
 }: Props) {
+  const reduced = useAppReducedMotion();
   const [checkedIngredients, setCheckedIngredients] = useState<Set<string>>(new Set());
   const [checkedSteps, setCheckedSteps] = useState<Set<number>>(new Set());
   const [activeTab, setActiveTab] = useState<'ingredients' | 'steps' | 'tips'>('ingredients');
@@ -248,9 +250,9 @@ export function RecipeModal({
       {/* Velký kulatý talíř plovoucí přímo na travertinu / tmavém lese bez tvrdého švu */}
       <div className="space-y-3 text-center">
         <motion.div
-          initial={{ scale: 0.88, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ ...springBouncy, delay: 0.04 }}
+          initial={reduced ? false : { scale: 0.84, y: 14, rotate: -4, opacity: 0 }}
+          animate={{ scale: 1, y: 0, rotate: 0, opacity: 1 }}
+          transition={reduced ? { duration: 0 } : { ...springBouncy, delay: 0.04 }}
           className="mx-auto w-fit"
         >
           <DishMedallion name={meal.name} slot={meal.slot} recipeId={meal.recipeId} size="modal" priority className="mx-auto" />
@@ -258,26 +260,36 @@ export function RecipeModal({
 
         {(portionSavings >= 1 || saleCount > 0) && (
           <div className="flex justify-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#fae08c] to-[#f2c451] px-3.5 py-1 text-xs font-bold text-[var(--gold-ink)] shadow-sm tabular-nums">
+            <motion.span
+              initial={reduced ? false : { scale: 0.9, y: 6, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              transition={reduced ? { duration: 0 } : { ...springPill, delay: 0.1 }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#fae08c] to-[#f2c451] px-3.5 py-1 text-xs font-bold text-[var(--gold-ink)] shadow-sm tabular-nums"
+            >
               <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {portionSavings >= 1
                 ? `${bestStore ? `${bestStore} · ` : ''}ušetříš ${Math.round(portionSavings)} Kč`
                 : `${saleCount}× v akci${bestStore ? ` (${bestStore})` : ''}`}
-            </span>
+            </motion.span>
           </div>
         )}
 
         <motion.h2
           id="recipe-dialog-title"
-          initial={{ opacity: 0, y: 10 }}
+          initial={reduced ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}
+          transition={reduced ? { duration: 0 } : { duration: 0.3, ease: fluidEase, delay: 0.08 }}
           className="font-display text-xl font-extrabold leading-tight tracking-tight text-[var(--text-main)] sm:text-2xl"
         >
           {meal.name}
         </motion.h2>
 
-        <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-medium text-[var(--text-muted)] tabular-nums">
+        <motion.p
+          initial={reduced ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={reduced ? { duration: 0 } : { duration: 0.28, ease: fluidEase, delay: 0.14 }}
+          className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-medium text-[var(--text-muted)] tabular-nums"
+        >
           <strong className="text-sm font-bold text-[var(--brand-700)]">
             {czk(meal.cost)}
           </strong>
@@ -294,7 +306,7 @@ export function RecipeModal({
             <Flame className="h-3.5 w-3.5" aria-hidden="true" />
             {num(n.kcal)} kcal
           </span>
-        </p>
+        </motion.p>
       </div>
 
       {/* 3 pastelové karty maker s mini prstenci */}
@@ -356,13 +368,18 @@ export function RecipeModal({
         })}
       </div>
 
-      {/* Panel aktivní záložky (okamžité přepnutí bez prázdného probliknutí) */}
+      {/* Panel aktivní záložky s plynulým přechodem */}
+      <AnimatePresence mode="wait" initial={false}>
       {activeTab === 'ingredients' && (
-        <div
+        <motion.div
           key="tab-ingredients"
           role="tabpanel"
           aria-labelledby="recipe-tab-ingredients"
-          className="space-y-2.5 fade-in-panel"
+          initial={reduced ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduced ? undefined : { opacity: 0, y: -4 }}
+          transition={{ duration: reduced ? 0 : 0.18, ease: fluidEase }}
+          className="space-y-2.5"
         >
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="label mb-0">
@@ -429,15 +446,19 @@ export function RecipeModal({
                 );
               })}
             </ul>
-          </div>
+          </motion.div>
         )}
 
         {activeTab === 'steps' && (
-          <div
+          <motion.div
             key="tab-steps"
             role="tabpanel"
             aria-labelledby="recipe-tab-steps"
-            className="space-y-2.5 fade-in-panel"
+            initial={reduced ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0, y: -4 }}
+            transition={{ duration: reduced ? 0 : 0.18, ease: fluidEase }}
+            className="space-y-2.5"
           >
             <div className="flex items-baseline justify-between">
               <h3 className="label mb-0">Postup přípravy</h3>
@@ -480,15 +501,19 @@ export function RecipeModal({
                 );
               })}
             </ol>
-          </div>
+          </motion.div>
         )}
 
         {activeTab === 'tips' && hasTips && (
-          <div
+          <motion.div
             key="tab-tips"
             role="tabpanel"
             aria-labelledby="recipe-tab-tips"
-            className="space-y-3 fade-in-panel"
+            initial={reduced ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0, y: -4 }}
+            transition={{ duration: reduced ? 0 : 0.18, ease: fluidEase }}
+            className="space-y-3"
           >
             {meal.zeroWasteBadge && (
               <div className="flex items-center gap-2.5 rounded-2xl bg-[var(--brand-50)] px-4 py-3 text-xs font-semibold text-[var(--brand-700)]">
@@ -525,8 +550,9 @@ export function RecipeModal({
                 <p className="leading-relaxed text-[var(--text-main)]">{meal.chefTip}</p>
               </div>
             )}
-          </div>
+          </motion.div>
         )}
+      </AnimatePresence>
     </Sheet>
   );
 }
