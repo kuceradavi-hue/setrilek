@@ -1,7 +1,8 @@
-import { motion, useDragControls, type PanInfo } from 'motion/react';
+import { motion, useDragControls, useMotionValue, useTransform, type PanInfo } from 'motion/react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { setModalBackdropDimmed } from '../hooks/useTheme';
 import { cx } from '../lib/format';
+import { fluidEase, springSheet, useAppReducedMotion } from '../lib/motion';
 
 interface SheetProps {
   onClose: () => void;
@@ -40,6 +41,11 @@ export function Sheet({
   const fallbackId = useId();
   const sheetRef = useRef<HTMLDivElement>(null);
   const pressedOutsideRef = useRef(false);
+  const reducedMotion = useAppReducedMotion();
+
+  // Sledujeme vertikální offset tažení pro fyzikálně propojený backdrop (jako iOS)
+  const y = useMotionValue(0);
+  const backdropOpacity = useTransform(y, [0, 320], [1, 0.15]);
 
   useEffect(() => {
     setModalBackdropDimmed(true);
@@ -103,6 +109,19 @@ export function Sheet({
     }
   };
 
+  // Přechody: pružinový vstup, rychlý výstup; při reduced-motion jen opacity bez animace
+  const containerTransition = reducedMotion
+    ? { duration: 0 }
+    : { duration: 0.2, ease: fluidEase };
+
+  const sheetEnterTransition = reducedMotion
+    ? { duration: 0 }
+    : springSheet;
+
+  const sheetExitTransition = reducedMotion
+    ? { duration: 0 }
+    : { duration: 0.2, ease: fluidEase };
+
   return (
     <motion.div
       role="dialog"
@@ -112,7 +131,7 @@ export function Sheet({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      transition={containerTransition}
       onPointerDown={(e) => {
         pressedOutsideRef.current = isOutside(e);
       }}
@@ -122,8 +141,14 @@ export function Sheet({
         }
         pressedOutsideRef.current = false;
       }}
-      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/55 p-0 md:p-5 overscroll-contain"
+      className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-5 overscroll-contain backdrop-blur-[2px]"
     >
+      {/* Fyzikálně propojený backdrop řízený motion value y */}
+      <motion.div
+        aria-hidden="true"
+        style={{ opacity: backdropOpacity }}
+        className="pointer-events-none absolute inset-0 bg-black/55"
+      />
       <motion.div
         ref={sheetRef}
         tabIndex={-1}
@@ -133,10 +158,10 @@ export function Sheet({
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0.12, bottom: 0.55 }}
         onDragEnd={handleDragEnd}
-        initial={{ opacity: 0, y: 48, scale: 0.985 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 36, scale: 0.985 }}
-        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        style={{ y }}
+        initial={{ opacity: 0, y: reducedMotion ? 0 : 48, scale: reducedMotion ? 1 : 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1, transition: sheetEnterTransition }}
+        exit={{ opacity: 0, y: reducedMotion ? 0 : 36, scale: reducedMotion ? 1 : 0.985, transition: sheetExitTransition }}
         className={cx(
           'relative w-full max-h-[91dvh] flex flex-col overflow-hidden rounded-t-[30px] md:rounded-[28px] shadow-2xl outline-none',
           'bg-[var(--sheet-bg,var(--bg-card))] bg-clip-padding text-[var(--text-main)] border-0 md:border md:border-[var(--border-hairline)]',

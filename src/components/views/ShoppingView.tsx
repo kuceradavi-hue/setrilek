@@ -2,7 +2,6 @@ import {
   Apple,
   Beef,
   Check,
-  ChevronDown,
   Copy,
   Home,
   Mail,
@@ -14,7 +13,6 @@ import {
   RotateCcw,
   Scale,
   Share2,
-  ShoppingBag,
   Sparkles,
   Store,
   Tag,
@@ -186,9 +184,7 @@ export function ShoppingView({
   const [pdfHtml, setPdfHtml] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [leftoversSavedMsg, setLeftoversSavedMsg] = useState<string | null>(null);
-  const [showCompleted, setShowCompleted] = useState(true);
   const [selectedStore, setSelectedStore] = useState<string>('all');
-  const [checkingKeys, setCheckingKeys] = useState<Set<string>>(() => new Set());
   const timersRef = useRef<Set<number>>(new Set());
   const prefersReducedMotion = useAppReducedMotion();
 
@@ -223,30 +219,10 @@ export function ShoppingView({
     timersRef.current.add(timerId);
   };
 
-  const checkOffInstant = (key: string) => {
-    if (checkingKeys.has(key)) return;
+  const toggleItem = (key: string) => {
     haptic(6);
     setEditingKey((prev) => (prev === key ? null : prev));
-    if (prefersReducedMotion) {
-      toggle(key);
-      return;
-    }
-    setCheckingKeys((prev) => {
-      const next = new Set(prev);
-      next.add(key);
-      return next;
-    });
-    const timerId = window.setTimeout(() => {
-      timersRef.current.delete(timerId);
-      setCheckingKeys((prev) => {
-        if (!prev.has(key)) return prev;
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-      toggle(key);
-    }, 300);
-    timersRef.current.add(timerId);
+    toggle(key);
   };
 
   const shareText = useMemo(() => shoppingListToText(summary), [summary]);
@@ -299,8 +275,8 @@ export function ShoppingView({
   );
 
   const storeGroups = useMemo(
-    () => groupShoppingByStoreAndDepartment(activeItems, stableStoreOrder),
-    [activeItems, stableStoreOrder],
+    () => groupShoppingByStoreAndDepartment(summary.items, stableStoreOrder),
+    [summary.items, stableStoreOrder],
   );
 
   const activeStore = useMemo(
@@ -312,8 +288,6 @@ export function ShoppingView({
     if (activeStore === 'all') return storeGroups;
     return storeGroups.filter((g) => g.store === activeStore);
   }, [storeGroups, activeStore]);
-
-  const completedCost = completedItems.reduce((s, i) => s + i.price, 0);
 
   return (
     <div className="space-y-5">
@@ -779,7 +753,7 @@ export function ShoppingView({
       {storeGroups.length > 1 && (
         <motion.div layoutScroll className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {[
-            { store: 'all', label: `Vše (${activeItems.length})`, dot: undefined as string | undefined, isDeal: false },
+            { store: 'all', label: `Vše (${summary.items.length})`, dot: undefined as string | undefined, isDeal: false },
             ...storeGroups.map((g) => ({
               store: g.store,
               label: `${g.store} (${g.itemCount})`,
@@ -860,6 +834,8 @@ export function ShoppingView({
                   {sg.departments.map((dept) => {
                     const DeptIcon = DEPT_ICON[dept.department] ?? Package;
                     const deptLabel = DEPARTMENT_CONFIG[dept.department]?.label ?? dept.title;
+                    const deptTotal = dept.items.length;
+                    const deptDone = dept.items.filter((i) => activeChecked.has(i.key)).length;
                     return (
                     <div key={dept.department} className="p-3 sm:p-4 space-y-1.5">
                       <div className="flex items-center justify-between px-1 pb-1.5">
@@ -868,33 +844,34 @@ export function ShoppingView({
                           <span>{deptLabel}</span>
                         </span>
                         <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-muted)] tabular-nums">
-                          {dept.items.length}
+                          {deptDone > 0 && deptDone < deptTotal ? `${deptTotal - deptDone}/${deptTotal}` : deptTotal}
                         </span>
                       </div>
 
                       <ul className="relative divide-y divide-[var(--border-hairline)]">
                           {dept.items.map((item) => {
                             const isEditing = editingKey === item.key;
-                            const isChecking = checkingKeys.has(item.key);
+                            const isChecked = activeChecked.has(item.key);
                             return (
-                            <li
-                              key={item.key}
-                              className="t-row"
-                              data-state={isChecking ? 'closed' : 'open'}
-                            >
+                            <li key={item.key}>
                               <div className="t-row-clip">
-                              <div className="t-row-inner flex items-center gap-1">
+                              <div className={cx('flex items-center gap-1 transition-opacity duration-200', isChecked && 'opacity-55')}>
                                 <button
                                   type="button"
                                   role="checkbox"
-                                  onClick={() => checkOffInstant(item.key)}
-                                  aria-checked={isChecking}
+                                  onClick={() => toggleItem(item.key)}
+                                  aria-checked={isChecked}
                                   className="group flex min-h-[52px] min-w-0 flex-1 items-center gap-3.5 rounded-2xl px-2.5 py-2.5 text-left transition-[transform,background-color] duration-150 ease-out hover:bg-[var(--bg-elevated)] active:scale-[0.985]"
                                 >
                                   <span
                                     aria-hidden="true"
-                                    data-checked={isChecking ? 'true' : 'false'}
-                                    className="t-check grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-[var(--border-strong)] text-white group-hover:border-[var(--brand-600)]"
+                                    data-checked={isChecked ? 'true' : 'false'}
+                                    className={cx(
+                                      't-check grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 text-white',
+                                      isChecked
+                                        ? 'border-[var(--brand-600)] bg-[var(--brand-600)]'
+                                        : 'border-[var(--border-strong)] group-hover:border-[var(--brand-600)]',
+                                    )}
                                   >
                                     <svg
                                       viewBox="0 0 12 12"
@@ -913,14 +890,21 @@ export function ShoppingView({
                                       <span
                                         className={cx(
                                           'font-semibold transition-colors duration-150',
-                                          isChecking
+                                          isChecked
                                             ? 'line-through text-[var(--text-muted)]'
                                             : 'text-[var(--text-main)]',
                                         )}
                                       >
                                         {item.name}
                                       </span>
-                                      <span className="font-bold text-[var(--text-main)] tabular-nums">
+                                      <span
+                                        className={cx(
+                                          'font-bold tabular-nums transition-colors duration-150',
+                                          isChecked
+                                            ? 'line-through text-[var(--text-muted)]'
+                                            : 'text-[var(--text-main)]',
+                                        )}
+                                      >
                                         · {item.deal && item.packs ? `${item.packs}× ${formatUnitLabelCs(item.deal.unitLabel)}` : item.amountLabel}
                                       </span>
                                     </span>
@@ -949,7 +933,14 @@ export function ShoppingView({
                                       )}
                                     </span>
                                   </span>
-                                  <span className="shrink-0 text-right text-sm font-bold text-[var(--text-main)] tabular-nums">
+                                  <span
+                                    className={cx(
+                                      'shrink-0 text-right text-sm font-bold tabular-nums transition-colors duration-150',
+                                      isChecked
+                                        ? 'line-through text-[var(--text-faint)]'
+                                        : 'text-[var(--text-main)]',
+                                    )}
+                                  >
                                     {czk(item.price)}
                                   </span>
                                 </button>
@@ -1004,78 +995,6 @@ export function ShoppingView({
         </div>
       )}
 
-      {/* Sbalitelná spodní sekce: V košíku */}
-      {completedItems.length > 0 && (
-        <section className="card overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setShowCompleted((v) => !v)}
-            aria-expanded={showCompleted}
-            className="flex min-h-[52px] w-full items-center justify-between bg-[var(--brand-50)] px-4 py-3 text-sm font-bold text-[var(--brand-700)] transition hover:brightness-95"
-          >
-            <span className="flex items-center gap-2.5">
-              <ShoppingBag className="h-4 w-4" />
-              <span>
-                V košíku ({completedItems.length}{' '}
-                {completedItems.length === 1 ? 'položka' : completedItems.length < 5 ? 'položky' : 'položek'})
-              </span>
-            </span>
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-bold tabular-nums">{czk(completedCost)}</span>
-              <motion.span
-                animate={{ rotate: showCompleted ? 180 : 0 }}
-                transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-              >
-                <ChevronDown className="h-4 w-4" />
-              </motion.span>
-            </div>
-          </button>
-
-          <AnimatePresence initial={false}>
-            {showCompleted && (
-              <motion.ul
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.14 }}
-                className="relative divide-y divide-[var(--border-hairline)]"
-              >
-                {completedItems.map((item) => (
-                  <li key={item.key}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        haptic(6);
-                        toggle(item.key);
-                      }}
-                      className="flex min-h-[50px] w-full items-center gap-3.5 px-4 py-2.5 text-left opacity-55 transition-[transform,opacity] duration-150 hover:opacity-85 active:scale-[0.985]"
-                    >
-                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--brand-600)] text-white">
-                        <Check className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="min-w-0 flex-1 text-sm text-[var(--text-muted)]">
-                        <span className="line-through font-medium">{item.name}</span>
-                        <span className="line-through text-[var(--text-faint)]"> · {item.amountLabel}</span>
-                        <span className="ml-2 text-xs text-[var(--text-faint)] font-normal">
-                          ({item.deal?.store ?? 'Běžný nákup'})
-                        </span>
-                        {item.leftoverGrams > 0 && (
-                          <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-[var(--brand-50)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-700)] tabular-nums">
-                            +{formatGramsHuman(item.leftoverGrams, item.key)} → Co mám doma
-                          </span>
-                        )}
-                      </span>
-                      <span className="shrink-0 text-right text-sm font-semibold line-through text-[var(--text-faint)] tabular-nums">
-                        {czk(item.price)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </motion.ul>
-            )}
-          </AnimatePresence>
-        </section>
-      )}
     </div>
   );
 }

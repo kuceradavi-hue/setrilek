@@ -12,7 +12,7 @@ import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Deal, MealPlan, MealSlot, UserProfile } from '../../types';
 import { cx, czk, num } from '../../lib/format';
-import { springInterruptible, springSnappy, useAppReducedMotion } from '../../lib/motion';
+import { haptic, springInterruptible, springPill, springSnappy, useAppReducedMotion } from '../../lib/motion';
 import { resolveCookingMode, resolveMealPrepDays } from '../../lib/presets';
 import type { ShoppingSummary } from '../../lib/shopping';
 import { AnimatedNumber } from '../AnimatedNumber';
@@ -291,8 +291,13 @@ export function PlanView({
         </div>
       )}
 
-      {/* Vzdušný kalendářový přepínač dnů (Hlavička V1) bez těžkých rámečků */}
-      <div role="tablist" aria-label="Dny v týdnu" className="day-tablist gap-1.5 pb-1 md:grid md:grid-cols-7 md:overflow-visible md:pb-0">
+      {/* Vzdušný kalendářový přepínač dnů s klouzající 60fps pilulkou */}
+      <motion.div
+        layoutScroll
+        role="tablist"
+        aria-label="Dny v týdnu"
+        className="day-tablist gap-1.5 pb-1 md:grid md:grid-cols-7 md:overflow-visible md:pb-0"
+      >
         {plan.days.map((d, idx) => {
           const active = d.day === safeDay;
           const dayName = CZECH_DAYS[idx % 7];
@@ -308,17 +313,28 @@ export function PlanView({
               role="tab"
               id={`day-tab-${d.day}`}
               aria-selected={active}
-              onClick={() => selectDay(d.day)}
+              onClick={() => {
+                haptic(6);
+                selectDay(d.day);
+              }}
               className={cx(
-                'day-tab relative min-w-[76px] min-h-[54px] rounded-[18px] px-2.5 py-2 text-center transition-[background-color,color,transform,box-shadow] duration-150 active:scale-[0.97] md:min-w-0',
+                'day-tab relative isolate min-w-[76px] min-h-[54px] rounded-[18px] px-2.5 py-2 text-center transition-[color,transform] duration-150 active:scale-[0.97] md:min-w-0',
                 active
-                  ? 'bg-[var(--brand-700)] text-white shadow-[0_8px_18px_-6px_rgba(32,69,48,0.42)] dark:bg-[var(--brand-600)]'
+                  ? 'text-white'
                   : 'bg-transparent text-[var(--text-main)] hover:bg-[var(--bg-card)]',
               )}
             >
+              {active && (
+                <motion.span
+                  layoutId={prefersReducedMotion ? undefined : 'plan-day-pill'}
+                  transition={prefersReducedMotion ? { duration: 0 } : springPill}
+                  className="pointer-events-none absolute inset-0 -z-10 rounded-[18px] bg-[var(--brand-700)] shadow-[0_8px_18px_-6px_rgba(32,69,48,0.42)] dark:bg-[var(--brand-600)]"
+                  aria-hidden="true"
+                />
+              )}
               <div
                 className={cx(
-                  'text-[11px] font-semibold tracking-wide',
+                  'relative z-10 text-[11px] font-semibold tracking-wide',
                   active ? 'text-[var(--gold)]' : 'text-[var(--text-faint)]',
                 )}
               >
@@ -327,7 +343,7 @@ export function PlanView({
               </div>
               <div
                 className={cx(
-                  'font-display mt-0.5 truncate text-sm font-bold tabular-nums',
+                  'relative z-10 font-display mt-0.5 truncate text-sm font-bold tabular-nums',
                   active ? 'text-white' : 'text-[var(--text-main)]',
                 )}
               >
@@ -336,7 +352,7 @@ export function PlanView({
             </button>
           );
         })}
-      </div>
+      </motion.div>
 
       {/* Obsah dne s podporou swipe gesta doleva/doprava nebo skeleton shimmer při generování */}
       {generating ? (

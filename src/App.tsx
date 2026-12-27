@@ -1,5 +1,5 @@
 import { Bell, RotateCcw, X } from 'lucide-react';
-import { AnimatePresence, MotionConfig } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Suspense, lazy, memo, startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NUTRITION_DB } from './data/nutritionDb';
 import { RECIPES } from './data/recipes';
@@ -14,7 +14,7 @@ import { useTheme } from './hooks/useTheme';
 import { trackAppVisitOnce, trackEvent } from './lib/analytics';
 import { getEffectiveBlacklist, isBlacklisted } from './lib/blacklist';
 import { cx } from './lib/format';
-import { haptic } from './lib/motion';
+import { haptic, springPill, springSnappy } from './lib/motion';
 import { formatDealsDateCs, getLatestDealsDate, sendDealsNotification } from './lib/notifications';
 import { swapMeal } from './lib/planner';
 import { ALL_STORES, DEFAULT_PROFILE, normalizeMacroSplit } from './lib/presets';
@@ -826,23 +826,30 @@ export default function App() {
           </AnimatePresence>
         </Suspense>
 
-        {statusToast && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-center justify-between gap-2 rounded-2xl border border-[var(--brand-200)] bg-[var(--bg-card)] px-3.5 py-2.5 text-xs font-medium text-[var(--text-main)] shadow-lg md:bottom-6"
-          >
-            <span>{statusToast}</span>
-            <button
-              type="button"
-              onClick={() => setStatusToast(null)}
-              aria-label="Zavřít oznámení"
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+        <AnimatePresence>
+          {statusToast && (
+            <motion.div
+              key="status-toast"
+              role="status"
+              aria-live="polite"
+              initial={reduceMotion ? false : { opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.96 }}
+              transition={reduceMotion ? { duration: 0 } : springSnappy}
+              className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-center justify-between gap-2 rounded-2xl border border-[var(--brand-200)] bg-[var(--bg-card)] px-3.5 py-2.5 text-xs font-medium text-[var(--text-main)] shadow-lg md:bottom-6"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        )}
+              <span>{statusToast}</span>
+              <button
+                type="button"
+                onClick={() => setStatusToast(null)}
+                aria-label="Zavřít oznámení"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Mobilní spodní navigace: při scrollu dolů se kompaktně zmenší, při scrollu nahoru vrátí popisky */}
         <nav
@@ -867,14 +874,20 @@ export default function App() {
                   aria-label={label}
                   aria-current={active ? 'page' : undefined}
                   className={cx(
-                    'relative flex flex-1 min-w-0 flex-col items-center justify-center rounded-full px-1 text-[11px] font-semibold touch-manipulation select-none transition-[min-height,background-color,color,transform] duration-150 active:scale-95',
+                    'relative isolate flex flex-1 min-w-0 flex-col items-center justify-center rounded-full px-1 text-[11px] font-semibold touch-manipulation select-none transition-[min-height,color,transform] duration-150 active:scale-95',
                     dockCompact ? 'min-h-[44px] gap-0 py-0.5' : 'min-h-[54px] gap-0.5 py-1',
-                    active
-                      ? 'bg-[var(--dock-pill)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
-                      : 'text-white/70 hover:text-white',
+                    active ? 'text-white' : 'text-white/70 hover:text-white',
                   )}
                 >
-                  <span className="relative flex items-center justify-center">
+                  {active && (
+                    <motion.span
+                      layoutId={reduceMotion ? undefined : 'mobile-dock-pill'}
+                      transition={reduceMotion ? { duration: 0 } : springPill}
+                      className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-[var(--dock-pill)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center justify-center">
                     <Icon
                       className={cx('h-4 w-4 transition-transform duration-150', active && 'scale-110')}
                       aria-hidden="true"
@@ -887,7 +900,7 @@ export default function App() {
                   </span>
                   <span
                     className={cx(
-                      'truncate overflow-hidden transition-[max-height,opacity] duration-150',
+                      'relative z-10 truncate overflow-hidden transition-[max-height,opacity] duration-150',
                       dockCompact ? 'max-h-0 opacity-0' : 'max-h-4 opacity-100',
                       active && 'font-semibold',
                     )}

@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { cx, num } from '../lib/format';
-import { useAppReducedMotion } from '../lib/motion';
+import { springProgress, useAppReducedMotion } from '../lib/motion';
 
 interface Props {
   label: string;
@@ -75,7 +75,7 @@ export function ProgressBar({
           style={{ backgroundColor: resolvedColor }}
           initial={animateOnMount && !reduced ? { scaleX: 0 } : false}
           animate={{ scaleX: widthPct / 100 }}
-          transition={reduced ? { duration: 0 } : { duration: 0.72, delay, ease: [0.22, 1, 0.36, 1] }}
+          transition={reduced ? { duration: 0 } : { ...springProgress, delay }}
         />
         {mode === 'kcal' && (
           <div
